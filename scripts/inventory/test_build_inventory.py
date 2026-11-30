@@ -1,0 +1,96 @@
+"""Unit tests for the CardDemo inventory generator (plan step s1.1)."""
+import os, sys, unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import build_inventory as bi  # noqa: E402
+import cobol  # noqa: E402
+
+APP = bi.APP
+
+
+def src(*p):
+    return bi.read(os.path.join(APP, *p))
+
+
+class CobolLayout(unittest.TestCase):
+    def test_pic_sizes(self):
+        self.assertEqual(cobol.pic_size("X(10)", None), 10)
+        self.assertEqual(cobol.pic_size("S9(10)V99", None), 12)
+        self.assertEqual(cobol.pic_size("S9(7)V99", "COMP-3"), 5)
+        self.assertEqual(cobol.pic_size("9(9)", "COMP"), 4)
+        self.assertEqual(cobol.pic_size("9(4)", "BINARY"), 2)
+
+    def test_account_record_is_300_bytes(self):  # CVACT01Y ACCOUNT-RECORD, ACCTDATA LRECL 300
+        rec = cobol.layout(src("cpy", "CVACT01Y.cpy"))[0]
+        self.assertEqual((rec["name"], rec["length"]), ("ACCOUNT-RECORD", 300))
+        self.assertEqual(rec["fields"][0], {"level": 5, "name": "ACCT-ID", "offset": 0, "length": 11, "pic": "9(11)"})
+
+    def test_redefines_and_occurs(self):  # CVEXPORT: REDEFINES must not grow the record
+        rec = cobol.layout(src("cpy", "CVEXPORT.cpy"))[0]
+        self.assertEqual(rec["length"], 500)
+        seq = next(f for f in rec["fields"] if f["name"] == "EXPORT-SEQUENCE-NUM")
+        self.assertEqual((seq["offset"], seq["length"]), (27, 4))
+
+    def test_paragraphs(self):  # COSGN00C MAIN-PARA / PROCESS-ENTER-KEY / READ-USER-SEC-FILE
+        paras = cobol.paragraphs(src("cbl", "COSGN00C.cbl"))
+        for p in ("MAIN-PARA", "PROCESS-ENTER-KEY", "READ-USER-SEC-FILE"):
+            self.assertIn(p, paras)
+
+
+class Parsers(unittest.TestCase):
+    def test_posttran_dd_bindings(self):  # POSTTRAN STEP15 runs CBTRN02C
+        j = bi.parse_jcl(os.path.join(APP, "jcl", "POSTTRAN.jcl"), set())
+        step = j["steps"][0]
+        self.assertEqual((step["step"], step["program"]), ("STEP15", "CBTRN02C"))
+        dd = {d["dd"]: d for d in step["dd"]}
+        self.assertEqual(dd["TRANFILE"]["dsn"], "AWS.M2.CARDDEMO.TRANSACT.VSAM.KSDS")
+        self.assertEqual((dd["DALYREJS"]["dsn"], dd["DALYREJS"]["generation"], dd["DALYREJS"]["disp"]),
+                         ("AWS.M2.CARDDEMO.DALYREJS", "+1", "NEW"))
+
+    def test_proc_override_and_symbol(self):  # TRANREPT STEP05R EXEC PROC=REPROC, CNTLLIB symbol
+        j = bi.parse_jcl(os.path.join(APP, "jcl", "TRANREPT.jcl"), {"REPROC"})
+        self.assertEqual(j["steps"][0].get("proc"), "REPROC")
+        self.assertEqual([s.get("program") for s in j["steps"][1:]], ["SORT", "CBTRN03C"])
+        p = bi.parse_jcl(os.path.join(APP, "proc", "REPROC.prc"), set())
+        sysin = next(d for d in p["steps"][0]["dd"] if d["dd"] == "SYSIN")
+        self.assertEqual(sysin.get("member"), "REPROCT")
+
+    def test_sign_on_xctl_targets(self):  # COSGN00C PROCESS-ENTER-KEY -> COADM01C (admin) / COMEN01C (user)
+        p = bi.parse_program(os.path.join(APP, "cbl", "COSGN00C.cbl"), {}, {})
+        self.assertTrue(p["online"])
+        self.assertEqual(sorted(p["xctl"]), ["COADM01C", "COMEN01C"])
+        self.assertEqual(p["cics_files"], ["USRSEC"])
+
+    def test_listcat_aix(self):
+        lc = bi.parse_listcat(os.path.join(APP, "catlg", "LISTCAT.txt"))
+        aix = {e["name"]: e["attrs"] for e in lc if e["kind"] == "AIX"}
+        self.assertEqual(aix["AWS.M2.CARDDEMO.CARDXREF.VSAM.AIX"]["AXRKP"], 25)
+        self.assertEqual(aix["AWS.M2.CARDDEMO.TRANSACT.VSAM.AIX"]["KEYLEN"], 26)
+
+
+class Inventory(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.inv = bi.build()
+
+    def test_completeness_checks_pass(self):
+        self.assertEqual(bi.check(self.inv), [])
+
+    def test_assembler_callers(self):
+        self.assertEqual({a["name"]: a["callers"] for a in self.inv["assembler"]},
+                         {"COBDATFT": ["CBACT01C"], "MVSWAIT": ["COBSWAIT"]})
+
+    def test_vsam_keys(self):
+        v = {x["dsn"]: x for x in self.inv["datasets"]["vsam"]}
+        self.assertEqual(v["AWS.M2.CARDDEMO.ACCTDATA.VSAM.KSDS"]["key_field"], "ACCT-ID")
+        self.assertEqual(v["AWS.M2.CARDDEMO.CARDXREF.VSAM.KSDS"]["alternate_indexes"][0]["key_field"], "XREF-ACCT-ID")
+        self.assertEqual(v["AWS.M2.CARDDEMO.TRANSACT.VSAM.KSDS"]["alternate_indexes"][0]["key_field"], "TRAN-PROC-TS")
+
+    def test_outputs_are_current(self):
+        self.assertEqual(bi.read(bi.OUT_JSON), bi.dump_json(self.inv))
+        self.assertEqual(bi.read(bi.OUT_MD), bi.render_md(self.inv))
+
+
+if __name__ == "__main__":
+    unittest.main()
