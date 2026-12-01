@@ -790,6 +790,8 @@ def build():
             edges.append(e)
     csd_dsn = {n: d["attrs"].get("DSNAME") for n, d in csd_files.items()}
     by_prog = {p["name"]: p for p in programs}
+    component_of = {d: c["datasets"][0] for c in idcams_defs.values() if c.get("object") in ("CLUSTER", "ALTERNATEINDEX", "AIX")
+                    for d in c["datasets"][1:]}
     for p in programs:
         pid = "program:" + p["name"]
         for c in p["copybooks_repo"]:
@@ -849,7 +851,7 @@ def build():
                 for d in c["datasets"]:
                     d2, _, _ = norm_dsn(d, {})
                     if d2:
-                        E(jid, "dataset:" + d2, "idcams-" + c["verb"].lower(), s["step"])
+                        E(jid, "dataset:" + component_of.get(d2, d2), "idcams-" + c["verb"].lower(), s["step"])
     for v in vsam:
         for x in v["alternate_indexes"]:
             E("dataset:" + x["dsn"], "dataset:" + v["dsn"], "aix-of")

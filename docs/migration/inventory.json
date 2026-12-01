@@ -22,7 +22,7 @@
   "gdg_bases": 10,
   "other_datasets": 49,
   "cics_transactions": 18,
-  "edges": 773
+  "edges": 727
  },
  "platform": {
   "os": {
@@ -11627,18 +11627,6 @@
   },
   {
    "from": "job:ACCTFILE",
-   "to": "dataset:AWS.M2.CARDDEMO.ACCTDATA.VSAM.KSDS.DATA",
-   "kind": "idcams-define",
-   "via": "STEP10"
-  },
-  {
-   "from": "job:ACCTFILE",
-   "to": "dataset:AWS.M2.CARDDEMO.ACCTDATA.VSAM.KSDS.INDEX",
-   "kind": "idcams-define",
-   "via": "STEP10"
-  },
-  {
-   "from": "job:ACCTFILE",
    "to": "utility:IDCAMS",
    "kind": "runs",
    "via": "STEP15"
@@ -11669,12 +11657,6 @@
   },
   {
    "from": "job:CARDFILE",
-   "to": "dataset:AWS.M2.CARDDEMO.CARDDATA.VSAM.KSDS",
-   "kind": "idcams-delete",
-   "via": "STEP05"
-  },
-  {
-   "from": "job:CARDFILE",
    "to": "dataset:AWS.M2.CARDDEMO.CARDDATA.VSAM.AIX",
    "kind": "idcams-delete",
    "via": "STEP05"
@@ -11687,19 +11669,13 @@
   },
   {
    "from": "job:CARDFILE",
+   "to": "dataset:AWS.M2.CARDDEMO.CARDDATA.VSAM.AIX",
+   "kind": "idcams-define",
+   "via": "STEP10"
+  },
+  {
+   "from": "job:CARDFILE",
    "to": "dataset:AWS.M2.CARDDEMO.CARDDATA.VSAM.KSDS",
-   "kind": "idcams-define",
-   "via": "STEP10"
-  },
-  {
-   "from": "job:CARDFILE",
-   "to": "dataset:AWS.M2.CARDDEMO.CARDDATA.VSAM.KSDS.DATA",
-   "kind": "idcams-define",
-   "via": "STEP10"
-  },
-  {
-   "from": "job:CARDFILE",
-   "to": "dataset:AWS.M2.CARDDEMO.CARDDATA.VSAM.KSDS.INDEX",
    "kind": "idcams-define",
    "via": "STEP10"
   },
@@ -11735,24 +11711,6 @@
   },
   {
    "from": "job:CARDFILE",
-   "to": "dataset:AWS.M2.CARDDEMO.CARDDATA.VSAM.KSDS",
-   "kind": "idcams-define",
-   "via": "STEP40"
-  },
-  {
-   "from": "job:CARDFILE",
-   "to": "dataset:AWS.M2.CARDDEMO.CARDDATA.VSAM.AIX.DATA",
-   "kind": "idcams-define",
-   "via": "STEP40"
-  },
-  {
-   "from": "job:CARDFILE",
-   "to": "dataset:AWS.M2.CARDDEMO.CARDDATA.VSAM.AIX.INDEX",
-   "kind": "idcams-define",
-   "via": "STEP40"
-  },
-  {
-   "from": "job:CARDFILE",
    "to": "utility:IDCAMS",
    "kind": "runs",
    "via": "STEP50"
@@ -11773,12 +11731,6 @@
    "from": "job:CARDFILE",
    "to": "utility:IDCAMS",
    "kind": "runs",
-   "via": "STEP60"
-  },
-  {
-   "from": "job:CARDFILE",
-   "to": "dataset:AWS.M2.CARDDEMO.CARDDATA.VSAM.KSDS",
-   "kind": "idcams-bldindex",
    "via": "STEP60"
   },
   {
@@ -11820,18 +11772,6 @@
   {
    "from": "job:CBEXPORT",
    "to": "dataset:AWS.M2.CARDDEMO.EXPORT.DATA",
-   "kind": "idcams-define",
-   "via": "STEP01"
-  },
-  {
-   "from": "job:CBEXPORT",
-   "to": "dataset:AWS.M2.CARDDEMO.EXPORT.DATA.DATA",
-   "kind": "idcams-define",
-   "via": "STEP01"
-  },
-  {
-   "from": "job:CBEXPORT",
-   "to": "dataset:AWS.M2.CARDDEMO.EXPORT.DATA.INDEX",
    "kind": "idcams-define",
    "via": "STEP01"
   },
@@ -12065,18 +12005,6 @@
   },
   {
    "from": "job:CREASTMT",
-   "to": "dataset:AWS.M2.CARDDEMO.TRXFL.DATA",
-   "kind": "idcams-define",
-   "via": "DELDEF01"
-  },
-  {
-   "from": "job:CREASTMT",
-   "to": "dataset:AWS.M2.CARDDEMO.TRXFL.INDEX",
-   "kind": "idcams-define",
-   "via": "DELDEF01"
-  },
-  {
-   "from": "job:CREASTMT",
    "to": "utility:SORT",
    "kind": "runs",
    "via": "STEP010"
@@ -12239,18 +12167,6 @@
   },
   {
    "from": "job:CUSTFILE",
-   "to": "dataset:AWS.M2.CARDDEMO.CUSTDATA.VSAM.KSDS.DATA",
-   "kind": "idcams-define",
-   "via": "STEP10"
-  },
-  {
-   "from": "job:CUSTFILE",
-   "to": "dataset:AWS.M2.CARDDEMO.CUSTDATA.VSAM.KSDS.INDEX",
-   "kind": "idcams-define",
-   "via": "STEP10"
-  },
-  {
-   "from": "job:CUSTFILE",
    "to": "utility:IDCAMS",
    "kind": "runs",
    "via": "STEP15"
@@ -12300,18 +12216,6 @@
   {
    "from": "job:DEFCUST",
    "to": "dataset:AWS.CUSTDATA.CLUSTER",
-   "kind": "idcams-define",
-   "via": "STEP05"
-  },
-  {
-   "from": "job:DEFCUST",
-   "to": "dataset:AWS.CUSTDATA.CLUSTER.DATA",
-   "kind": "idcams-define",
-   "via": "STEP05"
-  },
-  {
-   "from": "job:DEFCUST",
-   "to": "dataset:AWS.CUSTDATA.CLUSTER.INDEX",
    "kind": "idcams-define",
    "via": "STEP05"
   },
@@ -12473,18 +12377,6 @@
   },
   {
    "from": "job:DISCGRP",
-   "to": "dataset:AWS.M2.CARDDEMO.DISCGRP.VSAM.KSDS.DATA",
-   "kind": "idcams-define",
-   "via": "STEP10"
-  },
-  {
-   "from": "job:DISCGRP",
-   "to": "dataset:AWS.M2.CARDDEMO.DISCGRP.VSAM.KSDS.INDEX",
-   "kind": "idcams-define",
-   "via": "STEP10"
-  },
-  {
-   "from": "job:DISCGRP",
    "to": "utility:IDCAMS",
    "kind": "runs",
    "via": "STEP15"
@@ -12545,18 +12437,6 @@
   },
   {
    "from": "job:DUSRSECJ",
-   "to": "dataset:AWS.M2.CARDDEMO.USRSEC.VSAM.KSDS.DAT",
-   "kind": "idcams-define",
-   "via": "STEP02"
-  },
-  {
-   "from": "job:DUSRSECJ",
-   "to": "dataset:AWS.M2.CARDDEMO.USRSEC.VSAM.KSDS.IDX",
-   "kind": "idcams-define",
-   "via": "STEP02"
-  },
-  {
-   "from": "job:DUSRSECJ",
    "to": "utility:IDCAMS",
    "kind": "runs",
    "via": "STEP03"
@@ -12617,12 +12497,6 @@
   },
   {
    "from": "job:ESDSRRDS",
-   "to": "dataset:AWS.M2.CARDDEMO.USRSEC.VSAM.ESDS.DAT",
-   "kind": "idcams-define",
-   "via": "STEP02"
-  },
-  {
-   "from": "job:ESDSRRDS",
    "to": "utility:IDCAMS",
    "kind": "runs",
    "via": "STEP03"
@@ -12654,12 +12528,6 @@
   {
    "from": "job:ESDSRRDS",
    "to": "dataset:AWS.M2.CARDDEMO.USRSEC.VSAM.RRDS",
-   "kind": "idcams-define",
-   "via": "STEP04"
-  },
-  {
-   "from": "job:ESDSRRDS",
-   "to": "dataset:AWS.M2.CARDDEMO.USRSEC.VSAM.RRDS.DAT",
    "kind": "idcams-define",
    "via": "STEP04"
   },
@@ -13109,18 +12977,6 @@
   },
   {
    "from": "job:TCATBALF",
-   "to": "dataset:AWS.M2.CARDDEMO.TCATBALF.VSAM.KSDS.DATA",
-   "kind": "idcams-define",
-   "via": "STEP10"
-  },
-  {
-   "from": "job:TCATBALF",
-   "to": "dataset:AWS.M2.CARDDEMO.TCATBALF.VSAM.KSDS.INDEX",
-   "kind": "idcams-define",
-   "via": "STEP10"
-  },
-  {
-   "from": "job:TCATBALF",
    "to": "utility:IDCAMS",
    "kind": "runs",
    "via": "STEP15"
@@ -13163,12 +13019,6 @@
   },
   {
    "from": "job:TRANBKP",
-   "to": "dataset:AWS.M2.CARDDEMO.TRANSACT.VSAM.KSDS",
-   "kind": "idcams-delete",
-   "via": "STEP05"
-  },
-  {
-   "from": "job:TRANBKP",
    "to": "dataset:AWS.M2.CARDDEMO.TRANSACT.VSAM.AIX",
    "kind": "idcams-delete",
    "via": "STEP05"
@@ -13181,19 +13031,13 @@
   },
   {
    "from": "job:TRANBKP",
+   "to": "dataset:AWS.M2.CARDDEMO.TRANSACT.VSAM.AIX",
+   "kind": "idcams-define",
+   "via": "STEP10"
+  },
+  {
+   "from": "job:TRANBKP",
    "to": "dataset:AWS.M2.CARDDEMO.TRANSACT.VSAM.KSDS",
-   "kind": "idcams-define",
-   "via": "STEP10"
-  },
-  {
-   "from": "job:TRANBKP",
-   "to": "dataset:AWS.M2.CARDDEMO.TRANSACT.VSAM.KSDS.DATA",
-   "kind": "idcams-define",
-   "via": "STEP10"
-  },
-  {
-   "from": "job:TRANBKP",
-   "to": "dataset:AWS.M2.CARDDEMO.TRANSACT.VSAM.KSDS.INDEX",
    "kind": "idcams-define",
    "via": "STEP10"
   },
@@ -13218,18 +13062,6 @@
   {
    "from": "job:TRANCATG",
    "to": "dataset:AWS.M2.CARDDEMO.TRANCATG.VSAM.KSDS",
-   "kind": "idcams-define",
-   "via": "STEP10"
-  },
-  {
-   "from": "job:TRANCATG",
-   "to": "dataset:AWS.M2.CARDDEMO.TRANCATG.VSAM.KSDS.DATA",
-   "kind": "idcams-define",
-   "via": "STEP10"
-  },
-  {
-   "from": "job:TRANCATG",
-   "to": "dataset:AWS.M2.CARDDEMO.TRANCATG.VSAM.KSDS.INDEX",
    "kind": "idcams-define",
    "via": "STEP10"
   },
@@ -13265,12 +13097,6 @@
   },
   {
    "from": "job:TRANFILE",
-   "to": "dataset:AWS.M2.CARDDEMO.TRANSACT.VSAM.KSDS",
-   "kind": "idcams-delete",
-   "via": "STEP05"
-  },
-  {
-   "from": "job:TRANFILE",
    "to": "dataset:AWS.M2.CARDDEMO.TRANSACT.VSAM.AIX",
    "kind": "idcams-delete",
    "via": "STEP05"
@@ -13283,19 +13109,13 @@
   },
   {
    "from": "job:TRANFILE",
+   "to": "dataset:AWS.M2.CARDDEMO.TRANSACT.VSAM.AIX",
+   "kind": "idcams-define",
+   "via": "STEP10"
+  },
+  {
+   "from": "job:TRANFILE",
    "to": "dataset:AWS.M2.CARDDEMO.TRANSACT.VSAM.KSDS",
-   "kind": "idcams-define",
-   "via": "STEP10"
-  },
-  {
-   "from": "job:TRANFILE",
-   "to": "dataset:AWS.M2.CARDDEMO.TRANSACT.VSAM.KSDS.DATA",
-   "kind": "idcams-define",
-   "via": "STEP10"
-  },
-  {
-   "from": "job:TRANFILE",
-   "to": "dataset:AWS.M2.CARDDEMO.TRANSACT.VSAM.KSDS.INDEX",
    "kind": "idcams-define",
    "via": "STEP10"
   },
@@ -13331,24 +13151,6 @@
   },
   {
    "from": "job:TRANFILE",
-   "to": "dataset:AWS.M2.CARDDEMO.TRANSACT.VSAM.KSDS",
-   "kind": "idcams-define",
-   "via": "STEP20"
-  },
-  {
-   "from": "job:TRANFILE",
-   "to": "dataset:AWS.M2.CARDDEMO.TRANSACT.VSAM.AIX.DATA",
-   "kind": "idcams-define",
-   "via": "STEP20"
-  },
-  {
-   "from": "job:TRANFILE",
-   "to": "dataset:AWS.M2.CARDDEMO.TRANSACT.VSAM.AIX.INDEX",
-   "kind": "idcams-define",
-   "via": "STEP20"
-  },
-  {
-   "from": "job:TRANFILE",
    "to": "utility:IDCAMS",
    "kind": "runs",
    "via": "STEP25"
@@ -13369,12 +13171,6 @@
    "from": "job:TRANFILE",
    "to": "utility:IDCAMS",
    "kind": "runs",
-   "via": "STEP30"
-  },
-  {
-   "from": "job:TRANFILE",
-   "to": "dataset:AWS.M2.CARDDEMO.TRANSACT.VSAM.KSDS",
-   "kind": "idcams-bldindex",
    "via": "STEP30"
   },
   {
@@ -13403,24 +13199,6 @@
   },
   {
    "from": "job:TRANIDX",
-   "to": "dataset:AWS.M2.CARDDEMO.TRANSACT.VSAM.KSDS",
-   "kind": "idcams-define",
-   "via": "STEP20"
-  },
-  {
-   "from": "job:TRANIDX",
-   "to": "dataset:AWS.M2.CARDDEMO.TRANSACT.VSAM.AIX.DATA",
-   "kind": "idcams-define",
-   "via": "STEP20"
-  },
-  {
-   "from": "job:TRANIDX",
-   "to": "dataset:AWS.M2.CARDDEMO.TRANSACT.VSAM.AIX.INDEX",
-   "kind": "idcams-define",
-   "via": "STEP20"
-  },
-  {
-   "from": "job:TRANIDX",
    "to": "utility:IDCAMS",
    "kind": "runs",
    "via": "STEP25"
@@ -13441,12 +13219,6 @@
    "from": "job:TRANIDX",
    "to": "utility:IDCAMS",
    "kind": "runs",
-   "via": "STEP30"
-  },
-  {
-   "from": "job:TRANIDX",
-   "to": "dataset:AWS.M2.CARDDEMO.TRANSACT.VSAM.KSDS",
-   "kind": "idcams-bldindex",
    "via": "STEP30"
   },
   {
@@ -13595,18 +13367,6 @@
   },
   {
    "from": "job:TRANTYPE",
-   "to": "dataset:AWS.M2.CARDDEMO.TRANTYPE.VSAM.KSDS.DATA",
-   "kind": "idcams-define",
-   "via": "STEP10"
-  },
-  {
-   "from": "job:TRANTYPE",
-   "to": "dataset:AWS.M2.CARDDEMO.TRANTYPE.VSAM.KSDS.INDEX",
-   "kind": "idcams-define",
-   "via": "STEP10"
-  },
-  {
-   "from": "job:TRANTYPE",
    "to": "utility:IDCAMS",
    "kind": "runs",
    "via": "STEP15"
@@ -13655,12 +13415,6 @@
   },
   {
    "from": "job:XREFFILE",
-   "to": "dataset:AWS.M2.CARDDEMO.CARDXREF.VSAM.KSDS",
-   "kind": "idcams-delete",
-   "via": "STEP05"
-  },
-  {
-   "from": "job:XREFFILE",
    "to": "dataset:AWS.M2.CARDDEMO.CARDXREF.VSAM.AIX",
    "kind": "idcams-delete",
    "via": "STEP05"
@@ -13673,19 +13427,13 @@
   },
   {
    "from": "job:XREFFILE",
+   "to": "dataset:AWS.M2.CARDDEMO.CARDXREF.VSAM.AIX",
+   "kind": "idcams-define",
+   "via": "STEP10"
+  },
+  {
+   "from": "job:XREFFILE",
    "to": "dataset:AWS.M2.CARDDEMO.CARDXREF.VSAM.KSDS",
-   "kind": "idcams-define",
-   "via": "STEP10"
-  },
-  {
-   "from": "job:XREFFILE",
-   "to": "dataset:AWS.M2.CARDDEMO.CARDXREF.VSAM.KSDS.DATA",
-   "kind": "idcams-define",
-   "via": "STEP10"
-  },
-  {
-   "from": "job:XREFFILE",
-   "to": "dataset:AWS.M2.CARDDEMO.CARDXREF.VSAM.KSDS.INDEX",
    "kind": "idcams-define",
    "via": "STEP10"
   },
@@ -13721,24 +13469,6 @@
   },
   {
    "from": "job:XREFFILE",
-   "to": "dataset:AWS.M2.CARDDEMO.CARDXREF.VSAM.KSDS",
-   "kind": "idcams-define",
-   "via": "STEP20"
-  },
-  {
-   "from": "job:XREFFILE",
-   "to": "dataset:AWS.M2.CARDDEMO.CARDXREF.VSAM.AIX.DATA",
-   "kind": "idcams-define",
-   "via": "STEP20"
-  },
-  {
-   "from": "job:XREFFILE",
-   "to": "dataset:AWS.M2.CARDDEMO.CARDXREF.VSAM.AIX.INDEX",
-   "kind": "idcams-define",
-   "via": "STEP20"
-  },
-  {
-   "from": "job:XREFFILE",
    "to": "utility:IDCAMS",
    "kind": "runs",
    "via": "STEP25"
@@ -13759,12 +13489,6 @@
    "from": "job:XREFFILE",
    "to": "utility:IDCAMS",
    "kind": "runs",
-   "via": "STEP30"
-  },
-  {
-   "from": "job:XREFFILE",
-   "to": "dataset:AWS.M2.CARDDEMO.CARDXREF.VSAM.KSDS",
-   "kind": "idcams-bldindex",
    "via": "STEP30"
   },
   {
