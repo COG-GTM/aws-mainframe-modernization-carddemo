@@ -31,7 +31,10 @@ scenario() {
     got_sends=$(grep -c '^SEND ' <<<"$last_step" || true)
     got_msg=$(grep '^  MSG : ' <<<"$last_step" | tail -1 | cut -c9- |
         sed 's/ *$//' || true)
-    got_row=$(grep '^  ROW : ' <<<"$last_step" | head -1 | cut -c9- || true)
+    local last_screen
+    last_screen=$(awk '/^SEND /{buf=""} {buf=buf $0 "\n"} END{printf "%s", buf}' \
+        <<<"$last_step")
+    got_row=$(grep '^  ROW : ' <<<"$last_screen" | head -1 | cut -c9- || true)
     local verdict=PASS
     if ((rc != 0)) || [[ $got_sends != "$sends" || $got_msg != "$msg" ||
         $got_row != "$row" ]]; then
