@@ -377,7 +377,8 @@ def parse_jcl(path, procs_known):
             cur = {"step": name, "line": line, **({"program": pgm.upper()} if pgm else {}),
                    **({"proc": proc.upper()} if proc else {}),
                    **({"parm": o["PARM"].strip("'")} if "PARM" in o else {}),
-                   **({"cond": o["COND"]} if "COND" in o else {}), "dd": [], "_symbols": {**syms, **params}}
+                   **({"cond": o["COND"]} if "COND" in o else {}),
+                   **({"proc_parms": params} if proc and params else {}), "dd": [], "_symbols": {**syms, **params}}
             steps.append(cur)
             continue
         if op == "PROC":
@@ -640,6 +641,13 @@ def build():
                     ref = "%s.%s.%s" % (j["name"], s["step"], dd["dd"] or "(concat)")
                     if ref not in dsn_users[dd["dsn"]]:
                         dsn_users[dd["dsn"]].append(ref)
+            # libraries passed to a procedure's symbolics (TRANBKP STEP05R CNTLLIB=AWS.M2.CARDDEMO.CNTL)
+            for k, v in s.get("proc_parms", {}).items():
+                d2, _, _ = norm_dsn(v)
+                if d2 and "." in d2:
+                    ref = "%s.%s.%s=" % (j["name"], s["step"], k)
+                    if ref not in dsn_users[d2]:
+                        dsn_users[d2].append(ref)
             for c in s.get("idcams", []):
                 for d in c["datasets"]:
                     d2, _, _ = norm_dsn(d)
@@ -876,6 +884,10 @@ def build():
                 E(jid, "dataset:" + dd["dsn"], "dd", "%s.%s" % (s["step"], dd["dd"]))
                 if dd["dd"] in sel:
                     E("program:" + sel[dd["dd"]]["program"], "dataset:" + dd["dsn"], "file", "%s %s" % (sel[dd["dd"]]["file"], dd["dd"]))
+            for k, v in s.get("proc_parms", {}).items():
+                d2, _, _ = norm_dsn(v)
+                if d2 and "." in d2:
+                    E(jid, "dataset:" + d2, "proc-parm", "%s.%s" % (s["step"], k))
             for op in s.get("cics_file_ops", []):
                 E(jid, "dataset:" + (csd_dsn.get(op["file"]) or op["file"]), "cics-" + op["op"], "%s CEMT FIL(%s)" % (s["step"], op["file"]))
             for m in s.get("submits", []):

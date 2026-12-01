@@ -22,7 +22,7 @@
   "gdg_bases": 10,
   "other_datasets": 49,
   "cics_transactions": 18,
-  "edges": 790
+  "edges": 794
  },
  "platform": {
   "os": {
@@ -6619,6 +6619,9 @@
      "step": "STEP05R",
      "line": 29,
      "proc": "REPROC",
+     "proc_parms": {
+      "CNTLLIB": "AWS.M2.CARDDEMO.CNTL"
+     },
      "dd": [
       {
        "dd": "PRC001.FILEIN",
@@ -7066,6 +7069,9 @@
      "step": "STEP05R",
      "line": 23,
      "proc": "REPROC",
+     "proc_parms": {
+      "CNTLLIB": "AWS.M2.CARDDEMO.CNTL"
+     },
      "dd": [
       {
        "dd": "PRC001.FILEIN",
@@ -7689,6 +7695,9 @@
      "step": "STEP05R",
      "line": 23,
      "proc": "REPROC",
+     "proc_parms": {
+      "CNTLLIB": "AWS.M2.CARDDEMO.CNTL"
+     },
      "dd": [
       {
        "dd": "PRC001.FILEIN",
@@ -8297,6 +8306,9 @@
      "step": "STEP01R",
      "line": 21,
      "proc": "REPROC",
+     "proc_parms": {
+      "CNTLLIB": "AWS.M2.CARDDEMO.CNTL"
+     },
      "dd": [
       {
        "dd": "PRC001.FILEIN",
@@ -9247,7 +9259,12 @@
     "kind": "library",
     "source": "LISTCAT",
     "sample_data": null,
-    "jcl_refs": []
+    "jcl_refs": [
+     "PRTCATBL.STEP05R.CNTLLIB=",
+     "TRANBKP.STEP05R.CNTLLIB=",
+     "TRANREPT.STEP01R.CNTLLIB=",
+     "TRANREPT.STEP05R.CNTLLIB="
+    ]
    },
    {
     "dsn": "AWS.M2.CARDDEMO.CPY",
@@ -13188,6 +13205,12 @@
   },
   {
    "from": "job:PRTCATBL",
+   "to": "dataset:AWS.M2.CARDDEMO.CNTL",
+   "kind": "proc-parm",
+   "via": "STEP05R.CNTLLIB"
+  },
+  {
+   "from": "job:PRTCATBL",
    "to": "utility:SORT",
    "kind": "runs",
    "via": "STEP10R"
@@ -13407,6 +13430,12 @@
    "to": "dataset:AWS.M2.CARDDEMO.TRANSACT.BKUP",
    "kind": "dd",
    "via": "STEP05R.PRC001.FILEOUT"
+  },
+  {
+   "from": "job:TRANBKP",
+   "to": "dataset:AWS.M2.CARDDEMO.CNTL",
+   "kind": "proc-parm",
+   "via": "STEP05R.CNTLLIB"
   },
   {
    "from": "job:TRANBKP",
@@ -13689,6 +13718,12 @@
    "to": "dataset:AWS.M2.CARDDEMO.TRANSACT.BKUP",
    "kind": "dd",
    "via": "STEP05R.PRC001.FILEOUT"
+  },
+  {
+   "from": "job:TRANREPT",
+   "to": "dataset:AWS.M2.CARDDEMO.CNTL",
+   "kind": "proc-parm",
+   "via": "STEP05R.CNTLLIB"
   },
   {
    "from": "job:TRANREPT",
@@ -13983,6 +14018,12 @@
    "to": "dataset:AWS.M2.CARDDEMO.TRANSACT.BKUP",
    "kind": "dd",
    "via": "STEP01R.PRC001.FILEOUT"
+  },
+  {
+   "from": "proc:TRANREPT",
+   "to": "dataset:AWS.M2.CARDDEMO.CNTL",
+   "kind": "proc-parm",
+   "via": "STEP01R.CNTLLIB"
   },
   {
    "from": "proc:TRANREPT",
