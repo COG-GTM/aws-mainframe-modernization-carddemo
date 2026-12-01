@@ -394,7 +394,7 @@ def parse_jcl(path, procs_known):
             if "DSN" in o or "DSNAME" in o:
                 dsn, gen, member = norm_dsn(o.get("DSN") or o.get("DSNAME"), cur["_symbols"])
                 raw = (o.get("DSN") or o.get("DSNAME")).strip("'")
-                dd["dsn"] = dsn if dsn else raw
+                dd["dsn"] = dsn if dsn else (re.sub(r"\([^()]*\)$", "", raw) if member else raw)
                 if gen is not None:
                     dd["generation"] = gen
                 if member:

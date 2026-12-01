@@ -8286,7 +8286,7 @@
       {
        "dd": "SYSIN",
        "line": 27,
-       "dsn": "&CNTLLIB(REPROCT)",
+       "dsn": "&CNTLLIB",
        "member": "REPROCT",
        "temporary_or_symbolic": true,
        "disp": "SHR"
