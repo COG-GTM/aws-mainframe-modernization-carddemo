@@ -133,6 +133,22 @@ class Inventory(unittest.TestCase):
         f = bi.findings(inv, set(), set(), {p["name"] for p in inv["programs"]}, {m["name"] for m in inv["maps"]})
         self.assertIn("jcl-listcat-conflict", {x["id"] for x in f})
 
+    def test_pic_repeat_csd_tdq_and_step_program_checks(self):
+        import copy
+        from cobol import pic_size
+        self.assertEqual(pic_size("X(999999999999)", None), 999999999999)
+        self.assertEqual(pic_size("S9(7)V99", "COMP-3"), 5)
+        self.assertIn({"name": "JOBS", "type": "EXTRA", "ddname": "INREADER"},
+                      [{k: q[k] for k in ("name", "type", "ddname")} for q in self.inv["csd"]["tdqueues"]])
+        inv = copy.deepcopy(self.inv)
+        inv["csd"]["files"][0]["dsn"] = "AWS.M2.CARDDEMO.TYPO.VSAM.KSDS"
+        inv["datasets"]["other"].append({"dsn": "AWS.M2.CARDDEMO.TYPO.VSAM.KSDS"})
+        self.assertTrue(any("TYPO" in e for e in bi.check(inv)))
+        inv = copy.deepcopy(self.inv)
+        st = [s for j in inv["jobs"] if j["name"] == "POSTTRAN" for s in j["steps"] if s.get("program") == "CBTRN02C"][0]
+        st["program"] = "CBTRN02X"
+        self.assertTrue(any("CBTRN02X" in e for e in bi.check(inv)))
+
     def test_outputs_are_current(self):
         self.assertEqual(bi.read(bi.OUT_JSON).replace("\r\n", "\n"), bi.dump_json(self.inv))
         self.assertEqual(bi.read(bi.OUT_MD).replace("\r\n", "\n"), bi.render_md(self.inv))
