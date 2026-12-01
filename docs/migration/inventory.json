@@ -4490,13 +4490,15 @@
        "object": "ALTERNATEINDEX",
        "datasets": [
         "AWS.M2.CARDDEMO.CARDDATA.VSAM.AIX",
-        "AWS.M2.CARDDEMO.CARDDATA.VSAM.KSDS",
         "AWS.M2.CARDDEMO.CARDDATA.VSAM.AIX.DATA",
         "AWS.M2.CARDDEMO.CARDDATA.VSAM.AIX.INDEX"
        ],
        "components": [
         "AWS.M2.CARDDEMO.CARDDATA.VSAM.AIX.DATA",
         "AWS.M2.CARDDEMO.CARDDATA.VSAM.AIX.INDEX"
+       ],
+       "relates": [
+        "AWS.M2.CARDDEMO.CARDDATA.VSAM.KSDS"
        ],
        "keys": [
         11,
@@ -4534,7 +4536,9 @@
        "verb": "DEFINE",
        "object": "PATH",
        "datasets": [
-        "AWS.M2.CARDDEMO.CARDDATA.VSAM.AIX.PATH",
+        "AWS.M2.CARDDEMO.CARDDATA.VSAM.AIX.PATH"
+       ],
+       "relates": [
         "AWS.M2.CARDDEMO.CARDDATA.VSAM.AIX"
        ]
       }
@@ -7497,13 +7501,15 @@
        "object": "ALTERNATEINDEX",
        "datasets": [
         "AWS.M2.CARDDEMO.TRANSACT.VSAM.AIX",
-        "AWS.M2.CARDDEMO.TRANSACT.VSAM.KSDS",
         "AWS.M2.CARDDEMO.TRANSACT.VSAM.AIX.DATA",
         "AWS.M2.CARDDEMO.TRANSACT.VSAM.AIX.INDEX"
        ],
        "components": [
         "AWS.M2.CARDDEMO.TRANSACT.VSAM.AIX.DATA",
         "AWS.M2.CARDDEMO.TRANSACT.VSAM.AIX.INDEX"
+       ],
+       "relates": [
+        "AWS.M2.CARDDEMO.TRANSACT.VSAM.KSDS"
        ],
        "keys": [
         26,
@@ -7541,7 +7547,9 @@
        "verb": "DEFINE",
        "object": "PATH",
        "datasets": [
-        "AWS.M2.CARDDEMO.TRANSACT.VSAM.AIX.PATH",
+        "AWS.M2.CARDDEMO.TRANSACT.VSAM.AIX.PATH"
+       ],
+       "relates": [
         "AWS.M2.CARDDEMO.TRANSACT.VSAM.AIX"
        ]
       }
@@ -7637,13 +7645,15 @@
        "object": "ALTERNATEINDEX",
        "datasets": [
         "AWS.M2.CARDDEMO.TRANSACT.VSAM.AIX",
-        "AWS.M2.CARDDEMO.TRANSACT.VSAM.KSDS",
         "AWS.M2.CARDDEMO.TRANSACT.VSAM.AIX.DATA",
         "AWS.M2.CARDDEMO.TRANSACT.VSAM.AIX.INDEX"
        ],
        "components": [
         "AWS.M2.CARDDEMO.TRANSACT.VSAM.AIX.DATA",
         "AWS.M2.CARDDEMO.TRANSACT.VSAM.AIX.INDEX"
+       ],
+       "relates": [
+        "AWS.M2.CARDDEMO.TRANSACT.VSAM.KSDS"
        ],
        "keys": [
         26,
@@ -7681,7 +7691,9 @@
        "verb": "DEFINE",
        "object": "PATH",
        "datasets": [
-        "AWS.M2.CARDDEMO.TRANSACT.VSAM.AIX.PATH",
+        "AWS.M2.CARDDEMO.TRANSACT.VSAM.AIX.PATH"
+       ],
+       "relates": [
         "AWS.M2.CARDDEMO.TRANSACT.VSAM.AIX"
        ]
       }
@@ -8205,13 +8217,15 @@
        "object": "ALTERNATEINDEX",
        "datasets": [
         "AWS.M2.CARDDEMO.CARDXREF.VSAM.AIX",
-        "AWS.M2.CARDDEMO.CARDXREF.VSAM.KSDS",
         "AWS.M2.CARDDEMO.CARDXREF.VSAM.AIX.DATA",
         "AWS.M2.CARDDEMO.CARDXREF.VSAM.AIX.INDEX"
        ],
        "components": [
         "AWS.M2.CARDDEMO.CARDXREF.VSAM.AIX.DATA",
         "AWS.M2.CARDDEMO.CARDXREF.VSAM.AIX.INDEX"
+       ],
+       "relates": [
+        "AWS.M2.CARDDEMO.CARDXREF.VSAM.KSDS"
        ],
        "keys": [
         11,
@@ -8249,7 +8263,9 @@
        "verb": "DEFINE",
        "object": "PATH",
        "datasets": [
-        "AWS.M2.CARDDEMO.CARDXREF.VSAM.AIX.PATH",
+        "AWS.M2.CARDDEMO.CARDXREF.VSAM.AIX.PATH"
+       ],
+       "relates": [
         "AWS.M2.CARDDEMO.CARDXREF.VSAM.AIX"
        ]
       }
@@ -8692,7 +8708,7 @@
      "CARDFILE.STEP05.IDCAMS-DELETE",
      "CARDFILE.STEP10.IDCAMS-DEFINE",
      "CARDFILE.STEP15.CARDVSAM",
-     "CARDFILE.STEP40.IDCAMS-DEFINE",
+     "CARDFILE.STEP40.IDCAMS-RELATE",
      "CARDFILE.STEP60.IDCAMS-BLDINDEX",
      "CBEXPORT.STEP02.CARDFILE",
      "READCARD.STEP05.CARDFILE"
@@ -8715,6 +8731,7 @@
        "CARDFILE.STEP05.IDCAMS-DELETE",
        "CARDFILE.STEP40.IDCAMS-DEFINE",
        "CARDFILE.STEP50.IDCAMS-DEFINE",
+       "CARDFILE.STEP50.IDCAMS-RELATE",
        "CARDFILE.STEP60.IDCAMS-BLDINDEX"
       ]
      }
@@ -8749,7 +8766,7 @@
      "XREFFILE.STEP05.IDCAMS-DELETE",
      "XREFFILE.STEP10.IDCAMS-DEFINE",
      "XREFFILE.STEP15.XREFVSAM",
-     "XREFFILE.STEP20.IDCAMS-DEFINE",
+     "XREFFILE.STEP20.IDCAMS-RELATE",
      "XREFFILE.STEP30.IDCAMS-BLDINDEX"
     ],
     "alternate_indexes": [
@@ -8773,6 +8790,7 @@
        "XREFFILE.STEP05.IDCAMS-DELETE",
        "XREFFILE.STEP20.IDCAMS-DEFINE",
        "XREFFILE.STEP25.IDCAMS-DEFINE",
+       "XREFFILE.STEP25.IDCAMS-RELATE",
        "XREFFILE.STEP30.IDCAMS-BLDINDEX"
       ]
      }
@@ -8910,9 +8928,9 @@
      "TRANFILE.STEP05.IDCAMS-DELETE",
      "TRANFILE.STEP10.IDCAMS-DEFINE",
      "TRANFILE.STEP15.TRANVSAM",
-     "TRANFILE.STEP20.IDCAMS-DEFINE",
+     "TRANFILE.STEP20.IDCAMS-RELATE",
      "TRANFILE.STEP30.IDCAMS-BLDINDEX",
-     "TRANIDX.STEP20.IDCAMS-DEFINE",
+     "TRANIDX.STEP20.IDCAMS-RELATE",
      "TRANIDX.STEP30.IDCAMS-BLDINDEX",
      "TRANREPT.STEP01R.PRC001.FILEIN",
      "TRANREPT.STEP05R.PRC001.FILEIN"
@@ -8932,9 +8950,11 @@
        "TRANFILE.STEP05.IDCAMS-DELETE",
        "TRANFILE.STEP20.IDCAMS-DEFINE",
        "TRANFILE.STEP25.IDCAMS-DEFINE",
+       "TRANFILE.STEP25.IDCAMS-RELATE",
        "TRANFILE.STEP30.IDCAMS-BLDINDEX",
        "TRANIDX.STEP20.IDCAMS-DEFINE",
        "TRANIDX.STEP25.IDCAMS-DEFINE",
+       "TRANIDX.STEP25.IDCAMS-RELATE",
        "TRANIDX.STEP30.IDCAMS-BLDINDEX"
       ]
      }
@@ -12076,7 +12096,7 @@
   {
    "from": "job:CARDFILE",
    "to": "dataset:AWS.M2.CARDDEMO.CARDDATA.VSAM.KSDS",
-   "kind": "idcams-define",
+   "kind": "idcams-relate",
    "via": "STEP40"
   },
   {
@@ -12094,7 +12114,7 @@
   {
    "from": "job:CARDFILE",
    "to": "dataset:AWS.M2.CARDDEMO.CARDDATA.VSAM.AIX",
-   "kind": "idcams-define",
+   "kind": "idcams-relate",
    "via": "STEP50"
   },
   {
@@ -13658,7 +13678,7 @@
   {
    "from": "job:TRANFILE",
    "to": "dataset:AWS.M2.CARDDEMO.TRANSACT.VSAM.KSDS",
-   "kind": "idcams-define",
+   "kind": "idcams-relate",
    "via": "STEP20"
   },
   {
@@ -13676,7 +13696,7 @@
   {
    "from": "job:TRANFILE",
    "to": "dataset:AWS.M2.CARDDEMO.TRANSACT.VSAM.AIX",
-   "kind": "idcams-define",
+   "kind": "idcams-relate",
    "via": "STEP25"
   },
   {
@@ -13730,7 +13750,7 @@
   {
    "from": "job:TRANIDX",
    "to": "dataset:AWS.M2.CARDDEMO.TRANSACT.VSAM.KSDS",
-   "kind": "idcams-define",
+   "kind": "idcams-relate",
    "via": "STEP20"
   },
   {
@@ -13748,7 +13768,7 @@
   {
    "from": "job:TRANIDX",
    "to": "dataset:AWS.M2.CARDDEMO.TRANSACT.VSAM.AIX",
-   "kind": "idcams-define",
+   "kind": "idcams-relate",
    "via": "STEP25"
   },
   {
@@ -14023,7 +14043,7 @@
   {
    "from": "job:XREFFILE",
    "to": "dataset:AWS.M2.CARDDEMO.CARDXREF.VSAM.KSDS",
-   "kind": "idcams-define",
+   "kind": "idcams-relate",
    "via": "STEP20"
   },
   {
@@ -14041,7 +14061,7 @@
   {
    "from": "job:XREFFILE",
    "to": "dataset:AWS.M2.CARDDEMO.CARDXREF.VSAM.AIX",
-   "kind": "idcams-define",
+   "kind": "idcams-relate",
    "via": "STEP25"
   },
   {

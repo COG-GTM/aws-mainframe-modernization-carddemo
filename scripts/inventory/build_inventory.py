@@ -336,7 +336,10 @@ def parse_idcams(lines):
             continue
         verb = m.group(1)
         obj = m.group(2) if verb == "DEFINE" else None
-        names = [d for _, d in IDCAMS_RX.findall(chunk)]
+        pairs = IDCAMS_RX.findall(chunk)
+        # DEFINE AIX/PATH name their base in RELATE/PATHENTRY; that base is related, not defined (TRANIDX)
+        rel = [d for k, d in pairs if verb == "DEFINE" and k in ("RELATE", "PATHENTRY")]
+        names = [d for k, d in pairs if not (verb == "DEFINE" and k in ("RELATE", "PATHENTRY"))]
         dsns = [d for d in names if "." in d]
         dd_refs = [d for d in names if "." not in d]
         if verb == "DELETE" and not dsns:
@@ -352,7 +355,7 @@ def parse_idcams(lines):
                 attrs.setdefault("flags", []).append(flag)
         components = re.findall(r"\b(?:DATA|INDEX)\s*\(\s*NAME\s*\(\s*([A-Z0-9.#@$&]+)", chunk) if verb == "DEFINE" else []
         cmds.append({"verb": verb, **({"object": obj} if obj else {}), "datasets": dsns,
-                     **({"components": components} if components else {}),
+                     **({"components": components} if components else {}), **({"relates": rel} if rel else {}),
                      **({"dd_refs": dd_refs} if dd_refs else {}), **attrs})
     return cmds
 
@@ -669,6 +672,10 @@ def build():
                     ref = "%s.%s.IDCAMS-%s" % (j["name"], s["step"], c["verb"])
                     if d2 and ref not in dsn_users[d2]:
                         dsn_users[d2].append(ref)
+                for d in c.get("relates", []):
+                    ref = "%s.%s.IDCAMS-RELATE" % (j["name"], s["step"])
+                    if ref not in dsn_users[d]:
+                        dsn_users[d].append(ref)
 
     def cics_file_for(dsn):
         return sorted(n for n, d in csd_files.items() if d["attrs"].get("DSNAME") == dsn)
@@ -916,6 +923,8 @@ def build():
                     d2, _, _ = norm_dsn(d, {})
                     if d2:
                         E(jid, "dataset:" + component_of.get(d2, d2), "idcams-" + c["verb"].lower(), s["step"])
+                for d in c.get("relates", []):
+                    E(jid, "dataset:" + component_of.get(d, d), "idcams-relate", s["step"])
     for v in vsam:
         for x in v["alternate_indexes"]:
             E("dataset:" + x["dsn"], "dataset:" + v["dsn"], "aix-of")
@@ -1151,7 +1160,8 @@ def render_md(inv):
             dds = ["%s%s=%s%s(%s)" % ("+" if d.get("concatenated") else "", d["dd"], d["dsn"], "(%s)" % d["generation"] if "generation" in d else "(%s)" % d["member"] if "member" in d else "",
                                     ",".join(filter(None, [d.get("disp"), d.get("disp_normal"), d.get("disp_abnormal")])))
                    for d in s_["dd"] if d.get("dsn") and d["dd"] not in ("STEPLIB", "JOBLIB")]
-            idc = [" ".join([c["verb"]] + c["datasets"] + ["DD:" + d for d in c.get("dd_refs", [])]) for c in s_.get("idcams", [])]
+            idc = [" ".join([c["verb"]] + c["datasets"] + ["RELATE:" + d for d in c.get("relates", [])]
+                            + ["DD:" + d for d in c.get("dd_refs", [])]) for c in s_.get("idcams", [])]
             idc += ["CEMT %s %s" % (o_["op"], o_["file"]) for o_ in s_.get("cics_file_ops", [])]
             idc += ["submits %s via INTRDR" % m for m in s_.get("submits", [])]
             rows.append([j["name"] if k == 0 else "", ", ".join(j.get("scheduled_in", [])) if k == 0 else "", s_["step"],
