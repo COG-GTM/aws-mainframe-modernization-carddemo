@@ -1,0 +1,13 @@
+ADMIN001ADMIN               ONE                 PASSWORDA                       
+USER0001TEST                USER                PASSWORDU                       
+USER0002TEST                USER                PASSWORDU                       
+USER0003TEST                USER                PASSWORDU                       
+USER0004TEST                USER                PASSWORDU                       
+USER0005TEST                USER                PASSWORDU                       
+USER0006TEST                USER                PASSWORDU                       
+USER0007TEST                USER                PASSWORDU                       
+USER0008TEST                USER                PASSWORDU                       
+USER0009TEST                USER                PASSWORDU                       
+USER0010TEST                USER                PASSWORDU                       
+USER0011TEST                USER                PASSWORDU                       
+USER0012TEST                USER                PASSWORDU                       
