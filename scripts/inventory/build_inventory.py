@@ -343,7 +343,9 @@ def parse_idcams(lines):
         for flag in ("INDEXED", "NONINDEXED", "NUMBERED", "NONUNIQUEKEY", "UNIQUEKEY", "UPGRADE"):
             if re.search(r"\b" + flag + r"\b", chunk):
                 attrs.setdefault("flags", []).append(flag)
+        components = re.findall(r"\b(?:DATA|INDEX)\s*\(\s*NAME\s*\(\s*([A-Z0-9.#@$&]+)", chunk) if verb == "DEFINE" else []
         cmds.append({"verb": verb, **({"object": obj} if obj else {}), "datasets": dsns,
+                     **({"components": components} if components else {}),
                      **({"dd_refs": dd_refs} if dd_refs else {}), **attrs})
     return cmds
 
@@ -695,8 +697,7 @@ def build():
                  {x["path"] for v in vsam for x in v["alternate_indexes"] if x["path"]}
     vsam_names |= {n + s for n in list(vsam_names) for s in (".DATA", ".INDEX", ".DAT", ".IDX")}
     # DATA/INDEX component names given explicitly in IDCAMS DEFINE (e.g. CREASTMT TRXFL.DATA)
-    vsam_names |= {d for c in idcams_defs.values() if c.get("object") in ("CLUSTER", "ALTERNATEINDEX", "AIX")
-                   for d in c["datasets"][1:]}
+    vsam_names |= {d for c in idcams_defs.values() for d in c.get("components", [])}
     nonvsam = {}
     for e in lc:
         if e["kind"] == "NONVSAM" and not e.get("gdg"):
@@ -802,8 +803,7 @@ def build():
             edges.append(e)
     csd_dsn = {n: d["attrs"].get("DSNAME") for n, d in csd_files.items()}
     by_prog = {p["name"]: p for p in programs}
-    component_of = {d: c["datasets"][0] for c in idcams_defs.values() if c.get("object") in ("CLUSTER", "ALTERNATEINDEX", "AIX")
-                    for d in c["datasets"][1:]}
+    component_of = {d: c["datasets"][0] for c in idcams_defs.values() for d in c.get("components", [])}
     for p in programs:
         pid = "program:" + p["name"]
         for c in p["copybooks_repo"]:

@@ -22,7 +22,7 @@
   "gdg_bases": 10,
   "other_datasets": 49,
   "cics_transactions": 18,
-  "edges": 760
+  "edges": 768
  },
  "platform": {
   "os": {
@@ -4219,6 +4219,10 @@
         "AWS.M2.CARDDEMO.ACCTDATA.VSAM.KSDS.DATA",
         "AWS.M2.CARDDEMO.ACCTDATA.VSAM.KSDS.INDEX"
        ],
+       "components": [
+        "AWS.M2.CARDDEMO.ACCTDATA.VSAM.KSDS.DATA",
+        "AWS.M2.CARDDEMO.ACCTDATA.VSAM.KSDS.INDEX"
+       ],
        "keys": [
         11,
         0
@@ -4360,6 +4364,10 @@
         "AWS.M2.CARDDEMO.CARDDATA.VSAM.KSDS.DATA",
         "AWS.M2.CARDDEMO.CARDDATA.VSAM.KSDS.INDEX"
        ],
+       "components": [
+        "AWS.M2.CARDDEMO.CARDDATA.VSAM.KSDS.DATA",
+        "AWS.M2.CARDDEMO.CARDDATA.VSAM.KSDS.INDEX"
+       ],
        "keys": [
         16,
         0
@@ -4436,6 +4444,10 @@
        "datasets": [
         "AWS.M2.CARDDEMO.CARDDATA.VSAM.AIX",
         "AWS.M2.CARDDEMO.CARDDATA.VSAM.KSDS",
+        "AWS.M2.CARDDEMO.CARDDATA.VSAM.AIX.DATA",
+        "AWS.M2.CARDDEMO.CARDDATA.VSAM.AIX.INDEX"
+       ],
+       "components": [
         "AWS.M2.CARDDEMO.CARDDATA.VSAM.AIX.DATA",
         "AWS.M2.CARDDEMO.CARDDATA.VSAM.AIX.INDEX"
        ],
@@ -4612,6 +4624,10 @@
        "object": "CLUSTER",
        "datasets": [
         "AWS.M2.CARDDEMO.EXPORT.DATA",
+        "AWS.M2.CARDDEMO.EXPORT.DATA.DATA",
+        "AWS.M2.CARDDEMO.EXPORT.DATA.INDEX"
+       ],
+       "components": [
         "AWS.M2.CARDDEMO.EXPORT.DATA.DATA",
         "AWS.M2.CARDDEMO.EXPORT.DATA.INDEX"
        ],
@@ -4946,6 +4962,10 @@
         "AWS.M2.CARDDEMO.TRXFL.DATA",
         "AWS.M2.CARDDEMO.TRXFL.INDEX"
        ],
+       "components": [
+        "AWS.M2.CARDDEMO.TRXFL.DATA",
+        "AWS.M2.CARDDEMO.TRXFL.INDEX"
+       ],
        "keys": [
         32,
         0
@@ -5208,6 +5228,10 @@
         "AWS.M2.CARDDEMO.CUSTDATA.VSAM.KSDS.DATA",
         "AWS.M2.CARDDEMO.CUSTDATA.VSAM.KSDS.INDEX"
        ],
+       "components": [
+        "AWS.M2.CARDDEMO.CUSTDATA.VSAM.KSDS.DATA",
+        "AWS.M2.CARDDEMO.CUSTDATA.VSAM.KSDS.INDEX"
+       ],
        "keys": [
         9,
         0
@@ -5376,6 +5400,10 @@
        "object": "CLUSTER",
        "datasets": [
         "AWS.CUSTDATA.CLUSTER",
+        "AWS.CUSTDATA.CLUSTER.DATA",
+        "AWS.CUSTDATA.CLUSTER.INDEX"
+       ],
+       "components": [
         "AWS.CUSTDATA.CLUSTER.DATA",
         "AWS.CUSTDATA.CLUSTER.INDEX"
        ],
@@ -5709,6 +5737,10 @@
         "AWS.M2.CARDDEMO.DISCGRP.VSAM.KSDS.DATA",
         "AWS.M2.CARDDEMO.DISCGRP.VSAM.KSDS.INDEX"
        ],
+       "components": [
+        "AWS.M2.CARDDEMO.DISCGRP.VSAM.KSDS.DATA",
+        "AWS.M2.CARDDEMO.DISCGRP.VSAM.KSDS.INDEX"
+       ],
        "keys": [
         16,
         0
@@ -5847,6 +5879,10 @@
        "object": "CLUSTER",
        "datasets": [
         "AWS.M2.CARDDEMO.USRSEC.VSAM.KSDS",
+        "AWS.M2.CARDDEMO.USRSEC.VSAM.KSDS.DAT",
+        "AWS.M2.CARDDEMO.USRSEC.VSAM.KSDS.IDX"
+       ],
+       "components": [
         "AWS.M2.CARDDEMO.USRSEC.VSAM.KSDS.DAT",
         "AWS.M2.CARDDEMO.USRSEC.VSAM.KSDS.IDX"
        ],
@@ -5993,6 +6029,9 @@
         "AWS.M2.CARDDEMO.USRSEC.VSAM.ESDS",
         "AWS.M2.CARDDEMO.USRSEC.VSAM.ESDS.DAT"
        ],
+       "components": [
+        "AWS.M2.CARDDEMO.USRSEC.VSAM.ESDS.DAT"
+       ],
        "recordsize": [
         80,
         80
@@ -6075,6 +6114,9 @@
        "object": "CLUSTER",
        "datasets": [
         "AWS.M2.CARDDEMO.USRSEC.VSAM.RRDS",
+        "AWS.M2.CARDDEMO.USRSEC.VSAM.RRDS.DAT"
+       ],
+       "components": [
         "AWS.M2.CARDDEMO.USRSEC.VSAM.RRDS.DAT"
        ],
        "recordsize": [
@@ -6866,6 +6908,10 @@
         "AWS.M2.CARDDEMO.TCATBALF.VSAM.KSDS.DATA",
         "AWS.M2.CARDDEMO.TCATBALF.VSAM.KSDS.INDEX"
        ],
+       "components": [
+        "AWS.M2.CARDDEMO.TCATBALF.VSAM.KSDS.DATA",
+        "AWS.M2.CARDDEMO.TCATBALF.VSAM.KSDS.INDEX"
+       ],
        "keys": [
         17,
         0
@@ -7012,6 +7058,10 @@
         "AWS.M2.CARDDEMO.TRANSACT.VSAM.KSDS.DATA",
         "AWS.M2.CARDDEMO.TRANSACT.VSAM.KSDS.INDEX"
        ],
+       "components": [
+        "AWS.M2.CARDDEMO.TRANSACT.VSAM.KSDS.DATA",
+        "AWS.M2.CARDDEMO.TRANSACT.VSAM.KSDS.INDEX"
+       ],
        "keys": [
         16,
         0
@@ -7085,6 +7135,10 @@
        "object": "CLUSTER",
        "datasets": [
         "AWS.M2.CARDDEMO.TRANCATG.VSAM.KSDS",
+        "AWS.M2.CARDDEMO.TRANCATG.VSAM.KSDS.DATA",
+        "AWS.M2.CARDDEMO.TRANCATG.VSAM.KSDS.INDEX"
+       ],
+       "components": [
         "AWS.M2.CARDDEMO.TRANCATG.VSAM.KSDS.DATA",
         "AWS.M2.CARDDEMO.TRANCATG.VSAM.KSDS.INDEX"
        ],
@@ -7231,6 +7285,10 @@
         "AWS.M2.CARDDEMO.TRANSACT.VSAM.KSDS.DATA",
         "AWS.M2.CARDDEMO.TRANSACT.VSAM.KSDS.INDEX"
        ],
+       "components": [
+        "AWS.M2.CARDDEMO.TRANSACT.VSAM.KSDS.DATA",
+        "AWS.M2.CARDDEMO.TRANSACT.VSAM.KSDS.INDEX"
+       ],
        "keys": [
         16,
         0
@@ -7307,6 +7365,10 @@
        "datasets": [
         "AWS.M2.CARDDEMO.TRANSACT.VSAM.AIX",
         "AWS.M2.CARDDEMO.TRANSACT.VSAM.KSDS",
+        "AWS.M2.CARDDEMO.TRANSACT.VSAM.AIX.DATA",
+        "AWS.M2.CARDDEMO.TRANSACT.VSAM.AIX.INDEX"
+       ],
+       "components": [
         "AWS.M2.CARDDEMO.TRANSACT.VSAM.AIX.DATA",
         "AWS.M2.CARDDEMO.TRANSACT.VSAM.AIX.INDEX"
        ],
@@ -7433,6 +7495,10 @@
        "datasets": [
         "AWS.M2.CARDDEMO.TRANSACT.VSAM.AIX",
         "AWS.M2.CARDDEMO.TRANSACT.VSAM.KSDS",
+        "AWS.M2.CARDDEMO.TRANSACT.VSAM.AIX.DATA",
+        "AWS.M2.CARDDEMO.TRANSACT.VSAM.AIX.INDEX"
+       ],
+       "components": [
         "AWS.M2.CARDDEMO.TRANSACT.VSAM.AIX.DATA",
         "AWS.M2.CARDDEMO.TRANSACT.VSAM.AIX.INDEX"
        ],
@@ -7699,6 +7765,10 @@
         "AWS.M2.CARDDEMO.TRANTYPE.VSAM.KSDS.DATA",
         "AWS.M2.CARDDEMO.TRANTYPE.VSAM.KSDS.INDEX"
        ],
+       "components": [
+        "AWS.M2.CARDDEMO.TRANTYPE.VSAM.KSDS.DATA",
+        "AWS.M2.CARDDEMO.TRANTYPE.VSAM.KSDS.INDEX"
+       ],
        "keys": [
         2,
         0
@@ -7910,6 +7980,10 @@
         "AWS.M2.CARDDEMO.CARDXREF.VSAM.KSDS.DATA",
         "AWS.M2.CARDDEMO.CARDXREF.VSAM.KSDS.INDEX"
        ],
+       "components": [
+        "AWS.M2.CARDDEMO.CARDXREF.VSAM.KSDS.DATA",
+        "AWS.M2.CARDDEMO.CARDXREF.VSAM.KSDS.INDEX"
+       ],
        "keys": [
         16,
         0
@@ -7986,6 +8060,10 @@
        "datasets": [
         "AWS.M2.CARDDEMO.CARDXREF.VSAM.AIX",
         "AWS.M2.CARDDEMO.CARDXREF.VSAM.KSDS",
+        "AWS.M2.CARDDEMO.CARDXREF.VSAM.AIX.DATA",
+        "AWS.M2.CARDDEMO.CARDXREF.VSAM.AIX.INDEX"
+       ],
+       "components": [
         "AWS.M2.CARDDEMO.CARDXREF.VSAM.AIX.DATA",
         "AWS.M2.CARDDEMO.CARDXREF.VSAM.AIX.INDEX"
        ],
@@ -11753,6 +11831,12 @@
   },
   {
    "from": "job:CARDFILE",
+   "to": "dataset:AWS.M2.CARDDEMO.CARDDATA.VSAM.KSDS",
+   "kind": "idcams-delete",
+   "via": "STEP05"
+  },
+  {
+   "from": "job:CARDFILE",
    "to": "dataset:AWS.M2.CARDDEMO.CARDDATA.VSAM.AIX",
    "kind": "idcams-delete",
    "via": "STEP05"
@@ -11761,12 +11845,6 @@
    "from": "job:CARDFILE",
    "to": "utility:IDCAMS",
    "kind": "runs",
-   "via": "STEP10"
-  },
-  {
-   "from": "job:CARDFILE",
-   "to": "dataset:AWS.M2.CARDDEMO.CARDDATA.VSAM.AIX",
-   "kind": "idcams-define",
    "via": "STEP10"
   },
   {
@@ -11807,6 +11885,12 @@
   },
   {
    "from": "job:CARDFILE",
+   "to": "dataset:AWS.M2.CARDDEMO.CARDDATA.VSAM.KSDS",
+   "kind": "idcams-define",
+   "via": "STEP40"
+  },
+  {
+   "from": "job:CARDFILE",
    "to": "utility:IDCAMS",
    "kind": "runs",
    "via": "STEP50"
@@ -11827,6 +11911,12 @@
    "from": "job:CARDFILE",
    "to": "utility:IDCAMS",
    "kind": "runs",
+   "via": "STEP60"
+  },
+  {
+   "from": "job:CARDFILE",
+   "to": "dataset:AWS.M2.CARDDEMO.CARDDATA.VSAM.KSDS",
+   "kind": "idcams-bldindex",
    "via": "STEP60"
   },
   {
@@ -13115,6 +13205,12 @@
   },
   {
    "from": "job:TRANBKP",
+   "to": "dataset:AWS.M2.CARDDEMO.TRANSACT.VSAM.KSDS",
+   "kind": "idcams-delete",
+   "via": "STEP05"
+  },
+  {
+   "from": "job:TRANBKP",
    "to": "dataset:AWS.M2.CARDDEMO.TRANSACT.VSAM.AIX",
    "kind": "idcams-delete",
    "via": "STEP05"
@@ -13123,12 +13219,6 @@
    "from": "job:TRANBKP",
    "to": "utility:IDCAMS",
    "kind": "runs",
-   "via": "STEP10"
-  },
-  {
-   "from": "job:TRANBKP",
-   "to": "dataset:AWS.M2.CARDDEMO.TRANSACT.VSAM.AIX",
-   "kind": "idcams-define",
    "via": "STEP10"
   },
   {
@@ -13193,6 +13283,12 @@
   },
   {
    "from": "job:TRANFILE",
+   "to": "dataset:AWS.M2.CARDDEMO.TRANSACT.VSAM.KSDS",
+   "kind": "idcams-delete",
+   "via": "STEP05"
+  },
+  {
+   "from": "job:TRANFILE",
    "to": "dataset:AWS.M2.CARDDEMO.TRANSACT.VSAM.AIX",
    "kind": "idcams-delete",
    "via": "STEP05"
@@ -13201,12 +13297,6 @@
    "from": "job:TRANFILE",
    "to": "utility:IDCAMS",
    "kind": "runs",
-   "via": "STEP10"
-  },
-  {
-   "from": "job:TRANFILE",
-   "to": "dataset:AWS.M2.CARDDEMO.TRANSACT.VSAM.AIX",
-   "kind": "idcams-define",
    "via": "STEP10"
   },
   {
@@ -13247,6 +13337,12 @@
   },
   {
    "from": "job:TRANFILE",
+   "to": "dataset:AWS.M2.CARDDEMO.TRANSACT.VSAM.KSDS",
+   "kind": "idcams-define",
+   "via": "STEP20"
+  },
+  {
+   "from": "job:TRANFILE",
    "to": "utility:IDCAMS",
    "kind": "runs",
    "via": "STEP25"
@@ -13267,6 +13363,12 @@
    "from": "job:TRANFILE",
    "to": "utility:IDCAMS",
    "kind": "runs",
+   "via": "STEP30"
+  },
+  {
+   "from": "job:TRANFILE",
+   "to": "dataset:AWS.M2.CARDDEMO.TRANSACT.VSAM.KSDS",
+   "kind": "idcams-bldindex",
    "via": "STEP30"
   },
   {
@@ -13295,6 +13397,12 @@
   },
   {
    "from": "job:TRANIDX",
+   "to": "dataset:AWS.M2.CARDDEMO.TRANSACT.VSAM.KSDS",
+   "kind": "idcams-define",
+   "via": "STEP20"
+  },
+  {
+   "from": "job:TRANIDX",
    "to": "utility:IDCAMS",
    "kind": "runs",
    "via": "STEP25"
@@ -13315,6 +13423,12 @@
    "from": "job:TRANIDX",
    "to": "utility:IDCAMS",
    "kind": "runs",
+   "via": "STEP30"
+  },
+  {
+   "from": "job:TRANIDX",
+   "to": "dataset:AWS.M2.CARDDEMO.TRANSACT.VSAM.KSDS",
+   "kind": "idcams-bldindex",
    "via": "STEP30"
   },
   {
@@ -13511,6 +13625,12 @@
   },
   {
    "from": "job:XREFFILE",
+   "to": "dataset:AWS.M2.CARDDEMO.CARDXREF.VSAM.KSDS",
+   "kind": "idcams-delete",
+   "via": "STEP05"
+  },
+  {
+   "from": "job:XREFFILE",
    "to": "dataset:AWS.M2.CARDDEMO.CARDXREF.VSAM.AIX",
    "kind": "idcams-delete",
    "via": "STEP05"
@@ -13519,12 +13639,6 @@
    "from": "job:XREFFILE",
    "to": "utility:IDCAMS",
    "kind": "runs",
-   "via": "STEP10"
-  },
-  {
-   "from": "job:XREFFILE",
-   "to": "dataset:AWS.M2.CARDDEMO.CARDXREF.VSAM.AIX",
-   "kind": "idcams-define",
    "via": "STEP10"
   },
   {
@@ -13565,6 +13679,12 @@
   },
   {
    "from": "job:XREFFILE",
+   "to": "dataset:AWS.M2.CARDDEMO.CARDXREF.VSAM.KSDS",
+   "kind": "idcams-define",
+   "via": "STEP20"
+  },
+  {
+   "from": "job:XREFFILE",
    "to": "utility:IDCAMS",
    "kind": "runs",
    "via": "STEP25"
@@ -13585,6 +13705,12 @@
    "from": "job:XREFFILE",
    "to": "utility:IDCAMS",
    "kind": "runs",
+   "via": "STEP30"
+  },
+  {
+   "from": "job:XREFFILE",
+   "to": "dataset:AWS.M2.CARDDEMO.CARDXREF.VSAM.KSDS",
+   "kind": "idcams-bldindex",
    "via": "STEP30"
   },
   {
