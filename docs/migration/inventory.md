@@ -474,6 +474,16 @@ Each step lists `DD=dataset(DISP)`; SYSOUT, in-stream and STEPLIB DDs are omitte
 | unscheduled-job | TRANREPT | not in CA-7 or Control-M (run on demand) |
 | unscheduled-job | XREFFILE | not in CA-7 or Control-M (run on demand) |
 
+## Follow-ups
+
+Automated-review findings deferred from this step; none changes which artifacts are inventoried.
+
+| Follow-up | Proposed change |
+|---|---|
+| CBADMCDJ csd_defines keep `&HLQ..LOADLIB` unresolved | Substitute JCL SET/PROC symbols in DFHCSDUP in-stream text so a changed HLQ shows up. |
+| CBADMCDJ transactions have no `starts` edge | Link DFHCSDUP DEFINE TRANSACTION ... PROGRAM(...) like the standalone CSD (CCDM, CCT1-CCT4). |
+| GDG-base regression test uses a dataset absent from the inventory | Point the test at an inventoried non-GDG dataset so only the GDG-base guard can fail it. |
+
 ## LegacyLens cross-check
 
 Hypothesis: `legacylens/` on main already holds part of this inventory. Result per category (core nodes in `legacylens/data/estate.json`):

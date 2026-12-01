@@ -47,6 +47,15 @@ UTILITIES = {"IDCAMS": "VSAM access method services", "SORT": "DFSORT", "IEFBR14
 GENERATOR_MARKERS = re.compile(r"\bCOOL:?GEN\b|\bCoolGen\b|\bCA[- ]Gen\b|\bASTADIA\b|\bAstadia\b|\bTELON\b|\bIEF\d{3}[A-Z]?\b")
 
 
+# review findings deferred from s1.1 (the inventory lists every artifact without them)
+FOLLOW_UPS = [
+    ("CBADMCDJ csd_defines keep `&HLQ..LOADLIB` unresolved", "Substitute JCL SET/PROC symbols in DFHCSDUP in-stream text so a changed HLQ shows up."),
+    ("CBADMCDJ transactions have no `starts` edge", "Link DFHCSDUP DEFINE TRANSACTION ... PROGRAM(...) like the standalone CSD (CCDM, CCT1-CCT4)."),
+    ("GDG-base regression test uses a dataset absent from the inventory",
+     "Point the test at an inventoried non-GDG dataset so only the GDG-base guard can fail it."),
+]
+
+
 def rel(p):
     return os.path.relpath(p, REPO).replace(os.sep, "/")
 
@@ -1239,6 +1248,8 @@ def render_md(inv):
           md_table(["CICS file", "Dataset"], [[f["name"], f["dsn"]] for f in inv["csd"]["files"]]), "",
           md_table(["TD queue", "Type", "DD"], [[q["name"], q["type"], q["ddname"]] for q in inv["csd"]["tdqueues"]]), ""]
     L += ["## Findings", "", md_table(["Finding", "Item", "Detail"], [[f["id"], f["item"], f["detail"]] for f in inv["findings"]]), ""]
+    L += ["## Follow-ups", "", "Automated-review findings deferred from this step; none changes which artifacts are inventoried.", "",
+          md_table(["Follow-up", "Proposed change"], [list(x) for x in FOLLOW_UPS]), ""]
     ll = inv["legacylens_crosscheck"]
     L += ["## LegacyLens cross-check", ""]
     if ll.get("present"):
