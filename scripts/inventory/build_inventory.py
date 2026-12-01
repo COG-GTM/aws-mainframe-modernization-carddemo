@@ -1281,9 +1281,11 @@ def check(inv):
                 errs.append("%s: AIX key not found in %s" % (x["dsn"], v["record_copybook"]))
     # every CSD file maps to a known VSAM dataset; every JCL DSN is inventoried
     known = set(vs) | set(aix) | pth | {g["base"] for g in inv["datasets"]["gdg"]} | {d["dsn"] for d in inv["datasets"]["other"]}
+    # CSD files must resolve to the catalog, not to datasets only JCL (CEMT) mentions
+    catalogued = {d for d, v in vs.items() if v["source"] == "LISTCAT"} | set(aix) | pth
     for f in inv["csd"]["files"]:
-        if f["dsn"] not in known:
-            errs.append("CSD file %s -> %s not inventoried" % (f["name"], f["dsn"]))
+        if f["dsn"] not in catalogued:
+            errs.append("CSD file %s -> %s not in LISTCAT" % (f["name"], f["dsn"]))
     for j in inv["jobs"] + inv["procs"]:
         for st in j["steps"]:
             for dd in st["dd"]:
