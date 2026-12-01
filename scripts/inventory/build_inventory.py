@@ -384,7 +384,10 @@ def parse_jcl(path, procs_known):
             continue
         if op == "DD" and cur is not None:
             o, pos = kv(operands)
-            dd = {"dd": name, "line": line}
+            # an unnamed DD continues the previous DD's concatenation (COMBTRAN SORTIN + SYSTRAN)
+            if name:
+                cur["_last_dd"] = name
+            dd = {"dd": name or cur.get("_last_dd", ""), "line": line, **({} if name else {"concatenated": True})}
             if "DSN" in o or "DSNAME" in o:
                 dsn, gen, member = norm_dsn(o.get("DSN") or o.get("DSNAME"), cur["_symbols"])
                 raw = (o.get("DSN") or o.get("DSNAME")).strip("'")
@@ -407,9 +410,6 @@ def parse_jcl(path, procs_known):
                 dd["instream"] = len(instream)
             elif pos and pos[0] == "DUMMY":
                 dd["dummy"] = True
-            elif not name:
-                # concatenation: belongs to previous DD
-                dd["concatenated"] = True
             if instream and (cur.get("program") == "IDCAMS" or (cur.get("proc") is None and name == "SYSIN")):
                 cmds = parse_idcams(instream)
                 if cmds and cur.get("program") == "IDCAMS":
@@ -417,6 +417,7 @@ def parse_jcl(path, procs_known):
             cur["dd"].append(dd)
     for s in steps:
         s.pop("_symbols", None)
+        s.pop("_last_dd", None)
     return {"name": stem(path), "file": rel(path), "job": job, "loc": loc(text), "jcllib": jcllib, "steps": steps}
 
 
@@ -1074,7 +1075,7 @@ def render_md(inv):
     rows = []
     for j in inv["jobs"] + inv["procs"]:
         for k, s_ in enumerate(j["steps"]):
-            dds = ["%s=%s%s(%s)" % (d["dd"] or "+", d["dsn"], "(%s)" % d["generation"] if "generation" in d else "(%s)" % d["member"] if "member" in d else "",
+            dds = ["%s%s=%s%s(%s)" % ("+" if d.get("concatenated") else "", d["dd"], d["dsn"], "(%s)" % d["generation"] if "generation" in d else "(%s)" % d["member"] if "member" in d else "",
                                     ",".join(filter(None, [d.get("disp"), d.get("disp_normal"), d.get("disp_abnormal")])))
                    for d in s_["dd"] if d.get("dsn") and d["dd"] not in ("STEPLIB", "JOBLIB")]
             idc = [" ".join([c["verb"]] + c["datasets"] + ["DD:" + d for d in c.get("dd_refs", [])]) for c in s_.get("idcams", [])]

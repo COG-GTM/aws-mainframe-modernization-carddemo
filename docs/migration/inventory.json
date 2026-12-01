@@ -4844,8 +4844,9 @@
        "disp": "SHR"
       },
       {
-       "dd": "",
+       "dd": "SORTIN",
        "line": 25,
+       "concatenated": true,
        "dsn": "AWS.M2.CARDDEMO.SYSTRAN",
        "generation": "0",
        "disp": "SHR"
@@ -8959,7 +8960,7 @@
     "generations_in_listcat": 5,
     "defined_by": "DEFGDGB",
     "jcl_refs": [
-     "COMBTRAN.STEP05R.(concat)",
+     "COMBTRAN.STEP05R.SORTIN",
      "DEFGDGB.STEP05.IDCAMS-DEFINE",
      "INTCALC.STEP15.TRANSACT"
     ]
@@ -12142,7 +12143,7 @@
    "from": "job:COMBTRAN",
    "to": "dataset:AWS.M2.CARDDEMO.SYSTRAN",
    "kind": "dd",
-   "via": "STEP05R."
+   "via": "STEP05R.SORTIN"
   },
   {
    "from": "job:COMBTRAN",
