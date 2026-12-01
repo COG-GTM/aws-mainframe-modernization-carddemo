@@ -19,18 +19,28 @@ cobc -x -o "$build/cicsrun" "$here/cicsstub.c" "$build/COTRN00C.o" \
 
 failures=0
 scenario() {
-    local name=$1 file_var=$2 file=$3 sends=$4
-    shift 4
-    local out
-    out=$(env "$file_var=$file" "$build/cicsrun" "$@" 2>&1 | tr -d '\0') || true
-    local last_sends
-    last_sends=$(awk '/^=== /{n=0} /^SEND /{n++} END{print n}' <<<"$out")
+    local name=$1 file_var=$2 file=$3 sends=$4 msg=$5
+    shift 5
+    local out rc=0
+    env "$file_var=$file" "$build/cicsrun" "$@" >"$build/out" 2>&1 || rc=$?
+    out=$(tr -d '\0' <"$build/out")
+    local last_step
+    last_step=$(awk '/^=== /{buf=""} {buf=buf $0 "\n"} END{printf "%s", buf}' \
+        <<<"$out")
+    local got_sends got_msg
+    got_sends=$(grep -c '^SEND ' <<<"$last_step" || true)
+    got_msg=$(grep '^  MSG : ' <<<"$last_step" | tail -1 | cut -c9- |
+        sed 's/ *$//')
     local verdict=PASS
-    if grep -q '^ABEND' <<<"$out" || [[ $last_sends != "$sends" ]]; then
+    if ((rc != 0)) || [[ $got_sends != "$sends" || $got_msg != "$msg" ]]; then
         verdict=FAIL
         failures=$((failures + 1))
     fi
     printf '%s  %s\n' "$verdict" "$name"
+    if [[ $verdict == FAIL ]]; then
+        printf '      expected %s SEND(s) with message "%s", exit 0\n' \
+            "$sends" "$msg"
+    fi
     sed 's/^/      /' <<<"$out"
 }
 
@@ -41,17 +51,24 @@ S=$here/data/usrsec.txt
 E=$here/data/empty.txt
 first_tran=$(cut -c1-16 "$D" | sort | head -1)
 
-scenario "COTRN00C: search for an existing transaction ID" $T "$D" 1 \
+top='You are at the top of the page...'
+bottom='You are already at the bottom of the page...'
+
+scenario "COTRN00C: search for an existing transaction ID" $T "$D" 1 "" \
     COTRN00C FIRST "ENTER=$first_tran"
-scenario "COTRN00C: search past the last transaction ID" $T "$D" 1 \
+scenario "COTRN00C: search past the last transaction ID" $T "$D" 1 "$top" \
     COTRN00C FIRST ENTER=9999999999999999
-scenario "COTRN00C: open the list on an empty TRANSACT file" $T "$E" 2 \
+scenario "COTRN00C: PF8 after a search past the last ID" $T "$D" 1 "$bottom" \
+    COTRN00C FIRST ENTER=9999999999999999 PF8
+scenario "COTRN00C: open the list on an empty TRANSACT file" $T "$E" 2 "$top" \
     COTRN00C FIRST
-scenario "COUSR00C: search for an existing user ID" $U "$S" 1 \
+scenario "COUSR00C: search for an existing user ID" $U "$S" 1 "" \
     COUSR00C FIRST ENTER=USER0001
-scenario "COUSR00C: search past the last user ID" $U "$S" 1 \
+scenario "COUSR00C: search past the last user ID" $U "$S" 1 "$top" \
     COUSR00C FIRST ENTER=ZZZZZZZZ
-scenario "COUSR00C: open the list on an empty USRSEC file" $U "$E" 2 \
+scenario "COUSR00C: PF8 after a search past the last ID" $U "$S" 1 "$bottom" \
+    COUSR00C FIRST ENTER=ZZZZZZZZ PF8
+scenario "COUSR00C: open the list on an empty USRSEC file" $U "$E" 2 "$top" \
     COUSR00C FIRST
 
 if ((failures)); then
