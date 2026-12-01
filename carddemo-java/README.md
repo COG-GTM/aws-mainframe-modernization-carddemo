@@ -101,7 +101,7 @@ curl -u ADMIN001:$CARDDEMO_SEED_ADMIN_PASSWORD -X POST -H 'Content-Type: applica
 
 Files go to `carddemo.batch.output-dir` (default `./output`) with owner-only permissions; export/import
 `file` names are resolved inside that directory. Each transaction report run writes a new file
-(`TRANREPT.G0001V00.txt`, ... like the GDG). Rejected daily transactions are stored in `daily_reject` and
+(`TRANREPT.D<timestamp>.G0001V00.txt`, ... like the GDG). Rejected daily transactions are stored in `daily_reject` and
 the job ends with exit code `COMPLETED_WITH_REJECTS` (CBTRN02C return code 4). Transactions are insert-only,
 so re-running POSTTRAN on the same file, or INTCALC with the same `parmDate`, fails (VSAM DUPREC) instead of
 posting twice. Import only inserts records that do not exist yet.

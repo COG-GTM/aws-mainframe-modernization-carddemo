@@ -63,7 +63,7 @@ class BatchJobsIntegrationTest {
                 Map.of("startDate", "2000-01-01", "endDate", "2099-12-31"));
         assertThat(report.status()).isEqualTo("COMPLETED");
         String reportFile = (String) report.steps().get(0).results().get("reportFile");
-        assertThat(reportFile).endsWith(String.format("TRANREPT.G%04dV00.txt", report.executionId()));
+        assertThat(reportFile).matches(".*TRANREPT\\.D\\d{14}\\" + String.format(".G%04dV00.txt", report.executionId()));
         assertThat(Files.readString(Path.of(reportFile))).contains("Grand Total");
 
         JobRunResponse export = batch.run(BatchJobsConfig.EXPORT, Map.of("file", "export.jsonl"));
