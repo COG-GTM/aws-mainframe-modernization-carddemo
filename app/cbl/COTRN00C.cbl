@@ -603,7 +603,7 @@
                WHEN DFHRESP(NORMAL)
                    CONTINUE
                WHEN DFHRESP(NOTFND)
-                   CONTINUE
+                   MOVE 'Y'     TO WS-ERR-FLG
                    SET TRANSACT-EOF TO TRUE
                    MOVE 'You are at the top of the page...' TO
                                    WS-MESSAGE
