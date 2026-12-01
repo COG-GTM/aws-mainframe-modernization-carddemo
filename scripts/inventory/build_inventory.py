@@ -1292,6 +1292,9 @@ def check(inv):
                 if dd.get("dsn") and not dd.get("temporary_or_symbolic") and dd["dsn"] not in known \
                         and not re.sub(r"\.(DATA|INDEX|DAT|IDX)$", "", dd["dsn"]) in known:
                     errs.append("%s.%s DD %s -> %s not inventoried" % (j["name"], st["step"], dd["dd"], dd["dsn"]))
+            if st.get("program") and st["program"] not in UTILITIES and \
+                    st["program"] not in {p_["name"] for p_ in inv["programs"]}:
+                errs.append("%s.%s runs %s, which is neither a core program nor a known utility" % (j["name"], st["step"], st["program"]))
             if not st.get("program") and not st.get("proc"):
                 errs.append("%s.%s has no program" % (j["name"], st["step"]))
             if st.get("proc") and st["proc"] not in {p_["name"] for p_ in inv["procs"]}:
