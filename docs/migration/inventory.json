@@ -22,7 +22,7 @@
   "gdg_bases": 10,
   "other_datasets": 50,
   "cics_transactions": 18,
-  "edges": 798
+  "edges": 834
  },
  "platform": {
   "os": {
@@ -4644,6 +4644,399 @@
        "dd": "SYSIN",
        "line": 33,
        "instream": 129
+      }
+     ],
+     "csd_defines": [
+      {
+       "type": "LIBRARY",
+       "name": "COM2DOLL",
+       "group": "CARDDEMO",
+       "attrs": {
+        "DSNAME01": "&HLQ..LOADLIB"
+       }
+      },
+      {
+       "type": "MAPSET",
+       "name": "COSGN00M",
+       "group": "CARDDEMO",
+       "attrs": {
+        "DESCRIPTION": "LOGIN SCREEN"
+       }
+      },
+      {
+       "type": "MAPSET",
+       "name": "COSGN00M",
+       "group": "CARDDEMO",
+       "attrs": {
+        "DESCRIPTION": "LOGIN SCREEN"
+       }
+      },
+      {
+       "type": "MAPSET",
+       "name": "COACT00S",
+       "group": "CARDDEMO",
+       "attrs": {
+        "DESCRIPTION": "ACCOUNT MENU"
+       }
+      },
+      {
+       "type": "MAPSET",
+       "name": "COACTVWS",
+       "group": "CARDDEMO",
+       "attrs": {
+        "DESCRIPTION": "VIEW ACCOUNT"
+       }
+      },
+      {
+       "type": "MAPSET",
+       "name": "COACTUPS",
+       "group": "CARDDEMO",
+       "attrs": {
+        "DESCRIPTION": "UPDATE ACCOUNT"
+       }
+      },
+      {
+       "type": "MAPSET",
+       "name": "COACTDES",
+       "group": "CARDDEMO",
+       "attrs": {
+        "DESCRIPTION": "DEACTIVATE ACCOUNT"
+       }
+      },
+      {
+       "type": "MAPSET",
+       "name": "COACT00S",
+       "group": "CARDDEMO",
+       "attrs": {
+        "DESCRIPTION": "CARD MENU"
+       }
+      },
+      {
+       "type": "MAPSET",
+       "name": "COACTVWS",
+       "group": "CARDDEMO",
+       "attrs": {
+        "DESCRIPTION": "VIEW CARD"
+       }
+      },
+      {
+       "type": "MAPSET",
+       "name": "COACTUPS",
+       "group": "CARDDEMO",
+       "attrs": {
+        "DESCRIPTION": "UPDATE CARD"
+       }
+      },
+      {
+       "type": "MAPSET",
+       "name": "COACTDES",
+       "group": "CARDDEMO",
+       "attrs": {
+        "DESCRIPTION": "DEACTIVATE CARD"
+       }
+      },
+      {
+       "type": "MAPSET",
+       "name": "COTRN00S",
+       "group": "CARDDEMO",
+       "attrs": {
+        "DESCRIPTION": "TRANSACTION"
+       }
+      },
+      {
+       "type": "MAPSET",
+       "name": "COTRNVWS",
+       "group": "CARDDEMO",
+       "attrs": {
+        "DESCRIPTION": "TRANSACTION REPORT"
+       }
+      },
+      {
+       "type": "MAPSET",
+       "name": "COTRNVDS",
+       "group": "CARDDEMO",
+       "attrs": {
+        "DESCRIPTION": "TRANSACTION DETAILS"
+       }
+      },
+      {
+       "type": "MAPSET",
+       "name": "COTRNATS",
+       "group": "CARDDEMO",
+       "attrs": {
+        "DESCRIPTION": "ADD TRANSACTIONS"
+       }
+      },
+      {
+       "type": "MAPSET",
+       "name": "COBIL00S",
+       "group": "CARDDEMO",
+       "attrs": {
+        "DESCRIPTION": "BILL PAY SETUP"
+       }
+      },
+      {
+       "type": "MAPSET",
+       "name": "COADM00S",
+       "group": "CARDDEMO",
+       "attrs": {
+        "DESCRIPTION": "ADMIN MENU"
+       }
+      },
+      {
+       "type": "MAPSET",
+       "name": "COTSTP1S",
+       "group": "CARDDEMO",
+       "attrs": {
+        "DESCRIPTION": "PGM1 TEST"
+       }
+      },
+      {
+       "type": "MAPSET",
+       "name": "COTSTP2S",
+       "group": "CARDDEMO",
+       "attrs": {
+        "DESCRIPTION": "PGM2 TEST"
+       }
+      },
+      {
+       "type": "MAPSET",
+       "name": "COTSTP3S",
+       "group": "CARDDEMO",
+       "attrs": {
+        "DESCRIPTION": "PGM3 TEST"
+       }
+      },
+      {
+       "type": "MAPSET",
+       "name": "COTSTP4S",
+       "group": "CARDDEMO",
+       "attrs": {
+        "DESCRIPTION": "PGM4 TEST"
+       }
+      },
+      {
+       "type": "PROGRAM",
+       "name": "COSGN00C",
+       "group": "CARDDEMO",
+       "attrs": {
+        "DA": "ANY",
+        "TRANSID": "CC00",
+        "DESCRIPTION": "LOGIN"
+       }
+      },
+      {
+       "type": "PROGRAM",
+       "name": "COACT00C",
+       "group": "CARDDEMO",
+       "attrs": {
+        "DA": "ANY",
+        "DESCRIPTION": "ACCOUNT MAIN MENU"
+       }
+      },
+      {
+       "type": "PROGRAM",
+       "name": "COACTVWC",
+       "group": "CARDDEMO",
+       "attrs": {
+        "DA": "ANY",
+        "DESCRIPTION": "VIEW ACCOUNT"
+       }
+      },
+      {
+       "type": "PROGRAM",
+       "name": "COACTUPC",
+       "group": "CARDDEMO",
+       "attrs": {
+        "DA": "ANY",
+        "DESCRIPTION": "UPDATE ACCOUNT"
+       }
+      },
+      {
+       "type": "PROGRAM",
+       "name": "COACTDEC",
+       "group": "CARDDEMO",
+       "attrs": {
+        "DA": "ANY",
+        "DESCRIPTION": "DEACTIVATE ACCOUNT"
+       }
+      },
+      {
+       "type": "PROGRAM",
+       "name": "COACT00C",
+       "group": "CARDDEMO",
+       "attrs": {
+        "DA": "ANY",
+        "DESCRIPTION": "CARD MENU"
+       }
+      },
+      {
+       "type": "PROGRAM",
+       "name": "COACTVWC",
+       "group": "CARDDEMO",
+       "attrs": {
+        "DA": "ANY",
+        "DESCRIPTION": "VIEW CARD"
+       }
+      },
+      {
+       "type": "PROGRAM",
+       "name": "COACTUPC",
+       "group": "CARDDEMO",
+       "attrs": {
+        "DA": "ANY",
+        "DESCRIPTION": "UPDATE CARD"
+       }
+      },
+      {
+       "type": "PROGRAM",
+       "name": "COACTDEC",
+       "group": "CARDDEMO",
+       "attrs": {
+        "DA": "ANY",
+        "DESCRIPTION": "DEACTIVATE CARD"
+       }
+      },
+      {
+       "type": "PROGRAM",
+       "name": "COTRN00C",
+       "group": "CARDDEMO",
+       "attrs": {
+        "DA": "ANY",
+        "DESCRIPTION": "TRANSACTION"
+       }
+      },
+      {
+       "type": "PROGRAM",
+       "name": "COTRNVWC",
+       "group": "CARDDEMO",
+       "attrs": {
+        "DA": "ANY",
+        "DESCRIPTION": "TRANSACTION REPORT"
+       }
+      },
+      {
+       "type": "PROGRAM",
+       "name": "COTRNVDC",
+       "group": "CARDDEMO",
+       "attrs": {
+        "DA": "ANY",
+        "DESCRIPTION": "TRANSACTION DETAILS"
+       }
+      },
+      {
+       "type": "PROGRAM",
+       "name": "COTRNATC",
+       "group": "CARDDEMO",
+       "attrs": {
+        "DA": "ANY",
+        "DESCRIPTION": "ADD TRANSACTIONS"
+       }
+      },
+      {
+       "type": "PROGRAM",
+       "name": "COBIL00C",
+       "group": "CARDDEMO",
+       "attrs": {
+        "DA": "ANY",
+        "DESCRIPTION": "BILL PAY"
+       }
+      },
+      {
+       "type": "PROGRAM",
+       "name": "COADM00C",
+       "group": "CARDDEMO",
+       "attrs": {
+        "DA": "ANY",
+        "DESCRIPTION": "ADMIN MENU",
+        "TRANSID": "CCAD"
+       }
+      },
+      {
+       "type": "PROGRAM",
+       "name": "COTSTP1C",
+       "group": "CARDDEMO",
+       "attrs": {
+        "DA": "ANY",
+        "DESCRIPTION": "PGM1 TEST",
+        "TRANSID": "CCT1"
+       }
+      },
+      {
+       "type": "PROGRAM",
+       "name": "COTSTP2C",
+       "group": "CARDDEMO",
+       "attrs": {
+        "DA": "ANY",
+        "DESCRIPTION": "PGM2 TEST",
+        "TRANSID": "CCT2"
+       }
+      },
+      {
+       "type": "PROGRAM",
+       "name": "COTSTP3C",
+       "group": "CARDDEMO",
+       "attrs": {
+        "DA": "ANY",
+        "DESCRIPTION": "PGM1 TEST",
+        "TRANSID": "CCT3"
+       }
+      },
+      {
+       "type": "PROGRAM",
+       "name": "COTSTP4C",
+       "group": "CARDDEMO",
+       "attrs": {
+        "DA": "ANY",
+        "DESCRIPTION": "PGM4 TEST",
+        "TRANSID": "CCT4"
+       }
+      },
+      {
+       "type": "TRANSACTION",
+       "name": "CCDM",
+       "group": "CARDDEMO",
+       "attrs": {
+        "PROGRAM": "COADM00C",
+        "TASKDATAL": "ANY"
+       }
+      },
+      {
+       "type": "TRANSACTION",
+       "name": "CCT1",
+       "group": "CARDDEMO",
+       "attrs": {
+        "PROGRAM": "COTSTP1C",
+        "TASKDATAL": "ANY"
+       }
+      },
+      {
+       "type": "TRANSACTION",
+       "name": "CCT2",
+       "group": "CARDDEMO",
+       "attrs": {
+        "PROGRAM": "COTSTP2C",
+        "TASKDATAL": "ANY"
+       }
+      },
+      {
+       "type": "TRANSACTION",
+       "name": "CCT3",
+       "group": "CARDDEMO",
+       "attrs": {
+        "PROGRAM": "COTSTP3C",
+        "TASKDATAL": "ANY"
+       }
+      },
+      {
+       "type": "TRANSACTION",
+       "name": "CCT4",
+       "group": "CARDDEMO",
+       "attrs": {
+        "PROGRAM": "COTSTP4C",
+        "TASKDATAL": "ANY",
+        "GROUP": "CARDDEMO"
+       }
       }
      ]
     }
@@ -12207,6 +12600,222 @@
    "to": "dataset:OEM.CICSTS.DFHCSD",
    "kind": "dd",
    "via": "STEP1.DFHCSD"
+  },
+  {
+   "from": "job:CBADMCDJ",
+   "to": "csd-library:COM2DOLL",
+   "kind": "csd-define",
+   "via": "STEP1"
+  },
+  {
+   "from": "job:CBADMCDJ",
+   "to": "mapset:COSGN00M",
+   "kind": "csd-define",
+   "via": "STEP1"
+  },
+  {
+   "from": "job:CBADMCDJ",
+   "to": "mapset:COACT00S",
+   "kind": "csd-define",
+   "via": "STEP1"
+  },
+  {
+   "from": "job:CBADMCDJ",
+   "to": "mapset:COACTVWS",
+   "kind": "csd-define",
+   "via": "STEP1"
+  },
+  {
+   "from": "job:CBADMCDJ",
+   "to": "mapset:COACTUPS",
+   "kind": "csd-define",
+   "via": "STEP1"
+  },
+  {
+   "from": "job:CBADMCDJ",
+   "to": "mapset:COACTDES",
+   "kind": "csd-define",
+   "via": "STEP1"
+  },
+  {
+   "from": "job:CBADMCDJ",
+   "to": "mapset:COTRN00S",
+   "kind": "csd-define",
+   "via": "STEP1"
+  },
+  {
+   "from": "job:CBADMCDJ",
+   "to": "mapset:COTRNVWS",
+   "kind": "csd-define",
+   "via": "STEP1"
+  },
+  {
+   "from": "job:CBADMCDJ",
+   "to": "mapset:COTRNVDS",
+   "kind": "csd-define",
+   "via": "STEP1"
+  },
+  {
+   "from": "job:CBADMCDJ",
+   "to": "mapset:COTRNATS",
+   "kind": "csd-define",
+   "via": "STEP1"
+  },
+  {
+   "from": "job:CBADMCDJ",
+   "to": "mapset:COBIL00S",
+   "kind": "csd-define",
+   "via": "STEP1"
+  },
+  {
+   "from": "job:CBADMCDJ",
+   "to": "mapset:COADM00S",
+   "kind": "csd-define",
+   "via": "STEP1"
+  },
+  {
+   "from": "job:CBADMCDJ",
+   "to": "mapset:COTSTP1S",
+   "kind": "csd-define",
+   "via": "STEP1"
+  },
+  {
+   "from": "job:CBADMCDJ",
+   "to": "mapset:COTSTP2S",
+   "kind": "csd-define",
+   "via": "STEP1"
+  },
+  {
+   "from": "job:CBADMCDJ",
+   "to": "mapset:COTSTP3S",
+   "kind": "csd-define",
+   "via": "STEP1"
+  },
+  {
+   "from": "job:CBADMCDJ",
+   "to": "mapset:COTSTP4S",
+   "kind": "csd-define",
+   "via": "STEP1"
+  },
+  {
+   "from": "job:CBADMCDJ",
+   "to": "program:COSGN00C",
+   "kind": "csd-define",
+   "via": "STEP1"
+  },
+  {
+   "from": "job:CBADMCDJ",
+   "to": "program:COACT00C",
+   "kind": "csd-define",
+   "via": "STEP1"
+  },
+  {
+   "from": "job:CBADMCDJ",
+   "to": "program:COACTVWC",
+   "kind": "csd-define",
+   "via": "STEP1"
+  },
+  {
+   "from": "job:CBADMCDJ",
+   "to": "program:COACTUPC",
+   "kind": "csd-define",
+   "via": "STEP1"
+  },
+  {
+   "from": "job:CBADMCDJ",
+   "to": "program:COACTDEC",
+   "kind": "csd-define",
+   "via": "STEP1"
+  },
+  {
+   "from": "job:CBADMCDJ",
+   "to": "program:COTRN00C",
+   "kind": "csd-define",
+   "via": "STEP1"
+  },
+  {
+   "from": "job:CBADMCDJ",
+   "to": "program:COTRNVWC",
+   "kind": "csd-define",
+   "via": "STEP1"
+  },
+  {
+   "from": "job:CBADMCDJ",
+   "to": "program:COTRNVDC",
+   "kind": "csd-define",
+   "via": "STEP1"
+  },
+  {
+   "from": "job:CBADMCDJ",
+   "to": "program:COTRNATC",
+   "kind": "csd-define",
+   "via": "STEP1"
+  },
+  {
+   "from": "job:CBADMCDJ",
+   "to": "program:COBIL00C",
+   "kind": "csd-define",
+   "via": "STEP1"
+  },
+  {
+   "from": "job:CBADMCDJ",
+   "to": "program:COADM00C",
+   "kind": "csd-define",
+   "via": "STEP1"
+  },
+  {
+   "from": "job:CBADMCDJ",
+   "to": "program:COTSTP1C",
+   "kind": "csd-define",
+   "via": "STEP1"
+  },
+  {
+   "from": "job:CBADMCDJ",
+   "to": "program:COTSTP2C",
+   "kind": "csd-define",
+   "via": "STEP1"
+  },
+  {
+   "from": "job:CBADMCDJ",
+   "to": "program:COTSTP3C",
+   "kind": "csd-define",
+   "via": "STEP1"
+  },
+  {
+   "from": "job:CBADMCDJ",
+   "to": "program:COTSTP4C",
+   "kind": "csd-define",
+   "via": "STEP1"
+  },
+  {
+   "from": "job:CBADMCDJ",
+   "to": "transaction:CCDM",
+   "kind": "csd-define",
+   "via": "STEP1"
+  },
+  {
+   "from": "job:CBADMCDJ",
+   "to": "transaction:CCT1",
+   "kind": "csd-define",
+   "via": "STEP1"
+  },
+  {
+   "from": "job:CBADMCDJ",
+   "to": "transaction:CCT2",
+   "kind": "csd-define",
+   "via": "STEP1"
+  },
+  {
+   "from": "job:CBADMCDJ",
+   "to": "transaction:CCT3",
+   "kind": "csd-define",
+   "via": "STEP1"
+  },
+  {
+   "from": "job:CBADMCDJ",
+   "to": "transaction:CCT4",
+   "kind": "csd-define",
+   "via": "STEP1"
   },
   {
    "from": "job:CBEXPORT",

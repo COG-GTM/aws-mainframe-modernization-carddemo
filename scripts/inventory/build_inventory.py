@@ -137,7 +137,10 @@ def parse_listcat(path):
 
 # ---------------------------------------------------------------- CSD
 def parse_csd(path):
-    text = read(path)
+    return parse_csd_text(read(path))
+
+
+def parse_csd_text(text):
     defs, cur = [], None
     for i, line in enumerate(text.splitlines(), 1):
         if line.startswith("*"):
@@ -428,6 +431,9 @@ def parse_jcl(path, procs_known):
                 # operator commands closing/opening CICS files around batch (CLOSEFIL, OPENFIL, CARDFILE ...)
                 for f_, op in re.findall(r"CEMT\s+SET\s+FIL\((\w+)\s*\)\s+(OPE|CLO)", "\n".join(instream).upper()):
                     cur.setdefault("cics_file_ops", []).append({"file": f_, "op": "open" if op == "OPE" else "close"})
+            if instream and cur.get("program") == "DFHCSDUP":
+                # CSD definitions applied by the job (CBADMCDJ), attributes included so edits show up
+                cur["csd_defines"] = [{k: d_[k] for k in ("type", "name", "group", "attrs")} for d_ in parse_csd_text("\n".join(instream))]
             if instream and name == "SYSTSIN":
                 # quoted datasets in TSO commands (TXT2PDF1: %TXT2PDF ... OUT 'AWS.M2.CARDDEMO.STATEMNT.PS.PDF')
                 for io, d_ in re.findall(r"\b(IN|OUT)\s+'([A-Z0-9.#@$]+)'", "\n".join(instream).upper()):
@@ -935,6 +941,9 @@ def build():
                 E(jid, "job:" + m, "submits", s["step"] + " INTRDR")
             for t_ in s.get("tso_datasets", []):
                 E(jid, "dataset:" + t_["dsn"], "tso-" + t_["role"], s["step"] + " SYSTSIN")
+            for c_ in s.get("csd_defines", []):
+                kind = {"PROGRAM": "program", "MAPSET": "mapset", "TRANSACTION": "transaction"}.get(c_["type"], "csd-" + c_["type"].lower())
+                E(jid, "%s:%s" % (kind, c_["name"]), "csd-define", s["step"])
             for c in s.get("idcams", []):
                 for d in c["datasets"]:
                     d2, _, _ = norm_dsn(d, {})
@@ -1207,6 +1216,9 @@ def render_md(inv):
                             + ["DD:" + d for d in c.get("dd_refs", [])]) for c in s_.get("idcams", [])]
             idc += ["CEMT %s %s" % (o_["op"], o_["file"]) for o_ in s_.get("cics_file_ops", [])]
             idc += ["TSO %s %s" % (t_["role"], t_["dsn"]) for t_ in s_.get("tso_datasets", [])]
+            if s_.get("csd_defines"):
+                idc += ["CSD DEFINE " + ", ".join("%s %d" % (t, n) for t, n in sorted(collections.Counter(
+                    c_["type"] for c_ in s_["csd_defines"]).items()))]
             idc += ["submits %s via INTRDR" % m for m in s_.get("submits", [])]
             rows.append([j["name"] if k == 0 else "", ", ".join(j.get("scheduled_in", [])) if k == 0 else "", s_["step"],
                          s_.get("program") or ("PROC " + s_["proc"] if s_.get("proc") else None), "; ".join(dds), "; ".join(idc)])
