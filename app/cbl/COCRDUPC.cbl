@@ -1461,8 +1461,7 @@
            INITIALIZE CARD-UPDATE-RECORD                                        
            MOVE CCUP-NEW-CARDID             TO CARD-UPDATE-NUM                  
            MOVE CC-ACCT-ID-N                TO CARD-UPDATE-ACCT-ID              
-           MOVE CCUP-NEW-CVV-CD             TO CARD-CVV-CD-X                    
-           MOVE CARD-CVV-CD-N               TO CARD-UPDATE-CVV-CD               
+           MOVE CARD-CVV-CD                 TO CARD-UPDATE-CVV-CD               
            MOVE CCUP-NEW-CRDNAME            TO CARD-UPDATE-EMBOSSED-NAME        
            STRING  CCUP-NEW-EXPYEAR                                             
                    '-'                                                          
