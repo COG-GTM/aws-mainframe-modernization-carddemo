@@ -1,0 +1,53 @@
+spring:
+  application:
+    name: carddemo
+  datasource:
+    url: jdbc:h2:mem:carddemo;DB_CLOSE_DELAY=-1;MODE=PostgreSQL
+    username: sa
+    password: ""
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+  h2:
+    console:
+      # Dev-only SQL console (no app login). Enable with --spring.h2.console.enabled=true on a trusted machine.
+      enabled: false
+      path: /h2-console
+  batch:
+    job:
+      enabled: false
+    jdbc:
+      initialize-schema: always
+
+server:
+  port: 8080
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+
+carddemo:
+  seed:
+    # Load the VSAM sample data on startup (only into empty tables).
+    enabled: true
+    # ascii = fixed-width text files (app/data/ASCII); ebcdic = raw IBM-037 VSAM unloads (app/data/EBCDIC)
+    format: ascii
+    location: file:../app/data/ASCII/
+    # USRSEC has no ASCII extract in the repo, so it is always read from the EBCDIC unload.
+    users-file: file:../app/data/EBCDIC/AWS.M2.CARDDEMO.USRSEC.PS
+    # Legacy passwords in the unload are NOT used. Users are seeded only when both passwords are set.
+    admin-password: ${CARDDEMO_SEED_ADMIN_PASSWORD:}
+    user-password: ${CARDDEMO_SEED_USER_PASSWORD:}
+  batch:
+    output-dir: ./output
+    # Equivalent of the DALYTRAN DD in POSTTRAN.jcl
+    daily-transaction-file: file:../app/data/ASCII/dailytran.txt
+  scheduler:
+    # app/scheduler equivalent; disabled by default. Daily POSTTRAN, monthly INTCALC -> CREASTMT.
+    enabled: false
+    cron: "0 0 2 * * *"
+    # Control-M runs MONTHLY-InterestCalculation at 23:00; default: last day of the month.
+    monthly-cron: "0 0 23 L * *"
