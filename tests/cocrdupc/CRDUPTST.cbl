@@ -123,6 +123,11 @@
            MOVE 'name'              TO WS-LABEL
            MOVE CARD-EMBOSSED-NAME  TO WS-ACTUAL
            MOVE 'JOHN DOE'          TO WS-EXPECTED
+           PERFORM 9000-ASSERT
+           MOVE 'error msg'         TO WS-LABEL
+           MOVE ERRMSGO             TO WS-ACTUAL
+           MOVE 'Record changed by some one else. Please review'
+                                    TO WS-EXPECTED
            PERFORM 9000-ASSERT.
 
       * Puts CARD-RECORD in CARDDAT, opens CCUP and fetches that card.
