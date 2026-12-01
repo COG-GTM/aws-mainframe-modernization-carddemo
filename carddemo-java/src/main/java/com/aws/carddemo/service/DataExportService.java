@@ -65,7 +65,7 @@ public class DataExportService {
         Map<String, Integer> counts = new LinkedHashMap<>();
         try {
             Files.createDirectories(file.toAbsolutePath().getParent());
-            try (BufferedWriter w = Files.newBufferedWriter(file)) {
+            try (BufferedWriter w = com.aws.carddemo.util.PrivateFiles.newWriter(file)) {
                 for (var e : sources().entrySet()) {
                     List<?> rows = e.getValue().findAll();
                     for (Object row : rows) {
@@ -132,7 +132,7 @@ public class DataExportService {
     private int writeListing(Path file, List<?> rows) {
         try {
             Files.createDirectories(file.toAbsolutePath().getParent());
-            try (BufferedWriter w = Files.newBufferedWriter(file)) {
+            try (BufferedWriter w = com.aws.carddemo.util.PrivateFiles.newWriter(file)) {
                 for (Object row : rows) {
                     w.write(mapper.writeValueAsString(row));
                     w.newLine();

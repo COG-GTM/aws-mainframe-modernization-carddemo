@@ -61,8 +61,8 @@ public class StatementService {
         }
         try {
             Files.createDirectories(outputDir);
-            Path txt = Files.writeString(outputDir.resolve("STATEMNT.PS.txt"), text.toString());
-            Path htm = Files.writeString(outputDir.resolve("STATEMNT.HTML"), html.toString());
+            Path txt = com.aws.carddemo.util.PrivateFiles.writeString(outputDir.resolve("STATEMNT.PS.txt"), text.toString());
+            Path htm = com.aws.carddemo.util.PrivateFiles.writeString(outputDir.resolve("STATEMNT.HTML"), html.toString());
             return new Result(count, txt, htm);
         } catch (IOException e) {
             throw new UncheckedIOException(e);

@@ -11,6 +11,7 @@ import com.aws.carddemo.service.PostingResult;
 import com.aws.carddemo.service.StatementService;
 import com.aws.carddemo.service.TransactionPostingService;
 import com.aws.carddemo.service.TransactionReportService;
+import com.aws.carddemo.util.PrivateFiles;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.time.LocalDate;
@@ -69,6 +70,10 @@ public class BatchJobsConfig {
             @Value("#{jobParameters['inputFile']}") String inputFile,
             @Value("#{jobParameters['format']}") String format) throws IOException {
         String location = inputFile == null || inputFile.isBlank() ? props.dailyTransactionFile() : inputFile;
+        if (location.matches("^[A-Za-z][A-Za-z0-9+.-]+:.*") && !location.startsWith("file:")
+                && !location.startsWith("classpath:")) {
+            throw new IllegalArgumentException("inputFile must be a local file path: " + location);
+        }
         RecordFormat fmt = format == null || format.isBlank() ? RecordFormat.ASCII
                 : RecordFormat.valueOf(format.toUpperCase());
         List<Transaction> records = RecordFileReader.read(resourceLoader.getResource(location), fmt,
@@ -164,7 +169,9 @@ public class BatchJobsConfig {
                                             @Value("#{jobParameters['startDate']}") String startDate,
                                             @Value("#{jobParameters['endDate']}") String endDate) {
         return (contribution, chunkContext) -> {
-            var r = service.generate(startDate, endDate, Path.of(props.outputDir()));
+            // TRANREPT writes a new GDG generation per run; keep one report file per job execution.
+            String name = String.format("TRANREPT.G%04dV00.txt", contribution.getStepExecution().getJobExecutionId());
+            var r = service.generate(startDate, endDate, Path.of(props.outputDir()), name);
             var ctx = contribution.getStepExecution().getExecutionContext();
             ctx.putInt("transactions", r.transactions());
             ctx.putString("grandTotal", r.grandTotal().toPlainString());
@@ -187,7 +194,8 @@ public class BatchJobsConfig {
     @StepScope
     public Tasklet exportTasklet(DataExportService service, @Value("#{jobParameters['file']}") String file) {
         return (contribution, chunkContext) -> {
-            Path path = file == null || file.isBlank() ? Path.of(props.outputDir(), "EXPORT.DATA.jsonl") : Path.of(file);
+            Path path = PrivateFiles.confined(Path.of(props.outputDir()),
+                    file == null || file.isBlank() ? "EXPORT.DATA.jsonl" : file);
             service.export(path).forEach((k, v) -> contribution.getStepExecution().getExecutionContext().putInt(k, v));
             contribution.getStepExecution().getExecutionContext().putString("file", path.toString());
             return RepeatStatus.FINISHED;
@@ -205,7 +213,8 @@ public class BatchJobsConfig {
     @StepScope
     public Tasklet importTasklet(DataExportService service, @Value("#{jobParameters['file']}") String file) {
         return (contribution, chunkContext) -> {
-            Path path = file == null || file.isBlank() ? Path.of(props.outputDir(), "EXPORT.DATA.jsonl") : Path.of(file);
+            Path path = PrivateFiles.confined(Path.of(props.outputDir()),
+                    file == null || file.isBlank() ? "EXPORT.DATA.jsonl" : file);
             service.importFile(path).forEach((k, v) ->
                     contribution.getStepExecution().getExecutionContext().putInt(k, v));
             return RepeatStatus.FINISHED;

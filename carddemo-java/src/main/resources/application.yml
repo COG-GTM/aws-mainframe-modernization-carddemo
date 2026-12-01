@@ -11,7 +11,8 @@ spring:
     open-in-view: false
   h2:
     console:
-      enabled: true
+      # Dev-only SQL console (no app login). Enable with --spring.h2.console.enabled=true on a trusted machine.
+      enabled: false
       path: /h2-console
   batch:
     job:

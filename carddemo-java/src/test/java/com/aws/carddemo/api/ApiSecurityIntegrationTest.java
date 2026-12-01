@@ -3,6 +3,7 @@ package com.aws.carddemo.api;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.httpBasic;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -88,7 +89,9 @@ class ApiSecurityIntegrationTest {
 
     @Test
     void regularUsersCannotUseAdminFunctions() throws Exception {
-        mvc.perform(get("/api/accounts/5")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/accounts/5")).andExpect(status().isUnauthorized())
+                .andExpect(header().doesNotExist("WWW-Authenticate"));
+        mvc.perform(get("/h2-console/")).andExpect(status().isUnauthorized());
         mvc.perform(get("/api/users").with(httpBasic("TUSER001", USER_PWD))).andExpect(status().isForbidden());
         mvc.perform(get("/api/batch/jobs").with(httpBasic("TUSER001", USER_PWD))).andExpect(status().isForbidden());
         mvc.perform(get("/api/users").with(httpBasic("TADMIN01", ADMIN_PWD))).andExpect(status().isOk());

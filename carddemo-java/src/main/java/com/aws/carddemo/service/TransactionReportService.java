@@ -43,6 +43,11 @@ public class TransactionReportService {
 
     @Transactional(readOnly = true)
     public Result generate(String startDate, String endDate, Path outputDir) {
+        return generate(startDate, endDate, outputDir, "TRANREPT.txt");
+    }
+
+    @Transactional(readOnly = true)
+    public Result generate(String startDate, String endDate, Path outputDir, String fileName) {
         if (!CobolDates.isValidDate(startDate) || !CobolDates.isValidDate(endDate)) {
             throw new IllegalArgumentException("startDate/endDate must be YYYY-MM-DD");
         }
@@ -86,7 +91,7 @@ public class TransactionReportService {
         }
         try {
             Files.createDirectories(outputDir);
-            Path file = Files.writeString(outputDir.resolve("TRANREPT.txt"), out.toString());
+            Path file = com.aws.carddemo.util.PrivateFiles.writeString(outputDir.resolve(fileName), out.toString());
             return new Result(list.size(), grandTotal, file, out.toString());
         } catch (IOException e) {
             throw new UncheckedIOException(e);

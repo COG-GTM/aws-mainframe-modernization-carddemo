@@ -8,6 +8,7 @@ import com.aws.carddemo.repository.TransactionRepository;
 import com.aws.carddemo.repository.UserSecurityRepository;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermission;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -60,11 +61,20 @@ class BatchJobsIntegrationTest {
         JobRunResponse report = batch.run(BatchJobsConfig.TRANSACTION_REPORT,
                 Map.of("startDate", "2000-01-01", "endDate", "2099-12-31"));
         assertThat(report.status()).isEqualTo("COMPLETED");
-        assertThat(Files.readString(Path.of("target/test-output/TRANREPT.txt"))).contains("Grand Total");
+        String reportFile = (String) report.steps().get(0).results().get("reportFile");
+        assertThat(reportFile).endsWith(String.format("TRANREPT.G%04dV00.txt", report.executionId()));
+        assertThat(Files.readString(Path.of(reportFile))).contains("Grand Total");
 
-        JobRunResponse export = batch.run(BatchJobsConfig.EXPORT, Map.of("file", "target/test-output/export.jsonl"));
+        JobRunResponse export = batch.run(BatchJobsConfig.EXPORT, Map.of("file", "export.jsonl"));
         assertThat(export.status()).isEqualTo("COMPLETED");
-        JobRunResponse imp = batch.run(BatchJobsConfig.IMPORT, Map.of("file", "target/test-output/export.jsonl"));
+        assertThat(Files.getPosixFilePermissions(Path.of("target/test-output/export.jsonl")))
+                .containsExactlyInAnyOrder(PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_WRITE);
+        assertThat(batch.run(BatchJobsConfig.EXPORT, Map.of("file", "../../outside.jsonl")).status())
+                .isEqualTo("FAILED");
+        assertThat(Path.of("outside.jsonl")).doesNotExist();
+        assertThat(batch.run(BatchJobsConfig.POST_TRANSACTIONS, Map.of("inputFile", "http://example.com/x")).status())
+                .isEqualTo("FAILED");
+        JobRunResponse imp = batch.run(BatchJobsConfig.IMPORT, Map.of("file", "export.jsonl"));
         assertThat(imp.status()).isEqualTo("COMPLETED");
         assertThat(imp.steps().get(0).results()).containsKey("skippedExisting").doesNotContainKey("A");
     }
