@@ -4719,31 +4719,41 @@
        "dd": "CUSTOUT",
        "line": 33,
        "dsn": "AWS.M2.CARDDEMO.CUSTDATA.IMPORT",
-       "disp": "NEW"
+       "disp": "NEW",
+       "disp_normal": "CATLG",
+       "disp_abnormal": "DELETE"
       },
       {
        "dd": "ACCTOUT",
        "line": 38,
        "dsn": "AWS.M2.CARDDEMO.ACCTDATA.IMPORT",
-       "disp": "NEW"
+       "disp": "NEW",
+       "disp_normal": "CATLG",
+       "disp_abnormal": "DELETE"
       },
       {
        "dd": "XREFOUT",
        "line": 43,
        "dsn": "AWS.M2.CARDDEMO.CARDXREF.IMPORT",
-       "disp": "NEW"
+       "disp": "NEW",
+       "disp_normal": "CATLG",
+       "disp_abnormal": "DELETE"
       },
       {
        "dd": "TRNXOUT",
        "line": 48,
        "dsn": "AWS.M2.CARDDEMO.TRANSACT.IMPORT",
-       "disp": "NEW"
+       "disp": "NEW",
+       "disp_normal": "CATLG",
+       "disp_abnormal": "DELETE"
       },
       {
        "dd": "ERROUT",
        "line": 56,
        "dsn": "AWS.M2.CARDDEMO.IMPORT.ERRORS",
-       "disp": "NEW"
+       "disp": "NEW",
+       "disp_normal": "CATLG",
+       "disp_abnormal": "DELETE"
       },
       {
        "dd": "SYSOUT",
@@ -4841,7 +4851,9 @@
        "line": 33,
        "dsn": "AWS.M2.CARDDEMO.TRANSACT.COMBINED",
        "generation": "+1",
-       "disp": "NEW"
+       "disp": "NEW",
+       "disp_normal": "CATLG",
+       "disp_abnormal": "DELETE"
       }
      ]
     },
@@ -4973,7 +4985,9 @@
        "dd": "SORTOUT",
        "line": 48,
        "dsn": "AWS.M2.CARDDEMO.TRXFL.SEQ",
-       "disp": "NEW"
+       "disp": "NEW",
+       "disp_normal": "CATLG",
+       "disp_abnormal": "DELETE"
       },
       {
        "dd": "SYSIN",
@@ -5032,13 +5046,17 @@
        "dd": "HTMLFILE",
        "line": 67,
        "dsn": "AWS.M2.CARDDEMO.STATEMNT.HTML",
-       "disp": "MOD"
+       "disp": "MOD",
+       "disp_normal": "DELETE",
+       "disp_abnormal": "DELETE"
       },
       {
        "dd": "STMTFILE",
        "line": 72,
        "dsn": "AWS.M2.CARDDEMO.STATEMNT.PS",
-       "disp": "MOD"
+       "disp": "MOD",
+       "disp_normal": "DELETE",
+       "disp_abnormal": "DELETE"
       }
      ]
     },
@@ -5092,13 +5110,17 @@
        "dd": "STMTFILE",
        "line": 87,
        "dsn": "AWS.M2.CARDDEMO.STATEMNT.PS",
-       "disp": "NEW"
+       "disp": "NEW",
+       "disp_normal": "CATLG",
+       "disp_abnormal": "DELETE"
       },
       {
        "dd": "HTMLFILE",
        "line": 92,
        "dsn": "AWS.M2.CARDDEMO.STATEMNT.HTML",
-       "disp": "NEW"
+       "disp": "NEW",
+       "disp_normal": "CATLG",
+       "disp_abnormal": "DELETE"
       }
      ]
     }
@@ -5505,7 +5527,8 @@
        "line": 40,
        "dsn": "AWS.M2.CARDDEMO.TRANTYPE.BKUP",
        "generation": "+1",
-       "disp": "NEW"
+       "disp": "NEW",
+       "disp_normal": "CATLG"
       }
      ]
     },
@@ -5563,7 +5586,8 @@
        "line": 63,
        "dsn": "AWS.M2.CARDDEMO.TRANCATG.PS.BKUP",
        "generation": "+1",
-       "disp": "NEW"
+       "disp": "NEW",
+       "disp_normal": "CATLG"
       }
      ]
     },
@@ -5620,7 +5644,8 @@
        "line": 86,
        "dsn": "AWS.M2.CARDDEMO.DISCGRP.BKUP",
        "generation": "+1",
-       "disp": "NEW"
+       "disp": "NEW",
+       "disp_normal": "CATLG"
       }
      ]
     }
@@ -5758,7 +5783,9 @@
        "dd": "DD01",
        "line": 25,
        "dsn": "AWS.M2.CARDDEMO.USRSEC.PS",
-       "disp": "MOD"
+       "disp": "MOD",
+       "disp_normal": "DELETE",
+       "disp_abnormal": "DELETE"
       }
      ]
     },
@@ -5776,7 +5803,9 @@
        "dd": "SYSUT2",
        "line": 46,
        "dsn": "AWS.M2.CARDDEMO.USRSEC.PS",
-       "disp": "NEW"
+       "disp": "NEW",
+       "disp_normal": "CATLG",
+       "disp_abnormal": "DELETE"
       },
       {
        "dd": "SYSPRINT",
@@ -5898,7 +5927,9 @@
        "dd": "DD01",
        "line": 26,
        "dsn": "AWS.M2.CARDDEMO.ESDSRRDS.PS",
-       "disp": "MOD"
+       "disp": "MOD",
+       "disp_normal": "DELETE",
+       "disp_abnormal": "DELETE"
       }
      ]
     },
@@ -5916,7 +5947,9 @@
        "dd": "SYSUT2",
        "line": 47,
        "dsn": "AWS.M2.CARDDEMO.ESDSRRDS.PS",
-       "disp": "NEW"
+       "disp": "NEW",
+       "disp_normal": "CATLG",
+       "disp_abnormal": "DELETE"
       },
       {
        "dd": "SYSPRINT",
@@ -6187,7 +6220,9 @@
        "line": 37,
        "dsn": "AWS.M2.CARDDEMO.SYSTRAN",
        "generation": "+1",
-       "disp": "NEW"
+       "disp": "NEW",
+       "disp_normal": "CATLG",
+       "disp_abnormal": "DELETE"
       }
      ]
     }
@@ -6409,7 +6444,9 @@
        "line": 34,
        "dsn": "AWS.M2.CARDDEMO.DALYREJS",
        "generation": "+1",
-       "disp": "NEW"
+       "disp": "NEW",
+       "disp_normal": "CATLG",
+       "disp_abnormal": "DELETE"
       },
       {
        "dd": "ACCTFILE",
@@ -6448,7 +6485,8 @@
        "dd": "THEFILE",
        "line": 22,
        "dsn": "AWS.M2.CARDDEMO.TCATBALF.REPT",
-       "disp": "MOD"
+       "disp": "MOD",
+       "disp_normal": "DELETE"
       }
      ]
     },
@@ -6468,7 +6506,9 @@
        "line": 35,
        "dsn": "AWS.M2.CARDDEMO.TCATBALF.BKUP",
        "generation": "+1",
-       "disp": "NEW"
+       "disp": "NEW",
+       "disp_normal": "CATLG",
+       "disp_abnormal": "DELETE"
       }
      ]
     },
@@ -6503,7 +6543,9 @@
        "dd": "SORTOUT",
        "line": 59,
        "dsn": "AWS.M2.CARDDEMO.TCATBALF.REPT",
-       "disp": "NEW"
+       "disp": "NEW",
+       "disp_normal": "CATLG",
+       "disp_abnormal": "DELETE"
       }
      ]
     }
@@ -6528,19 +6570,25 @@
        "dd": "DD01",
        "line": 23,
        "dsn": "AWS.M2.CARDDEMO.ACCTDATA.PSCOMP",
-       "disp": "MOD"
+       "disp": "MOD",
+       "disp_normal": "DELETE",
+       "disp_abnormal": "DELETE"
       },
       {
        "dd": "DD02",
        "line": 25,
        "dsn": "AWS.M2.CARDDEMO.ACCTDATA.ARRYPS",
-       "disp": "MOD"
+       "disp": "MOD",
+       "disp_normal": "DELETE",
+       "disp_abnormal": "DELETE"
       },
       {
        "dd": "DD03",
        "line": 27,
        "dsn": "AWS.M2.CARDDEMO.ACCTDATA.VBPS",
-       "disp": "MOD"
+       "disp": "MOD",
+       "disp_normal": "DELETE",
+       "disp_abnormal": "DELETE"
       }
      ]
     },
@@ -6565,19 +6613,25 @@
        "dd": "OUTFILE",
        "line": 37,
        "dsn": "AWS.M2.CARDDEMO.ACCTDATA.PSCOMP",
-       "disp": "NEW"
+       "disp": "NEW",
+       "disp_normal": "CATLG",
+       "disp_abnormal": "DELETE"
       },
       {
        "dd": "ARRYFILE",
        "line": 41,
        "dsn": "AWS.M2.CARDDEMO.ACCTDATA.ARRYPS",
-       "disp": "NEW"
+       "disp": "NEW",
+       "disp_normal": "CATLG",
+       "disp_abnormal": "DELETE"
       },
       {
        "dd": "VBRCFILE",
        "line": 45,
        "dsn": "AWS.M2.CARDDEMO.ACCTDATA.VBPS",
-       "disp": "NEW"
+       "disp": "NEW",
+       "disp_normal": "CATLG",
+       "disp_abnormal": "DELETE"
       },
       {
        "dd": "SYSOUT",
@@ -6895,7 +6949,9 @@
        "line": 29,
        "dsn": "AWS.M2.CARDDEMO.TRANSACT.BKUP",
        "generation": "+1",
-       "disp": "NEW"
+       "disp": "NEW",
+       "disp_normal": "CATLG",
+       "disp_abnormal": "DELETE"
       }
      ]
     },
@@ -7476,7 +7532,9 @@
        "line": 29,
        "dsn": "AWS.M2.CARDDEMO.TRANSACT.BKUP",
        "generation": "+1",
-       "disp": "NEW"
+       "disp": "NEW",
+       "disp_normal": "CATLG",
+       "disp_abnormal": "DELETE"
       }
      ]
     },
@@ -7512,7 +7570,9 @@
        "line": 51,
        "dsn": "AWS.M2.CARDDEMO.TRANSACT.DALY",
        "generation": "+1",
-       "disp": "NEW"
+       "disp": "NEW",
+       "disp_normal": "CATLG",
+       "disp_abnormal": "DELETE"
       }
      ]
     },
@@ -7573,7 +7633,9 @@
        "line": 76,
        "dsn": "AWS.M2.CARDDEMO.TRANREPT",
        "generation": "+1",
-       "disp": "NEW"
+       "disp": "NEW",
+       "disp_normal": "CATLG",
+       "disp_abnormal": "DELETE"
       }
      ]
     }
@@ -8066,7 +8128,9 @@
        "line": 27,
        "dsn": "AWS.M2.CARDDEMO.TRANSACT.BKUP",
        "generation": "+1",
-       "disp": "NEW"
+       "disp": "NEW",
+       "disp_normal": "CATLG",
+       "disp_abnormal": "DELETE"
       }
      ]
     },
@@ -8102,7 +8166,9 @@
        "line": 49,
        "dsn": "AWS.M2.CARDDEMO.TRANSACT.DALY",
        "generation": "+1",
-       "disp": "NEW"
+       "disp": "NEW",
+       "disp_normal": "CATLG",
+       "disp_abnormal": "DELETE"
       }
      ]
     },
@@ -8163,7 +8229,9 @@
        "line": 74,
        "dsn": "AWS.M2.CARDDEMO.TRANREPT",
        "generation": "+1",
-       "disp": "NEW"
+       "disp": "NEW",
+       "disp_normal": "CATLG",
+       "disp_abnormal": "DELETE"
       }
      ]
     }

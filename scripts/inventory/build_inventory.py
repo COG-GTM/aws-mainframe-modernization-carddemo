@@ -391,7 +391,12 @@ def parse_jcl(path, procs_known):
                     dd["member"] = member
                 if not dsn:
                     dd["temporary_or_symbolic"] = True
-                dd["disp"] = o.get("DISP", "SHR").strip("()").split(",")[0] or "NEW"
+                disp = o.get("DISP", "SHR").strip("()").split(",")
+                dd["disp"] = disp[0] or "NEW"
+                if len(disp) > 1 and disp[1]:
+                    dd["disp_normal"] = disp[1]
+                if len(disp) > 2 and disp[2]:
+                    dd["disp_abnormal"] = disp[2]
             elif "SYSOUT" in o:
                 dd["sysout"] = o["SYSOUT"]
             elif pos and pos[0] in ("*", "DATA"):
@@ -1062,7 +1067,8 @@ def render_md(inv):
     rows = []
     for j in inv["jobs"] + inv["procs"]:
         for k, s_ in enumerate(j["steps"]):
-            dds = ["%s=%s%s(%s)" % (d["dd"] or "+", d["dsn"], "(%s)" % d["generation"] if "generation" in d else "(%s)" % d["member"] if "member" in d else "", d.get("disp"))
+            dds = ["%s=%s%s(%s)" % (d["dd"] or "+", d["dsn"], "(%s)" % d["generation"] if "generation" in d else "(%s)" % d["member"] if "member" in d else "",
+                                    ",".join(filter(None, [d.get("disp"), d.get("disp_normal"), d.get("disp_abnormal")])))
                    for d in s_["dd"] if d.get("dsn") and d["dd"] not in ("STEPLIB", "JOBLIB")]
             idc = [" ".join([c["verb"]] + c["datasets"] + ["DD:" + d for d in c.get("dd_refs", [])]) for c in s_.get("idcams", [])]
             rows.append([j["name"] if k == 0 else "", ", ".join(j.get("scheduled_in", [])) if k == 0 else "", s_["step"],
