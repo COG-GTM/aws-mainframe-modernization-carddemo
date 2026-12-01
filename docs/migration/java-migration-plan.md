@@ -63,8 +63,8 @@ them can run in parallel.
 | P0.2 | Add the estate inventory and CI check | P0.1 | Retarget #268 to `main`: `scripts/inventory/`, `docs/migration/inventory.{md,json}`, `inventory` workflow | `build_inventory.py --check` in CI |
 | P0.3 | Add prior-work lessons | P0.1 | Retarget #267 to `main`: `docs/migration/prior-work-lessons.md` | Reference check script |
 | P0.4 | Scaffold the Maven build, Compose and CI | P0.1 | `modernization/pom.xml`, five empty modules, Spring Boot app with `/actuator/health`, `docker-compose.yml` (PostgreSQL), `modernization-verify` workflow | CI green, health check in a Compose smoke job |
-| P0.5 | Build the COBOL data-type library | P0.4 | `common`: PIC X / 9 / S9V99, zoned and packed (`COMP-3`) codecs, `COMP`, EBCDIC cp037, fixed-length record reader/writer driven by a layout | Round-trips every record in `app/data/EBCDIC` against `app/data/ASCII` |
-| P0.6 | Build the GnuCOBOL golden-set harness | P0.4 | CI job that compiles the batch programs unmodified, runs each on sample data, stores reference outputs; compare tool with the three allowed masks (wall-clock timestamps, FILLER, stamped `PROC-TS`) | Harness self-test: COBOL vs COBOL is a zero diff |
+| P0.5 | Build the COBOL data-type library | P0.4 | `common`: PIC X / 9 / S9V99, zoned and packed (`COMP-3`) codecs, `COMP`, EBCDIC cp037, fixed-length record reader/writer driven by a layout | Every file in `app/data/EBCDIC` decodes and re-encodes byte for byte; decoded records match `app/data/ASCII` where a counterpart exists, with the known differences (e.g. ACCTDATA record 49) reported, not masked |
+| P0.6 | Build the GnuCOBOL golden-set harness | P0.4 | CI job that compiles the batch programs unmodified, runs each on sample data, stores reference outputs; reference-only compile shims, checked in CI, for the z/OS-only calls (`COBDATFT` from `CBACT01C`, `MVSWAIT` from `COBSWAIT`, the control-block reads in `CBSTM03A`); compare tool with the three allowed masks (wall-clock timestamps, FILLER, stamped `PROC-TS`) | Harness self-test: COBOL vs COBOL is a zero diff |
 
 ### Phase 1: data (VSAM to PostgreSQL)
 
@@ -74,7 +74,7 @@ them can run in parallel.
 | P1.2 | Migrate customers, accounts, cards, xref | P1.1 | `CVCUS01Y`, `CVACT01Y`, `CVACT02Y`, `CVACT03Y`; KSDS keys become primary keys, AIX become indexes; `COLLATE "C"` on text keys | Reconciliation test; AIX browse order test |
 | P1.3 | Migrate transactions and category balances | P1.2 | `CVTRA05Y`, `CVTRA01Y`, `CVTRA06Y` | Reconciliation test |
 | P1.4 | Migrate the user security file | P1.1 | `CSUSR01Y`; passwords hashed with BCrypt on load | Loader test; no plaintext stored |
-| P1.5 | Build the table-to-file unloader | P1.3 | Writes any table back to its fixed-length copybook layout | Load then unload equals the source file byte for byte |
+| P1.5 | Build the table-to-file unloader | P1.3 | Writes any table back to its fixed-length copybook layout | Load then unload equals the source file byte for byte; USRSEC compares every field except the password, which is stored only as a hash (P1.4) |
 
 ### Phase 2: batch (one job per PR, golden set per PR)
 
@@ -87,16 +87,16 @@ them can run in parallel.
 | P2.5 | Port interest calculation | P2.4 | `CBACT04C` (INTCALC, 652 lines) | Golden set: SYSTRAN, ACCTFILE, TCATBALF |
 | P2.6 | Port backup and combine | P2.5 | TRANBKP + COMBTRAN (SORT and IDCAMS steps, GDG `TRANSACT.BKUP`) | Golden set incl. seeded prior rows |
 | P2.7 | Port the transaction report | P2.6 | `CBTRN03C` (TRANREPT) with date window as a job parameter | Golden set, both windows |
-| P2.8 | Port statements | P2.6 | `CBSTM03A` + `CBSTM03B` (CREASTMT) | Golden set: STMTFILE, HTMLFILE |
+| P2.8 | Port statements | P2.6 | `CBSTM03A` + `CBSTM03B` (CREASTMT), plus the TXT2PDF1 step that CA-7 runs after it (statement text to PDF in Java) | Golden set: STMTFILE, HTMLFILE; PDF page-text check |
 | P2.9 | Port export and import | P2.1 | `CBEXPORT`, `CBIMPORT` | Golden set + round trip |
 | P2.10 | Port the remaining utilities | P2.1 | `CBTRN01C`, `COBSWAIT` (WAITSTEP), PRTCATBL, DISCGRP/TCATBALF and the other define/load-only JCL mapped to the loader | Job tests; data-definition reconciliation |
-| P2.11 | Orchestrate the batch schedule | P2.4 to P2.10 | Control-M chain as a Spring Batch flow plus cron and CLI; full-chain golden set POSTTRAN → INTCALC → COMBTRAN → TRANREPT → CREASTMT in CI | Full-chain golden set |
+| P2.11 | Orchestrate the batch schedule | P2.4 to P2.10 | Each Control-M/CA-7 schedule as its own Spring Batch flow with its own cron (daily backup CLOSEFIL → TRANBKP → WAITSTEP → OPENFIL, weekly disclosure-group refresh, the interest and posting chain) plus a CLI; full-chain golden set that seeds TRANSACT, runs TRANBKP, then POSTTRAN → INTCALC → COMBTRAN → TRANREPT → CREASTMT in CI | Full-chain golden set; COMBTRAN asserted to read the generation TRANBKP wrote |
 
 ### Phase 3: online (CICS transactions to REST), can run in parallel with phase 2 after P1.4
 
 | PR | Title | After | COBOL | Proof |
 |---|---|---|---|---|
-| P3.1 | Build the online framework and sign-on | P1.4 | `COSGN00C`, `COMEN01C`, `COADM01C`; token replaces COMMAREA user fields, error body for `WS-MESSAGE`, paging for PF7/PF8, `CSUTLDTC` date validation | Flow tests: sign-on, menus by user type |
+| P3.1 | Build the online framework and sign-on | P1.4 | `COSGN00C`, `COMEN01C`, `COADM01C`; token replaces COMMAREA user fields, error body for `WS-MESSAGE` (sign-on returns one generic message for unknown user and wrong password, a recorded deviation from `COSGN00C` to avoid user enumeration), menu options that point to the P6 extensions answer "not installed", paging for PF7/PF8, `CSUTLDTC` date validation | Flow tests: sign-on, menus by user type |
 | P3.2 | Port user administration | P3.1 | `COUSR00C` to `COUSR03C` | Flow tests per screen |
 | P3.3 | Port account view | P3.1, P1.2 | `COACTVWC` | Flow tests |
 | P3.4 | Port account update validation | P3.3 | `COACTUPC` edit paragraphs (`1200-EDIT-MAP-INPUTS` and its children) as a validator | One test per edit message |
@@ -105,7 +105,7 @@ them can run in parallel.
 | P3.7 | Port card update | P3.6 | `COCRDUPC` | Flow tests |
 | P3.8 | Port transaction list and view | P3.1, P1.3 | `COTRN00C`, `COTRN01C` | Flow tests |
 | P3.9 | Port transaction add | P3.8 | `COTRN02C`; TRAN-ID from a sequence (deviation) | Flow tests |
-| P3.10 | Port bill payment | P3.8 | `COBIL00C` in one database transaction | Flow tests incl. rollback |
+| P3.10 | Port bill payment | P3.9 | `COBIL00C` in one database transaction; TRAN-ID from the same sequence as P3.9 (COBOL used max+1 here too) | Flow tests incl. rollback |
 | P3.11 | Port report submission | P3.1, P2.7 | `CORPT00C` starts TRANREPT asynchronously | Flow test: submit, poll, output |
 
 ### Phase 4: prove parity and hand over
@@ -113,7 +113,7 @@ them can run in parallel.
 | PR | Title | After | Contents |
 |---|---|---|---|
 | P4.1 | Run the golden set on EBCDIC data | P2.11 | Same chain fed the EBCDIC sample files through P0.5 |
-| P4.2 | Publish the coverage matrix and residual risks | P2.11, P3.11 | Every program and JCL member mapped to its Java counterpart and proof; generated, checked in CI |
+| P4.2 | Publish the coverage matrix and residual risks | every P2 and P3 PR | Every program and JCL member mapped to its Java counterpart and proof; generated, checked in CI |
 | P4.3 | Verify a clean-checkout run | P4.2 | Runbook: `docker compose up`, load, run the schedule, call the API |
 
 ### Optional phases
