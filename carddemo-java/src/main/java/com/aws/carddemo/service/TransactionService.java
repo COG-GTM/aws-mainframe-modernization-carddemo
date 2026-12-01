@@ -44,7 +44,7 @@ public class TransactionService {
             throw CardDemoException.invalid("Tran ID must be Numeric ...");
         }
         var result = transactions.findByTransactionIdGreaterThanEqualOrderByTransactionIdAsc(start,
-                PageRequest.of(Math.max(page, 0), size == null ? LIST_PAGE_SIZE : size));
+                PageRequest.of(Math.max(page, 0), size == null ? LIST_PAGE_SIZE : Math.min(Math.max(size, 1), PageResponse.MAX_PAGE_SIZE)));
         return PageResponse.of(result.map(TransactionDto::of),
                 result.isEmpty() ? "You are at the bottom of the page..." : null);
     }

@@ -34,7 +34,7 @@ public class CardService {
     public PageResponse<CardDto> list(String accountId, String cardNumber, int page, Integer size) {
         Long acct = optionalAccount(accountId);
         String card = optionalCard(cardNumber);
-        PageRequest pr = PageRequest.of(Math.max(page, 0), size == null ? LIST_PAGE_SIZE : size,
+        PageRequest pr = PageRequest.of(Math.max(page, 0), size == null ? LIST_PAGE_SIZE : Math.min(Math.max(size, 1), PageResponse.MAX_PAGE_SIZE),
                 Sort.by("cardNumber"));
         Page<Card> result;
         if (card != null) {

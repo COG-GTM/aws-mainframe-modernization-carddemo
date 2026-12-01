@@ -30,7 +30,7 @@ public class UserService {
     public PageResponse<UserDto> list(String startUserId, int page, Integer size) {
         String start = startUserId == null ? "" : CobolText.upper(startUserId.trim());
         var result = users.findByUserIdGreaterThanEqualOrderByUserIdAsc(start,
-                PageRequest.of(Math.max(page, 0), size == null ? LIST_PAGE_SIZE : size));
+                PageRequest.of(Math.max(page, 0), size == null ? LIST_PAGE_SIZE : Math.min(Math.max(size, 1), PageResponse.MAX_PAGE_SIZE)));
         return PageResponse.of(result.map(UserDto::of),
                 result.isEmpty() ? "You are at the bottom of the page..." : null);
     }
