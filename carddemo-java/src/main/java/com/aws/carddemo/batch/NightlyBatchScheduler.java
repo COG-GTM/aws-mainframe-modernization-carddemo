@@ -1,5 +1,6 @@
 package com.aws.carddemo.batch;
 
+import java.time.Clock;
 import java.time.LocalDate;
 import java.util.Map;
 import org.slf4j.Logger;
@@ -9,8 +10,8 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 /**
- * Replaces the CA7 / Control-M schedule (app/scheduler): POSTTRAN -> INTCALC -> CREASTMT, each
- * successor only after a successful (or rejects-only) predecessor.
+ * Replaces the Control-M / CA7 schedule (app/scheduler): POSTTRAN runs daily; the MONTHLY-InterestCalculation
+ * folder (INTCALC) and statements (CREASTMT) run once per cycle, each only after a successful predecessor.
  */
 @Component
 @ConditionalOnProperty(prefix = "carddemo.scheduler", name = "enabled", havingValue = "true")
@@ -19,20 +20,23 @@ public class NightlyBatchScheduler {
     private static final Logger log = LoggerFactory.getLogger(NightlyBatchScheduler.class);
 
     private final BatchJobService batch;
+    private final Clock clock;
 
-    public NightlyBatchScheduler(BatchJobService batch) {
+    public NightlyBatchScheduler(BatchJobService batch, Clock clock) {
         this.batch = batch;
+        this.clock = clock;
     }
 
     @Scheduled(cron = "${carddemo.scheduler.cron}")
-    public void runNightlyCycle() throws Exception {
+    public void runDailyPosting() throws Exception {
         JobRunResponse post = batch.run(BatchJobsConfig.POST_TRANSACTIONS, Map.of());
         log.info("{} finished: {}", post.jobName(), post.exitCode());
-        if (!"COMPLETED".equals(post.status())) {
-            return;
-        }
+    }
+
+    @Scheduled(cron = "${carddemo.scheduler.monthly-cron}")
+    public void runMonthlyCycle() throws Exception {
         JobRunResponse interest = batch.run(BatchJobsConfig.INTEREST_CALCULATION,
-                Map.of("parmDate", LocalDate.now().toString()));
+                Map.of("parmDate", LocalDate.now(clock).toString()));
         log.info("{} finished: {}", interest.jobName(), interest.exitCode());
         if (!"COMPLETED".equals(interest.status())) {
             return;

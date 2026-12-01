@@ -12,8 +12,6 @@ import com.aws.carddemo.repository.TransactionTypeRepository;
 import com.aws.carddemo.repository.UserSecurityRepository;
 import com.aws.carddemo.util.CobolText;
 import java.io.IOException;
-import java.security.SecureRandom;
-import java.util.Base64;
 import java.util.List;
 import java.util.function.Function;
 import org.slf4j.Logger;
@@ -77,10 +75,19 @@ public class SampleDataLoader implements ApplicationRunner {
 
     @Transactional
     public void load() throws IOException {
-        if (users.count() > 0) {
-            log.info("Seed data already present - skipping load");
-            return;
+        if (accounts.count() == 0) {
+            loadMasterFiles();
+        } else {
+            log.info("Account data already present - skipping VSAM sample data load");
         }
+        if (users.count() == 0) {
+            loadUsers();
+        }
+        log.info("Sample data: {} accounts, {} cards, {} customers, {} users",
+                accounts.count(), cards.count(), customers.count(), users.count());
+    }
+
+    private void loadMasterFiles() throws IOException {
         boolean ebcdic = props.format() == RecordFormat.EBCDIC;
         accounts.saveAll(read(ebcdic ? "AWS.M2.CARDDEMO.ACCTDATA.PS" : "acctdata.txt",
                 CopybookParsers.ACCOUNT_LEN, CopybookParsers::account));
@@ -98,32 +105,23 @@ public class SampleDataLoader implements ApplicationRunner {
                 CopybookParsers.TRANTYPE_LEN, CopybookParsers::transactionType));
         transactionCategories.saveAll(read(ebcdic ? "AWS.M2.CARDDEMO.TRANCATG.PS" : "trancatg.txt",
                 CopybookParsers.TRANCATG_LEN, CopybookParsers::transactionCategory));
-        loadUsers();
-        log.info("Loaded sample data: {} accounts, {} cards, {} customers, {} users",
-                accounts.count(), cards.count(), customers.count(), users.count());
     }
 
     private void loadUsers() throws IOException {
         Resource resource = resourceLoader.getResource(props.usersFile());
         List<UserSecurity> list = RecordFileReader.read(resource, RecordFormat.EBCDIC, CopybookParsers.USRSEC_LEN)
                 .stream().map(CopybookParsers::user).toList();
-        String adminPwd = credential(props.adminPassword(), "CARDDEMO_SEED_ADMIN_PASSWORD");
-        String userPwd = credential(props.userPassword(), "CARDDEMO_SEED_USER_PASSWORD");
+        String adminPwd = props.adminPassword();
+        String userPwd = props.userPassword();
+        if (adminPwd == null || adminPwd.isBlank() || userPwd == null || userPwd.isBlank()) {
+            log.warn("CARDDEMO_SEED_ADMIN_PASSWORD / CARDDEMO_SEED_USER_PASSWORD not set - USRSEC users not seeded; "
+                    + "set both and restart to create them");
+            return;
+        }
         for (UserSecurity u : list) {
             u.setPassword(passwordEncoder.encode(CobolText.upper(u.isAdmin() ? adminPwd : userPwd)));
         }
         users.saveAll(list);
-    }
-
-    private String credential(String configured, String envName) {
-        if (configured != null && !configured.isBlank()) {
-            return configured;
-        }
-        log.warn("{} not set - seeded users get a random password; set it or create users via the admin API",
-                envName);
-        byte[] bytes = new byte[12];
-        new SecureRandom().nextBytes(bytes);
-        return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
     }
 
     private <T> List<T> read(String file, int recordLength, Function<String, T> parser) throws IOException {

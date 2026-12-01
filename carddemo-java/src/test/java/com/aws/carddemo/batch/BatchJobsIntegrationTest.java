@@ -17,7 +17,8 @@ import org.springframework.boot.test.context.SpringBootTest;
 /** Runs the migrated JCL flows end to end against the repository's VSAM sample data (app/data/ASCII). */
 @SpringBootTest(properties = {"carddemo.seed.enabled=true",
         "spring.datasource.url=jdbc:h2:mem:batch;DB_CLOSE_DELAY=-1;MODE=PostgreSQL",
-        "carddemo.batch.output-dir=target/test-output"})
+        "carddemo.batch.output-dir=target/test-output",
+        "carddemo.seed.admin-password=${random.uuid}", "carddemo.seed.user-password=${random.uuid}"})
 class BatchJobsIntegrationTest {
 
     @Autowired BatchJobService batch;

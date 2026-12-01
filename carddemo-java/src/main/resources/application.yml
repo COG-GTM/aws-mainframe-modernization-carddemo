@@ -31,14 +31,14 @@ management:
 
 carddemo:
   seed:
-    # Load the VSAM sample data on startup (only when the user table is empty).
+    # Load the VSAM sample data on startup (only into empty tables).
     enabled: true
     # ascii = fixed-width text files (app/data/ASCII); ebcdic = raw IBM-037 VSAM unloads (app/data/EBCDIC)
     format: ascii
     location: file:../app/data/ASCII/
     # USRSEC has no ASCII extract in the repo, so it is always read from the EBCDIC unload.
     users-file: file:../app/data/EBCDIC/AWS.M2.CARDDEMO.USRSEC.PS
-    # Legacy passwords in the unload are NOT used; seeded users get these (random when blank).
+    # Legacy passwords in the unload are NOT used. Users are seeded only when both passwords are set.
     admin-password: ${CARDDEMO_SEED_ADMIN_PASSWORD:}
     user-password: ${CARDDEMO_SEED_USER_PASSWORD:}
   batch:
@@ -46,6 +46,8 @@ carddemo:
     # Equivalent of the DALYTRAN DD in POSTTRAN.jcl
     daily-transaction-file: file:../app/data/ASCII/dailytran.txt
   scheduler:
-    # Nightly cycle (POSTTRAN -> INTCALC -> CREASTMT) from app/scheduler; disabled by default.
+    # app/scheduler equivalent; disabled by default. Daily POSTTRAN, monthly INTCALC -> CREASTMT.
     enabled: false
     cron: "0 0 2 * * *"
+    # Control-M runs MONTHLY-InterestCalculation at 23:00; default: last day of the month.
+    monthly-cron: "0 0 23 L * *"
