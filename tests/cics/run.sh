@@ -30,7 +30,7 @@ scenario() {
     local got_sends got_msg
     got_sends=$(grep -c '^SEND ' <<<"$last_step" || true)
     got_msg=$(grep '^  MSG : ' <<<"$last_step" | tail -1 | cut -c9- |
-        sed 's/ *$//')
+        sed 's/ *$//' || true)
     local verdict=PASS
     if ((rc != 0)) || [[ $got_sends != "$sends" || $got_msg != "$msg" ]]; then
         verdict=FAIL
