@@ -225,7 +225,9 @@ def parse_program(path, cpy_text, values_global):
                     if t != name and t not in bucket:
                         bucket.append(t)
     calls = []
-    for m in re.finditer(r"\bCALL\s+('[^']*'|\"[^\"]*\"|[\w-]+)", stream):
+    # procedure-division copybooks (e.g. CSUTLDPY in COACTUPC) carry CALLs too
+    call_stream = "\n".join([stream] + [cobol.code_stream(cpy_text[c]).upper() for c in copies if c in cpy_text])
+    for m in re.finditer(r"\bCALL\s+('[^']*'|\"[^\"]*\"|[\w-]+)", call_stream):
         for t in resolve(m.group(1)):
             if t not in calls:
                 calls.append(t)

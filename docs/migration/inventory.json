@@ -22,7 +22,7 @@
   "gdg_bases": 10,
   "other_datasets": 49,
   "cics_transactions": 18,
-  "edges": 727
+  "edges": 728
  },
  "platform": {
   "os": {
@@ -1206,7 +1206,9 @@
     "COMEN01C"
    ],
    "link": [],
-   "calls": [],
+   "calls": [
+    "CSUTLDTC"
+   ],
    "dynamic_targets": [
     "CDEMO-TO-PROGRAM"
    ],
@@ -1327,6 +1329,7 @@
     "COMEN01C"
    ],
    "target_classes": {
+    "CSUTLDTC": "core",
     "COMEN01C": "core"
    },
    "csd_defined": true,
@@ -3164,6 +3167,7 @@
    "transactions": [],
    "run_by_jobs": [],
    "called_by": [
+    "COACTUPC",
     "CORPT00C",
     "COTRN02C"
    ],
@@ -10243,6 +10247,11 @@
    "to": "program:COMEN01C",
    "kind": "xctl-return",
    "via": "CDEMO-FROM-PROGRAM"
+  },
+  {
+   "from": "program:COACTUPC",
+   "to": "program:CSUTLDTC",
+   "kind": "call"
   },
   {
    "from": "program:COACTUPC",
