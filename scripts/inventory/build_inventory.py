@@ -239,12 +239,17 @@ def parse_program(path, cpy_text, values_global):
                         "organization": (org.group(1) if org else "SEQUENTIAL"),
                         **({"access": acc.group(1)} if acc else {}), **({"record_key": key.group(1)} if key else {})})
     online = "EXEC CICS" in " ".join(stream.split())
+    # JCL held in literals and written to a TD queue for the internal reader (CORPT00C WIRTE-JOBSUB-TDQ)
+    submits = sorted(set(re.findall(r"EXEC\s+PROC=(\w+)", stream)))
+    dyn_bases = {re.sub(r"\(.*\)$", "", d) for d in dynamic}
+    returns_to_caller = any(src == "CDEMO-FROM-PROGRAM" and dyn_bases & set(t) for src, t in moves)
     code_loc = sum(1 for _, c in cobol.code_area(text) if c.strip())
     return {
         "name": name, "file": rel(path), "online": online, "loc": loc(text), "code_loc": code_loc,
         "copybooks": copies, "cics_commands": dict(sorted(cics.items())), "xctl": xctl, "link": link,
         "calls": calls, "dynamic_targets": dynamic, "cics_files": files, "mapsets": mapsets, "maps": maps,
-        "transids": transids, "queues": queues, "selects": selects, "paragraphs": cobol.paragraphs(text),
+        "transids": transids, "queues": queues, "selects": selects, "submits": submits,
+        "returns_to_caller": returns_to_caller, "paragraphs": cobol.paragraphs(text),
     }
 
 
@@ -525,10 +530,12 @@ def build():
             if s.get("program") in prog_names:
                 runs[s["program"]].append(j["name"])
 
-    called_by = collections.defaultdict(set)
+    called_by, xctl_by = collections.defaultdict(set), collections.defaultdict(set)
     for p in programs:
         for t in p["calls"] + p["xctl"] + p["link"]:
             called_by[t].add(p["name"])
+        for t in p["xctl"]:
+            xctl_by[t].add(p["name"])
 
     def classify_target(t):
         if t in prog_names:
@@ -556,6 +563,8 @@ def build():
         p["transactions"] = sorted(txn_of.get(p["name"], []))
         p["run_by_jobs"] = sorted(set(runs.get(p["name"], [])))
         p["called_by"] = sorted(called_by.get(p["name"], []))
+        # XCTL PROGRAM(CDEMO-TO-PROGRAM) after MOVE CDEMO-FROM-PROGRAM TO CDEMO-TO-PROGRAM returns to whoever XCTLed here
+        p["returns_to"] = sorted(xctl_by.get(p["name"], set()) - set(p["xctl"])) if p["returns_to_caller"] else []
         p["target_classes"] = {t: classify_target(t) for t in p["calls"] + p["xctl"] + p["link"]}
         p["csd_defined"] = p["name"] in csd_progs
         p["copybooks_repo"] = [c for c in p["copybooks"] if c in cpy_files]
@@ -780,6 +789,7 @@ def build():
         if e not in edges:
             edges.append(e)
     csd_dsn = {n: d["attrs"].get("DSNAME") for n, d in csd_files.items()}
+    by_prog = {p["name"]: p for p in programs}
     for p in programs:
         pid = "program:" + p["name"]
         for c in p["copybooks_repo"]:
@@ -790,6 +800,11 @@ def build():
             E(pid, "program:" + t, "xctl")
         for t in p["link"]:
             E(pid, "program:" + t, "link")
+        for t in p["returns_to"]:
+            E(pid, "program:" + t, "xctl-return", "CDEMO-FROM-PROGRAM")
+        for t in p["submits"]:
+            E(pid, ("proc:" if t in {x["name"] for x in procs} else "job:") + t, "submits",
+              "TDQ " + ",".join(p["queues"]) if p["queues"] else None)
         for t in p["calls"]:
             E(pid, ("asm:" if t in asm_names else "program:") + t, "call")
         for m in p["mapsets"]:
@@ -809,18 +824,27 @@ def build():
                 E(jid, ("program:" if tgt in prog_names else "utility:") + tgt, "runs", s["step"])
             if s.get("proc"):
                 E(jid, "proc:" + s["proc"], "runs", s["step"])
-            sel = {x["dd"]: x for x in next((p["selects"] for p in programs if p["name"] == tgt), [])}
-            for dd in s["dd"]:
-                if not dd.get("dsn") or dd.get("temporary_or_symbolic"):
+            # files the step's program opens, including those of the subprograms it CALLs (CBSTM03A -> CBSTM03B)
+            sel, todo, seen = {}, [tgt], set()
+            while todo:
+                pg = todo.pop()
+                if pg in seen or pg not in by_prog:
                     continue
+                seen.add(pg)
+                for x in by_prog[pg]["selects"]:
+                    sel.setdefault(x["dd"], dict(x, program=pg))
+                todo += by_prog[pg]["calls"]
+            for dd in s["dd"]:
                 if dd.get("member") and dd["member"] in {c["name"] for c in ctl}:
                     E(jid, "ctl:" + dd["member"], "dd", "%s.%s" % (s["step"], dd["dd"]))
+                    continue
+                if not dd.get("dsn") or dd.get("temporary_or_symbolic"):
                     continue
                 if dd["dd"] in ("STEPLIB", "JOBLIB"):
                     continue
                 E(jid, "dataset:" + dd["dsn"], "dd", "%s.%s" % (s["step"], dd["dd"]))
                 if dd["dd"] in sel:
-                    E("program:" + tgt, "dataset:" + dd["dsn"], "file", "%s %s" % (sel[dd["dd"]]["file"], dd["dd"]))
+                    E("program:" + sel[dd["dd"]]["program"], "dataset:" + dd["dsn"], "file", "%s %s" % (sel[dd["dd"]]["file"], dd["dd"]))
             for c in s.get("idcams", []):
                 for d in c["datasets"]:
                     d2, _, _ = norm_dsn(d, {})
@@ -989,8 +1013,9 @@ def render_md(inv):
                    [[p["name"], p["kind"], p["loc"], len(p["paragraphs"]), ", ".join(p["transactions"]), ", ".join(p["run_by_jobs"]),
                      ", ".join(p["copybooks"]),
                      ", ".join("%s×%d" % (k, v) for k, v in p["cics_commands"].items()),
-                     ", ".join(p["xctl"] + ["LINK " + x for x in p["link"]]),
-                     ", ".join("%s%s" % (t, "" if p["target_classes"][t] == "core" else " (%s)" % p["target_classes"][t]) for t in p["calls"]),
+                     ", ".join(p["xctl"] + ["LINK " + x for x in p["link"]] + (["return to " + "/".join(p["returns_to"])] if p["returns_to"] else [])),
+                     ", ".join(["%s%s" % (t, "" if p["target_classes"][t] == "core" else " (%s)" % p["target_classes"][t]) for t in p["calls"]]
+                               + ["submits PROC %s via TDQ %s" % (t, ",".join(p["queues"])) for t in p["submits"]]),
                      ", ".join(p["cics_files"] or ["%s:%s" % (x["dd"], x["organization"][:3]) for x in p["selects"]]),
                      ", ".join(p["mapsets"])] for p in inv["programs"]]), "",
           "XCTL targets include targets resolved through COMMAREA fields (`CDEMO-TO-PROGRAM`) and the menu option "

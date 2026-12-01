@@ -22,7 +22,7 @@
   "gdg_bases": 10,
   "other_datasets": 49,
   "cics_transactions": 18,
-  "edges": 753
+  "edges": 763
  },
  "platform": {
   "os": {
@@ -111,6 +111,8 @@
      "access": "SEQUENTIAL"
     }
    ],
+   "submits": [],
+   "returns_to_caller": false,
    "paragraphs": [
     "1000-ACCTFILE-GET-NEXT",
     "1100-DISPLAY-ACCT-RECORD",
@@ -135,6 +137,7 @@
     "READACCT"
    ],
    "called_by": [],
+   "returns_to": [],
    "target_classes": {
     "COBDATFT": "assembler",
     "CEE3ABD": "ibm-runtime"
@@ -177,6 +180,8 @@
      "record_key": "FD-CARD-NUM"
     }
    ],
+   "submits": [],
+   "returns_to_caller": false,
    "paragraphs": [
     "1000-CARDFILE-GET-NEXT",
     "0000-CARDFILE-OPEN",
@@ -190,6 +195,7 @@
     "READCARD"
    ],
    "called_by": [],
+   "returns_to": [],
    "target_classes": {
     "CEE3ABD": "ibm-runtime"
    },
@@ -230,6 +236,8 @@
      "record_key": "FD-XREF-CARD-NUM"
     }
    ],
+   "submits": [],
+   "returns_to_caller": false,
    "paragraphs": [
     "1000-XREFFILE-GET-NEXT",
     "0000-XREFFILE-OPEN",
@@ -243,6 +251,7 @@
     "READXREF"
    ],
    "called_by": [],
+   "returns_to": [],
    "target_classes": {
     "CEE3ABD": "ibm-runtime"
    },
@@ -314,6 +323,8 @@
      "access": "SEQUENTIAL"
     }
    ],
+   "submits": [],
+   "returns_to_caller": false,
    "paragraphs": [
     "0000-TCATBALF-OPEN",
     "0100-XREFFILE-OPEN",
@@ -344,6 +355,7 @@
     "INTCALC"
    ],
    "called_by": [],
+   "returns_to": [],
    "target_classes": {
     "CEE3ABD": "ibm-runtime"
    },
@@ -388,6 +400,8 @@
      "record_key": "FD-CUST-ID"
     }
    ],
+   "submits": [],
+   "returns_to_caller": false,
    "paragraphs": [
     "1000-CUSTFILE-GET-NEXT",
     "0000-CUSTFILE-OPEN",
@@ -401,6 +415,7 @@
     "READCUST"
    ],
    "called_by": [],
+   "returns_to": [],
    "target_classes": {
     "CEE3ABD": "ibm-runtime"
    },
@@ -481,6 +496,8 @@
      "record_key": "EXPORT-SEQUENCE-NUM"
     }
    ],
+   "submits": [],
+   "returns_to_caller": false,
    "paragraphs": [
     "0000-MAIN-PROCESSING",
     "1000-INITIALIZE",
@@ -510,6 +527,7 @@
     "CBEXPORT"
    ],
    "called_by": [],
+   "returns_to": [],
    "target_classes": {
     "CEE3ABD": "ibm-runtime"
    },
@@ -596,6 +614,8 @@
      "access": "SEQUENTIAL"
     }
    ],
+   "submits": [],
+   "returns_to_caller": false,
    "paragraphs": [
     "0000-MAIN-PROCESSING",
     "1000-INITIALIZE",
@@ -620,6 +640,7 @@
     "CBIMPORT"
    ],
    "called_by": [],
+   "returns_to": [],
    "target_classes": {
     "CEE3ABD": "ibm-runtime"
    },
@@ -672,6 +693,8 @@
      "organization": "SEQUENTIAL"
     }
    ],
+   "submits": [],
+   "returns_to_caller": false,
    "paragraphs": [
     "0000-START",
     "1000-MAINLINE",
@@ -705,6 +728,7 @@
     "CREASTMT"
    ],
    "called_by": [],
+   "returns_to": [],
    "target_classes": {
     "CBSTM03B": "core",
     "CEE3ABD": "ibm-runtime"
@@ -766,6 +790,8 @@
      "record_key": "FD-ACCT-ID"
     }
    ],
+   "submits": [],
+   "returns_to_caller": false,
    "paragraphs": [
     "0000-START",
     "9999-GOBACK",
@@ -788,6 +814,7 @@
    "called_by": [
     "CBSTM03A"
    ],
+   "returns_to": [],
    "target_classes": {},
    "csd_defined": false,
    "copybooks_repo": [],
@@ -863,6 +890,8 @@
      "record_key": "FD-TRANS-ID"
     }
    ],
+   "submits": [],
+   "returns_to_caller": false,
    "paragraphs": [
     "MAIN-PARA",
     "1000-DALYTRAN-GET-NEXT",
@@ -887,6 +916,7 @@
    "transactions": [],
    "run_by_jobs": [],
    "called_by": [],
+   "returns_to": [],
    "target_classes": {
     "CEE3ABD": "ibm-runtime"
    },
@@ -969,6 +999,8 @@
      "record_key": "FD-TRAN-CAT-KEY"
     }
    ],
+   "submits": [],
+   "returns_to_caller": false,
    "paragraphs": [
     "0000-DALYTRAN-OPEN",
     "0100-TRANFILE-OPEN",
@@ -1003,6 +1035,7 @@
     "POSTTRAN"
    ],
    "called_by": [],
+   "returns_to": [],
    "target_classes": {
     "CEE3ABD": "ibm-runtime"
    },
@@ -1080,6 +1113,8 @@
      "organization": "SEQUENTIAL"
     }
    ],
+   "submits": [],
+   "returns_to_caller": false,
    "paragraphs": [
     "0550-DATEPARM-READ",
     "1000-TRANFILE-GET-NEXT",
@@ -1114,6 +1149,7 @@
     "TRANREPT"
    ],
    "called_by": [],
+   "returns_to": [],
    "target_classes": {
     "CEE3ABD": "ibm-runtime"
    },
@@ -1190,6 +1226,8 @@
    ],
    "queues": [],
    "selects": [],
+   "submits": [],
+   "returns_to_caller": true,
    "paragraphs": [
     "0000-MAIN",
     "COMMON-RETURN",
@@ -1285,6 +1323,7 @@
    "called_by": [
     "COMEN01C"
    ],
+   "returns_to": [],
    "target_classes": {
     "COMEN01C": "core"
    },
@@ -1372,6 +1411,8 @@
    ],
    "queues": [],
    "selects": [],
+   "submits": [],
+   "returns_to_caller": true,
    "paragraphs": [
     "0000-MAIN",
     "COMMON-RETURN",
@@ -1417,6 +1458,7 @@
    "called_by": [
     "COMEN01C"
    ],
+   "returns_to": [],
    "target_classes": {
     "COMEN01C": "core"
    },
@@ -1494,6 +1536,8 @@
    ],
    "queues": [],
    "selects": [],
+   "submits": [],
+   "returns_to_caller": false,
    "paragraphs": [
     "MAIN-PARA",
     "PROCESS-ENTER-KEY",
@@ -1516,6 +1560,7 @@
     "COUSR02C",
     "COUSR03C"
    ],
+   "returns_to": [],
    "target_classes": {
     "COUSR00C": "core",
     "COUSR01C": "core",
@@ -1599,6 +1644,8 @@
    ],
    "queues": [],
    "selects": [],
+   "submits": [],
+   "returns_to_caller": true,
    "paragraphs": [
     "MAIN-PARA",
     "PROCESS-ENTER-KEY",
@@ -1625,6 +1672,7 @@
    "called_by": [
     "COMEN01C"
    ],
+   "returns_to": [],
    "target_classes": {
     "COSGN00C": "core",
     "COMEN01C": "core"
@@ -1667,6 +1715,8 @@
    "transids": [],
    "queues": [],
    "selects": [],
+   "submits": [],
+   "returns_to_caller": false,
    "paragraphs": [],
    "kind": "batch",
    "transactions": [],
@@ -1674,6 +1724,7 @@
     "WAITSTEP"
    ],
    "called_by": [],
+   "returns_to": [],
    "target_classes": {
     "MVSWAIT": "assembler"
    },
@@ -1737,6 +1788,8 @@
    ],
    "queues": [],
    "selects": [],
+   "submits": [],
+   "returns_to_caller": false,
    "paragraphs": [
     "0000-MAIN",
     "COMMON-RETURN",
@@ -1786,6 +1839,7 @@
    "called_by": [
     "COMEN01C"
    ],
+   "returns_to": [],
    "target_classes": {
     "COMEN01C": "core",
     "COCRDSLC": "core",
@@ -1865,6 +1919,8 @@
    ],
    "queues": [],
    "selects": [],
+   "submits": [],
+   "returns_to_caller": true,
    "paragraphs": [
     "0000-MAIN",
     "COMMON-RETURN",
@@ -1909,6 +1965,9 @@
    "called_by": [
     "COCRDLIC",
     "COMEN01C"
+   ],
+   "returns_to": [
+    "COCRDLIC"
    ],
    "target_classes": {
     "COMEN01C": "core"
@@ -1989,6 +2048,8 @@
    ],
    "queues": [],
    "selects": [],
+   "submits": [],
+   "returns_to_caller": true,
    "paragraphs": [
     "0000-MAIN",
     "COMMON-RETURN",
@@ -2044,6 +2105,9 @@
    "called_by": [
     "COCRDLIC",
     "COMEN01C"
+   ],
+   "returns_to": [
+    "COCRDLIC"
    ],
    "target_classes": {
     "COMEN01C": "core"
@@ -2125,6 +2189,8 @@
    ],
    "queues": [],
    "selects": [],
+   "submits": [],
+   "returns_to_caller": false,
    "paragraphs": [
     "MAIN-PARA",
     "PROCESS-ENTER-KEY",
@@ -2152,6 +2218,7 @@
     "COTRN01C",
     "COTRN02C"
    ],
+   "returns_to": [],
    "target_classes": {
     "COACTVWC": "core",
     "COACTUPC": "core",
@@ -2231,6 +2298,10 @@
     "JOBS"
    ],
    "selects": [],
+   "submits": [
+    "TRANREPT"
+   ],
+   "returns_to_caller": false,
    "paragraphs": [
     "MAIN-PARA",
     "PROCESS-ENTER-KEY",
@@ -2251,6 +2322,7 @@
    "called_by": [
     "COMEN01C"
    ],
+   "returns_to": [],
    "target_classes": {
     "CSUTLDTC": "core",
     "COSGN00C": "core",
@@ -2318,6 +2390,8 @@
    ],
    "queues": [],
    "selects": [],
+   "submits": [],
+   "returns_to_caller": false,
    "paragraphs": [
     "MAIN-PARA",
     "PROCESS-ENTER-KEY",
@@ -2344,6 +2418,7 @@
     "COUSR02C",
     "COUSR03C"
    ],
+   "returns_to": [],
    "target_classes": {
     "COADM01C": "core",
     "COMEN01C": "core"
@@ -2414,6 +2489,8 @@
    ],
    "queues": [],
    "selects": [],
+   "submits": [],
+   "returns_to_caller": false,
    "paragraphs": [
     "MAIN-PARA",
     "PROCESS-ENTER-KEY",
@@ -2441,6 +2518,7 @@
     "COMEN01C",
     "COTRN01C"
    ],
+   "returns_to": [],
    "target_classes": {
     "COSGN00C": "core",
     "COMEN01C": "core",
@@ -2509,6 +2587,8 @@
    ],
    "queues": [],
    "selects": [],
+   "submits": [],
+   "returns_to_caller": true,
    "paragraphs": [
     "MAIN-PARA",
     "PROCESS-ENTER-KEY",
@@ -2529,6 +2609,7 @@
     "COMEN01C",
     "COTRN00C"
    ],
+   "returns_to": [],
    "target_classes": {
     "COSGN00C": "core",
     "COMEN01C": "core",
@@ -2606,6 +2687,8 @@
    ],
    "queues": [],
    "selects": [],
+   "submits": [],
+   "returns_to_caller": true,
    "paragraphs": [
     "MAIN-PARA",
     "PROCESS-ENTER-KEY",
@@ -2634,6 +2717,7 @@
    "called_by": [
     "COMEN01C"
    ],
+   "returns_to": [],
    "target_classes": {
     "CSUTLDTC": "core",
     "COSGN00C": "core",
@@ -2708,6 +2792,8 @@
    ],
    "queues": [],
    "selects": [],
+   "submits": [],
+   "returns_to_caller": false,
    "paragraphs": [
     "MAIN-PARA",
     "PROCESS-ENTER-KEY",
@@ -2734,6 +2820,7 @@
    "called_by": [
     "COADM01C"
    ],
+   "returns_to": [],
    "target_classes": {
     "COSGN00C": "core",
     "COADM01C": "core",
@@ -2802,6 +2889,8 @@
    ],
    "queues": [],
    "selects": [],
+   "submits": [],
+   "returns_to_caller": false,
    "paragraphs": [
     "MAIN-PARA",
     "PROCESS-ENTER-KEY",
@@ -2821,6 +2910,7 @@
    "called_by": [
     "COADM01C"
    ],
+   "returns_to": [],
    "target_classes": {
     "COSGN00C": "core",
     "COADM01C": "core"
@@ -2888,6 +2978,8 @@
    ],
    "queues": [],
    "selects": [],
+   "submits": [],
+   "returns_to_caller": true,
    "paragraphs": [
     "MAIN-PARA",
     "PROCESS-ENTER-KEY",
@@ -2908,6 +3000,9 @@
    "run_by_jobs": [],
    "called_by": [
     "COADM01C",
+    "COUSR00C"
+   ],
+   "returns_to": [
     "COUSR00C"
    ],
    "target_classes": {
@@ -2977,6 +3072,8 @@
    ],
    "queues": [],
    "selects": [],
+   "submits": [],
+   "returns_to_caller": true,
    "paragraphs": [
     "MAIN-PARA",
     "PROCESS-ENTER-KEY",
@@ -2997,6 +3094,9 @@
    "run_by_jobs": [],
    "called_by": [
     "COADM01C",
+    "COUSR00C"
+   ],
+   "returns_to": [
     "COUSR00C"
    ],
    "target_classes": {
@@ -3039,6 +3139,8 @@
    "transids": [],
    "queues": [],
    "selects": [],
+   "submits": [],
+   "returns_to_caller": false,
    "paragraphs": [
     "A000-MAIN",
     "A000-MAIN-EXIT"
@@ -3050,6 +3152,7 @@
     "CORPT00C",
     "COTRN02C"
    ],
+   "returns_to": [],
    "target_classes": {
     "CEEDAYS": "ibm-runtime"
    },
@@ -10522,6 +10625,12 @@
   },
   {
    "from": "program:COCRDSLC",
+   "to": "program:COCRDLIC",
+   "kind": "xctl-return",
+   "via": "CDEMO-FROM-PROGRAM"
+  },
+  {
+   "from": "program:COCRDSLC",
    "to": "mapset:COCRDSL",
    "kind": "screen"
   },
@@ -10596,6 +10705,12 @@
    "from": "program:COCRDUPC",
    "to": "program:COMEN01C",
    "kind": "xctl"
+  },
+  {
+   "from": "program:COCRDUPC",
+   "to": "program:COCRDLIC",
+   "kind": "xctl-return",
+   "via": "CDEMO-FROM-PROGRAM"
   },
   {
    "from": "program:COCRDUPC",
@@ -10747,6 +10862,12 @@
    "from": "program:CORPT00C",
    "to": "program:COMEN01C",
    "kind": "xctl"
+  },
+  {
+   "from": "program:CORPT00C",
+   "to": "proc:TRANREPT",
+   "kind": "submits",
+   "via": "TDQ JOBS"
   },
   {
    "from": "program:CORPT00C",
@@ -11153,6 +11274,12 @@
   },
   {
    "from": "program:COUSR02C",
+   "to": "program:COUSR00C",
+   "kind": "xctl-return",
+   "via": "CDEMO-FROM-PROGRAM"
+  },
+  {
+   "from": "program:COUSR02C",
    "to": "mapset:COUSR02",
    "kind": "screen"
   },
@@ -11201,6 +11328,12 @@
    "from": "program:COUSR03C",
    "to": "program:COADM01C",
    "kind": "xctl"
+  },
+  {
+   "from": "program:COUSR03C",
+   "to": "program:COUSR00C",
+   "kind": "xctl-return",
+   "via": "CDEMO-FROM-PROGRAM"
   },
   {
    "from": "program:COUSR03C",
@@ -11934,10 +12067,22 @@
    "via": "STEP040.TRNXFILE"
   },
   {
+   "from": "program:CBSTM03B",
+   "to": "dataset:AWS.M2.CARDDEMO.TRXFL.VSAM.KSDS",
+   "kind": "file",
+   "via": "TRNX-FILE TRNXFILE"
+  },
+  {
    "from": "job:CREASTMT",
    "to": "dataset:AWS.M2.CARDDEMO.CARDXREF.VSAM.KSDS",
    "kind": "dd",
    "via": "STEP040.XREFFILE"
+  },
+  {
+   "from": "program:CBSTM03B",
+   "to": "dataset:AWS.M2.CARDDEMO.CARDXREF.VSAM.KSDS",
+   "kind": "file",
+   "via": "XREF-FILE XREFFILE"
   },
   {
    "from": "job:CREASTMT",
@@ -11946,10 +12091,22 @@
    "via": "STEP040.ACCTFILE"
   },
   {
+   "from": "program:CBSTM03B",
+   "to": "dataset:AWS.M2.CARDDEMO.ACCTDATA.VSAM.KSDS",
+   "kind": "file",
+   "via": "ACCT-FILE ACCTFILE"
+  },
+  {
    "from": "job:CREASTMT",
    "to": "dataset:AWS.M2.CARDDEMO.CUSTDATA.VSAM.KSDS",
    "kind": "dd",
    "via": "STEP040.CUSTFILE"
+  },
+  {
+   "from": "program:CBSTM03B",
+   "to": "dataset:AWS.M2.CARDDEMO.CUSTDATA.VSAM.KSDS",
+   "kind": "file",
+   "via": "CUST-FILE CUSTFILE"
   },
   {
    "from": "job:CREASTMT",
@@ -13546,6 +13703,12 @@
    "to": "utility:IDCAMS",
    "kind": "runs",
    "via": "PRC001"
+  },
+  {
+   "from": "proc:REPROC",
+   "to": "ctl:REPROCT",
+   "kind": "dd",
+   "via": "PRC001.SYSIN"
   },
   {
    "from": "proc:TRANREPT",
