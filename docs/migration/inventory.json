@@ -22,7 +22,7 @@
   "gdg_bases": 10,
   "other_datasets": 49,
   "cics_transactions": 18,
-  "edges": 768
+  "edges": 769
  },
  "platform": {
   "os": {
@@ -300,7 +300,10 @@
      "dd": "XREFFILE",
      "organization": "INDEXED",
      "access": "RANDOM",
-     "record_key": "FD-XREF-CARD-NUM"
+     "record_key": "FD-XREF-CARD-NUM",
+     "alternate_keys": [
+      "FD-XREF-ACCT-ID"
+     ]
     },
     {
      "file": "ACCOUNT-FILE",
@@ -12776,6 +12779,12 @@
    "to": "dataset:AWS.M2.CARDDEMO.CARDXREF.VSAM.AIX.PATH",
    "kind": "dd",
    "via": "STEP15.XREFFIL1"
+  },
+  {
+   "from": "program:CBACT04C",
+   "to": "dataset:AWS.M2.CARDDEMO.CARDXREF.VSAM.AIX.PATH",
+   "kind": "file",
+   "via": "XREF-FILE XREFFIL1"
   },
   {
    "from": "job:INTCALC",

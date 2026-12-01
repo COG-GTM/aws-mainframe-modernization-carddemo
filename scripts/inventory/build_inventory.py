@@ -237,9 +237,11 @@ def parse_program(path, cpy_text, values_global):
         org = re.search(r"ORGANIZATION\s+(?:IS\s+)?(\w+)", body)
         acc = re.search(r"ACCESS\s+(?:MODE\s+)?(?:IS\s+)?(\w+)", body)
         key = re.search(r"(?<!ALTERNATE )RECORD\s+KEY\s+(?:IS\s+)?([\w-]+)", body)
+        alt = re.findall(r"ALTERNATE\s+RECORD\s+KEY\s+(?:IS\s+)?([\w-]+)", body)
         selects.append({"file": m.group(1), "dd": m.group(2).split("-")[-1],
                         "organization": (org.group(1) if org else "SEQUENTIAL"),
-                        **({"access": acc.group(1)} if acc else {}), **({"record_key": key.group(1)} if key else {})})
+                        **({"access": acc.group(1)} if acc else {}), **({"record_key": key.group(1)} if key else {}),
+                        **({"alternate_keys": alt} if alt else {})})
     online = "EXEC CICS" in " ".join(stream.split())
     # JCL held in literals and written to a TD queue for the internal reader (CORPT00C WIRTE-JOBSUB-TDQ)
     submits = sorted(set(re.findall(r"EXEC\s+PROC=(\w+)", stream)))
@@ -847,6 +849,9 @@ def build():
                 seen.add(pg)
                 for x in by_prog[pg]["selects"]:
                     sel.setdefault(x["dd"], dict(x, program=pg))
+                    # Enterprise COBOL opens the AIX path of the n-th ALTERNATE RECORD KEY via DD <ddname[:7]><n>
+                    for n, _ in enumerate(x.get("alternate_keys", []), 1):
+                        sel.setdefault(x["dd"][:7] + str(n), dict(x, program=pg))
                 todo += by_prog[pg]["calls"]
             for dd in s["dd"]:
                 if dd.get("member") and dd["member"] in {c["name"] for c in ctl}:
