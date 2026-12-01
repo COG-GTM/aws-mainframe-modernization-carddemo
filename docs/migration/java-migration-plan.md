@@ -43,7 +43,7 @@ untouched and remains the behavioral reference until the last phase.
 ## 3. Rules every PR follows
 
 1. Additive: touches only `modernization/`, `docs/migration/`, `scripts/` or `.github/`; never edits `app/`.
-2. Green on its own: `mvn -B verify` (and the golden-set job once it exists) passes on the PR head.
+2. Green on its own: from P0.4 on, `mvn -B verify` (and the golden-set job once it exists) passes on the PR head; earlier docs-only PRs pass their own checks.
 3. One capability or one program per PR, about 600 changed lines or fewer excluding generated fixtures; larger programs are split (see `COACTUPC`).
 4. Tests in the same PR: unit tests plus the parity check for that program (golden set for batch, flow tests for online).
 5. A parity note in the PR description: paragraphs ported, COBOL behaviors kept, deviations with ids.
@@ -64,7 +64,7 @@ them can run in parallel.
 | P0.3 | Add prior-work lessons | P0.1 | Retarget #267 to `main`: `docs/migration/prior-work-lessons.md` | Reference check script |
 | P0.4 | Scaffold the Maven build, Compose and CI | P0.1 | `modernization/pom.xml`, five empty modules, Spring Boot app with `/actuator/health`, `docker-compose.yml` (PostgreSQL), `modernization-verify` workflow | CI green, health check in a Compose smoke job |
 | P0.5 | Build the COBOL data-type library | P0.4 | `common`: PIC X / 9 / S9V99, zoned and packed (`COMP-3`) codecs, `COMP`, EBCDIC cp037, fixed-length record reader/writer driven by a layout | Every file in `app/data/EBCDIC` decodes and re-encodes byte for byte; decoded records match `app/data/ASCII` where a counterpart exists, with the known differences (e.g. ACCTDATA record 49) reported, not masked |
-| P0.6 | Build the GnuCOBOL golden-set harness | P0.4 | CI job that compiles the batch programs unmodified, runs each on sample data, stores reference outputs; reference-only compile shims, checked in CI, for the z/OS-only calls (`COBDATFT` from `CBACT01C`, `MVSWAIT` from `COBSWAIT`, the control-block reads in `CBSTM03A`, and the `CBEXPORT`/`CBIMPORT` index key that GnuCOBOL needs inside the record); compare tool with the three allowed masks (wall-clock timestamps, FILLER, stamped `PROC-TS`); variable-length outputs (e.g. READACCT `VBRCFILE`) are compared record by record after stripping each platform's length prefix | Harness self-test: COBOL vs COBOL is a zero diff |
+| P0.6 | Build the GnuCOBOL golden-set harness | P0.4 | CI job that compiles the batch programs unmodified, runs each on sample data, stores reference outputs; reference-only compile shims, checked in CI, for the z/OS-only calls (`COBDATFT` from `CBACT01C`, `MVSWAIT` from `COBSWAIT`, the control-block reads in `CBSTM03A`, and the `CBEXPORT`/`CBIMPORT` index key that GnuCOBOL needs inside the record, redeclared as a subfield of the 500-byte record at the `CVEXPORT` offset and width of `EXPORT-SEQUENCE-NUM`, bytes 28-31 `PIC 9(9) COMP`, so record bytes are unchanged); compare tool with the three allowed masks (wall-clock timestamps, FILLER, stamped `PROC-TS`); variable-length outputs (e.g. READACCT `VBRCFILE`) are compared record by record after stripping each platform's length prefix | Harness self-test: COBOL vs COBOL is a zero diff |
 
 ### Phase 1: data (VSAM to PostgreSQL)
 
@@ -74,7 +74,7 @@ them can run in parallel.
 | P1.2 | Migrate customers, accounts, cards, xref | P1.1 | `CVCUS01Y`, `CVACT01Y`, `CVACT02Y`, `CVACT03Y`; KSDS keys become primary keys, AIX become indexes; `COLLATE "C"` on text keys | Reconciliation test; AIX browse order test |
 | P1.3 | Migrate transactions and category balances | P1.2 | `CVTRA05Y`, `CVTRA01Y`, `CVTRA06Y` | Reconciliation test |
 | P1.4 | Migrate the user security file | P1.1 | `CSUSR01Y`; passwords hashed with BCrypt on load | Loader test; no plaintext stored |
-| P1.5 | Build the table-to-file unloader | P1.3, P1.4 | Writes any table back to its fixed-length copybook layout | Load then unload equals the source file byte for byte; USRSEC compares every field except the password, which is stored only as a hash (P1.4) |
+| P1.5 | Build the table-to-file unloader | P1.3, P1.4 | Writes any table back to its fixed-length copybook layout | Load then unload equals the EBCDIC source file byte for byte (ASCII samples, which are trimmed lines, compared after the same trim); USRSEC compares every field except the password, which is stored only as a hash (P1.4) |
 
 ### Phase 2: batch (one job per PR, golden set per PR)
 
@@ -90,7 +90,7 @@ them can run in parallel.
 | P2.8 | Port statements | P2.6 | `CBSTM03A` + `CBSTM03B` (CREASTMT), plus the TXT2PDF1 step that CA-7 runs after it (statement text to PDF in Java) | Golden set: STMTFILE, HTMLFILE; PDF page-text check against the STMTFILE text the golden set produced (no z/OS converter here) |
 | P2.9 | Port export and import | P2.1 | `CBEXPORT`, `CBIMPORT` | Golden set + round trip |
 | P2.10 | Port the remaining utilities | P2.1 | `CBTRN01C`, `COBSWAIT` (WAITSTEP), PRTCATBL, DISCGRP/TCATBALF and the other define/load-only JCL mapped to the loader | Job tests; data-definition reconciliation |
-| P2.11 | Orchestrate the batch schedule | P2.4 to P2.10 | Each Control-M/CA-7 schedule as its own Spring Batch flow with its own cron (daily backup CLOSEFIL → TRANBKP → WAITSTEP → OPENFIL, weekly disclosure-group refresh, the interest and posting chain) plus a CLI; full-chain golden set that seeds TRANSACT, runs TRANBKP, then POSTTRAN → INTCALC → COMBTRAN → TRANREPT → CREASTMT in CI | Full-chain golden set; COMBTRAN asserted to read the generation TRANBKP wrote |
+| P2.11 | Orchestrate the batch schedule | P2.4 to P2.10 | Each Control-M/CA-7 schedule as its own Spring Batch flow with its own cron (daily backup CLOSEFIL → TRANBKP → WAITSTEP → OPENFIL, weekly disclosure-group refresh on its own cron until P6 adds `MNTTRDB2` as its upstream step, the interest and posting chain) plus a CLI; full-chain golden set that seeds TRANSACT, runs TRANBKP, then POSTTRAN → INTCALC → COMBTRAN → TRANREPT → CREASTMT in CI | Full-chain golden set; COMBTRAN asserted to read the generation TRANBKP wrote |
 
 ### Phase 3: online (CICS transactions to REST), can run in parallel with phase 2 after P1.4
 
@@ -113,8 +113,8 @@ them can run in parallel.
 | PR | Title | After | Contents |
 |---|---|---|---|
 | P4.1 | Run the golden set on EBCDIC data | P2.11 | Same chain fed the EBCDIC sample files through P0.5 |
-| P4.2 | Publish the coverage matrix and residual risks | every P2 and P3 PR | Every program and JCL member mapped to its Java counterpart and proof; generated, checked in CI |
-| P4.3 | Verify a clean-checkout run | P4.2 | Runbook: `docker compose up`, load, run the schedule, call the API |
+| P4.2 | Publish the coverage matrix and residual risks | P4.1, every P2 and P3 PR | Every program and JCL member mapped to its Java counterpart and proof; generated, checked in CI |
+| P4.3 | Verify a clean-checkout run | P4.1, P4.2 | Runbook: `docker compose up`, load, run the schedule, call the API |
 
 ### Optional phases
 
