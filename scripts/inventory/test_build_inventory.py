@@ -102,6 +102,19 @@ class Inventory(unittest.TestCase):
         f = [x for x in self.inv["findings"] if x["item"] == "INTRDRJ2"]
         self.assertIn("internal reader", f[0]["detail"])
 
+    def test_job_side_findings_and_refs(self):
+        ids = {(x["id"], x["item"]) for x in self.inv["findings"]}
+        self.assertIn(("cemt-file-outside-job", "TRANFILE CXACAIX"), ids)
+        self.assertIn(("unallocated-dd", "CBIMPORT.STEP01 CARDOUT"), ids)
+        v = {x["dsn"]: x for x in self.inv["datasets"]["vsam"]}
+        self.assertIn("CLOSEFIL.CLCIFIL.CEMT-CLOSE", v["AWS.M2.CARDDEMO.ACCTDATA.VSAM.KSDS"]["jcl_refs"])
+        aix = v["AWS.M2.CARDDEMO.TRANSACT.VSAM.KSDS"]["alternate_indexes"][0]
+        self.assertEqual(aix["defined_by"], "TRANFILE, TRANIDX")
+        sysin = [d for d in self.inv["procs"][0]["steps"][0]["dd"] if d["dd"] == "SYSIN"][0]
+        self.assertEqual((sysin["dsn"], sysin["member"]), ("&CNTLLIB", "REPROCT"))
+        p = {x["name"]: x for x in self.inv["programs"]}
+        self.assertEqual(p["CORPT00C"]["submit_overrides"], ["STEP05R.SYMNAMES DD *", "STEP10R.DATEPARM DD *"])
+
     def test_outputs_are_current(self):
         self.assertEqual(bi.read(bi.OUT_JSON).replace("\r\n", "\n"), bi.dump_json(self.inv))
         self.assertEqual(bi.read(bi.OUT_MD).replace("\r\n", "\n"), bi.render_md(self.inv))
