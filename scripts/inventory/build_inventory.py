@@ -310,7 +310,7 @@ def kv(operands):
     return out, pos
 
 
-IDCAMS_RX = re.compile(r"\b(NAME|INDATASET|OUTDATASET|IDS|ODS|RELATE|PATHENTRY|INFILE|OUTFILE)\s*\(\s*([A-Z0-9.#@$&]+)")
+IDCAMS_RX = re.compile(r"\b(NAME|INDATASET|OUTDATASET|IDS|ODS|RELATE|PATHENTRY|INFILE|OUTFILE|IFILE|OFILE)\s*\(\s*([A-Z0-9.#@$&]+)")
 
 
 def parse_idcams(lines):
@@ -673,6 +673,9 @@ def build():
     vsam_names = {v["dsn"] for v in vsam} | {x["dsn"] for v in vsam for x in v["alternate_indexes"]} | \
                  {x["path"] for v in vsam for x in v["alternate_indexes"] if x["path"]}
     vsam_names |= {n + s for n in list(vsam_names) for s in (".DATA", ".INDEX", ".DAT", ".IDX")}
+    # DATA/INDEX component names given explicitly in IDCAMS DEFINE (e.g. CREASTMT TRXFL.DATA)
+    vsam_names |= {d for c in idcams_defs.values() if c.get("object") in ("CLUSTER", "ALTERNATEINDEX", "AIX")
+                   for d in c["datasets"][1:]}
     nonvsam = {}
     for e in lc:
         if e["kind"] == "NONVSAM" and not e.get("gdg"):

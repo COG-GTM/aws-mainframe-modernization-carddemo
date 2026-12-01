@@ -20,7 +20,7 @@
   "vsam_paths": 3,
   "vsam_jcl_only": 5,
   "gdg_bases": 10,
-  "other_datasets": 182,
+  "other_datasets": 180,
   "cics_transactions": 18,
   "edges": 751
  },
@@ -6112,7 +6112,11 @@
      "idcams": [
       {
        "verb": "REPRO",
-       "datasets": []
+       "datasets": [],
+       "dd_refs": [
+        "IN",
+        "OUT"
+       ]
       }
      ]
     },
@@ -6186,7 +6190,11 @@
      "idcams": [
       {
        "verb": "REPRO",
-       "datasets": []
+       "datasets": [],
+       "dd_refs": [
+        "IN",
+        "OUT"
+       ]
       }
      ]
     }
@@ -10028,24 +10036,6 @@
     "jcl_refs": [
      "DEFGDGD.STEP20.SYSUT1",
      "TRANTYPE.STEP15.TRANTYPE"
-    ]
-   },
-   {
-    "dsn": "AWS.M2.CARDDEMO.TRXFL.DATA",
-    "kind": "sequential",
-    "source": "JCL",
-    "sample_data": null,
-    "jcl_refs": [
-     "CREASTMT.DELDEF01.IDCAMS-DEFINE"
-    ]
-   },
-   {
-    "dsn": "AWS.M2.CARDDEMO.TRXFL.INDEX",
-    "kind": "sequential",
-    "source": "JCL",
-    "sample_data": null,
-    "jcl_refs": [
-     "CREASTMT.DELDEF01.IDCAMS-DEFINE"
     ]
    },
    {
