@@ -68,8 +68,10 @@ class BatchJobsIntegrationTest {
 
         JobRunResponse export = batch.run(BatchJobsConfig.EXPORT, Map.of("file", "export.jsonl"));
         assertThat(export.status()).isEqualTo("COMPLETED");
-        assertThat(Files.getPosixFilePermissions(Path.of("target/test-output/export.jsonl")))
-                .containsExactlyInAnyOrder(PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_WRITE);
+        if (java.nio.file.FileSystems.getDefault().supportedFileAttributeViews().contains("posix")) {
+            assertThat(Files.getPosixFilePermissions(Path.of("target/test-output/export.jsonl")))
+                    .containsExactlyInAnyOrder(PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_WRITE);
+        }
         assertThat(batch.run(BatchJobsConfig.EXPORT, Map.of("file", "../../outside.jsonl")).status())
                 .isEqualTo("FAILED");
         assertThat(Path.of("outside.jsonl")).doesNotExist();
