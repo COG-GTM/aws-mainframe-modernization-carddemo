@@ -66,7 +66,9 @@ public class SampleDataLoader implements ApplicationRunner {
         this.transactionCategories = transactionCategories;
     }
 
+    /** One transaction (called through the proxy): a failed seed file rolls back the whole load. */
     @Override
+    @Transactional
     public void run(ApplicationArguments args) throws IOException {
         if (props.enabled()) {
             load();
@@ -75,7 +77,11 @@ public class SampleDataLoader implements ApplicationRunner {
 
     @Transactional
     public void load() throws IOException {
-        loadMasterFiles();
+        if (accounts.count() == 0) {
+            loadMasterFiles();
+        } else {
+            log.info("Account data already present - skipping VSAM sample data load");
+        }
         if (users.count() == 0) {
             loadUsers();
         }
@@ -85,21 +91,21 @@ public class SampleDataLoader implements ApplicationRunner {
 
     private void loadMasterFiles() throws IOException {
         boolean ebcdic = props.format() == RecordFormat.EBCDIC;
-        if (accounts.count() == 0) accounts.saveAll(read(ebcdic ? "AWS.M2.CARDDEMO.ACCTDATA.PS" : "acctdata.txt",
+        accounts.saveAll(read(ebcdic ? "AWS.M2.CARDDEMO.ACCTDATA.PS" : "acctdata.txt",
                 CopybookParsers.ACCOUNT_LEN, CopybookParsers::account));
-        if (cards.count() == 0) cards.saveAll(read(ebcdic ? "AWS.M2.CARDDEMO.CARDDATA.PS" : "carddata.txt",
+        cards.saveAll(read(ebcdic ? "AWS.M2.CARDDEMO.CARDDATA.PS" : "carddata.txt",
                 CopybookParsers.CARD_LEN, CopybookParsers::card));
-        if (xrefs.count() == 0) xrefs.saveAll(read(ebcdic ? "AWS.M2.CARDDEMO.CARDXREF.PS" : "cardxref.txt",
+        xrefs.saveAll(read(ebcdic ? "AWS.M2.CARDDEMO.CARDXREF.PS" : "cardxref.txt",
                 CopybookParsers.XREF_LEN, CopybookParsers::xref));
-        if (customers.count() == 0) customers.saveAll(read(ebcdic ? "AWS.M2.CARDDEMO.CUSTDATA.PS" : "custdata.txt",
+        customers.saveAll(read(ebcdic ? "AWS.M2.CARDDEMO.CUSTDATA.PS" : "custdata.txt",
                 CopybookParsers.CUSTOMER_LEN, CopybookParsers::customer));
-        if (tranCatBalances.count() == 0) tranCatBalances.saveAll(read(ebcdic ? "AWS.M2.CARDDEMO.TCATBALF.PS" : "tcatbal.txt",
+        tranCatBalances.saveAll(read(ebcdic ? "AWS.M2.CARDDEMO.TCATBALF.PS" : "tcatbal.txt",
                 CopybookParsers.TCATBAL_LEN, CopybookParsers::tranCatBalance));
-        if (disclosureGroups.count() == 0) disclosureGroups.saveAll(read(ebcdic ? "AWS.M2.CARDDEMO.DISCGRP.PS" : "discgrp.txt",
+        disclosureGroups.saveAll(read(ebcdic ? "AWS.M2.CARDDEMO.DISCGRP.PS" : "discgrp.txt",
                 CopybookParsers.DISCGRP_LEN, CopybookParsers::disclosureGroup));
-        if (transactionTypes.count() == 0) transactionTypes.saveAll(read(ebcdic ? "AWS.M2.CARDDEMO.TRANTYPE.PS" : "trantype.txt",
+        transactionTypes.saveAll(read(ebcdic ? "AWS.M2.CARDDEMO.TRANTYPE.PS" : "trantype.txt",
                 CopybookParsers.TRANTYPE_LEN, CopybookParsers::transactionType));
-        if (transactionCategories.count() == 0) transactionCategories.saveAll(read(ebcdic ? "AWS.M2.CARDDEMO.TRANCATG.PS" : "trancatg.txt",
+        transactionCategories.saveAll(read(ebcdic ? "AWS.M2.CARDDEMO.TRANCATG.PS" : "trancatg.txt",
                 CopybookParsers.TRANCATG_LEN, CopybookParsers::transactionCategory));
     }
 
