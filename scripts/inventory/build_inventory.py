@@ -247,6 +247,9 @@ def parse_program(path, cpy_text, values_global):
     online = "EXEC CICS" in " ".join(stream.split())
     # JCL held in literals and written to a TD queue for the internal reader (CORPT00C WIRTE-JOBSUB-TDQ)
     submits = sorted(set(re.findall(r"EXEC\s+PROC=(\w+)", stream)))
+    # step.DD overrides in that JCL replace the procedure's DDs (CORPT00C STEP05R.SYMNAMES, STEP10R.DATEPARM)
+    submit_overrides = sorted({"%s.%s DD %s" % (a, b, c.strip()) for a, b, c in
+                               re.findall(r"//(\w+)\.(\w+)\s+DD\s+([^\"'\n]*)", stream)}) if submits else []
     dyn_bases = {re.sub(r"\(.*\)$", "", d) for d in dynamic}
     returns_to_caller = any(src == "CDEMO-FROM-PROGRAM" and dyn_bases & set(t) for src, t in moves)
     code_loc = sum(1 for _, c in cobol.code_area(text) if c.strip())
@@ -254,7 +257,7 @@ def parse_program(path, cpy_text, values_global):
         "name": name, "file": rel(path), "online": online, "loc": loc(text), "code_loc": code_loc,
         "copybooks": copies, "cics_commands": dict(sorted(cics.items())), "xctl": xctl, "link": link,
         "calls": calls, "dynamic_targets": dynamic, "cics_files": files, "mapsets": mapsets, "maps": maps,
-        "transids": transids, "queues": queues, "selects": selects, "submits": submits,
+        "transids": transids, "queues": queues, "selects": selects, "submits": submits, "submit_overrides": submit_overrides,
         "returns_to_caller": returns_to_caller, "paragraphs": cobol.paragraphs(text),
     }
 
@@ -1107,7 +1110,8 @@ def render_md(inv):
                      ", ".join("%s×%d" % (k, v) for k, v in p["cics_commands"].items()),
                      ", ".join(p["xctl"] + ["LINK " + x for x in p["link"]] + (["return to " + "/".join(p["returns_to"])] if p["returns_to"] else [])),
                      ", ".join(["%s%s" % (t, "" if p["target_classes"][t] == "core" else " (%s)" % p["target_classes"][t]) for t in p["calls"]]
-                               + ["submits PROC %s via TDQ %s" % (t, ",".join(p["queues"])) for t in p["submits"]]),
+                               + ["submits PROC %s via TDQ %s" % (t, ",".join(p["queues"])) for t in p["submits"]]
+                               + ["overrides %s" % o for o in p["submit_overrides"]]),
                      ", ".join(p["cics_files"] or ["%s:%s" % (x["dd"], x["organization"][:3]) for x in p["selects"]]),
                      ", ".join(p["mapsets"])] for p in inv["programs"]]), "",
           "XCTL targets include targets resolved through COMMAREA fields (`CDEMO-TO-PROGRAM`) and the menu option "
