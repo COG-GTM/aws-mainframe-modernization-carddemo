@@ -115,6 +115,24 @@ class Inventory(unittest.TestCase):
         p = {x["name"]: x for x in self.inv["programs"]}
         self.assertEqual(p["CORPT00C"]["submit_overrides"], ["STEP05R.SYMNAMES DD *", "STEP10R.DATEPARM DD *"])
 
+    def test_idcams_relate_gdg_limit_tso_and_proc_checks(self):
+        import copy
+        v = {x["dsn"]: x for x in self.inv["datasets"]["vsam"]}
+        refs = v["AWS.M2.CARDDEMO.TRANSACT.VSAM.KSDS"]["jcl_refs"]
+        self.assertIn("TRANIDX.STEP20.IDCAMS-RELATE", refs)
+        self.assertFalse([r for r in refs if r.startswith("TRANIDX") and "DEFINE" in r])
+        ids = {(x["id"], x["item"]) for x in self.inv["findings"]}
+        self.assertIn(("gdg-limit-conflict", "AWS.M2.CARDDEMO.TRANREPT"), ids)
+        edges = {(e["from"], e["to"], e["kind"]) for e in self.inv["edges"]}
+        self.assertIn(("job:TXT2PDF1", "dataset:AWS.M2.CARDDEMO.STATEMNT.PS.PDF", "tso-output"), edges)
+        inv = copy.deepcopy(self.inv)
+        [j for j in inv["jobs"] if j["name"] == "PRTCATBL"][0]["steps"][-1]["proc"] = "NOPROC"
+        self.assertTrue(any("NOPROC" in e for e in bi.check(inv)))
+        inv = copy.deepcopy(self.inv)
+        [x for x in inv["datasets"]["vsam"] if x["dsn"] == "AWS.M2.CARDDEMO.ACCTDATA.VSAM.KSDS"][0]["key_length"] = 10
+        f = bi.findings(inv, set(), set(), {p["name"] for p in inv["programs"]}, {m["name"] for m in inv["maps"]})
+        self.assertIn("jcl-listcat-conflict", {x["id"] for x in f})
+
     def test_outputs_are_current(self):
         self.assertEqual(bi.read(bi.OUT_JSON).replace("\r\n", "\n"), bi.dump_json(self.inv))
         self.assertEqual(bi.read(bi.OUT_MD).replace("\r\n", "\n"), bi.render_md(self.inv))
