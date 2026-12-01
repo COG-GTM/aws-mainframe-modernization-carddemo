@@ -869,8 +869,12 @@ def build():
     for t in ca7["triggers"]:
         E("job:" + ca7["members"].get(t["from"], t["from"]), "job:" + ca7["members"].get(t["to"], t["to"]),
           "ca7-trigger", "SCHID=%s %s->%s" % (t["schid"], t["from"], t["to"]))
+    # one node per Control-M job instance so DAILY and WEEKLY runs of the same member stay separate
+    for f in ctm["folders"]:
+        for j in f["jobs"]:
+            E("ctm:%s/%s" % (f["folder"], j["job"]), "job:" + j["member"], "schedules")
     for d in ctm["dependencies"]:
-        E("job:" + d["from"], "job:" + d["to"], "controlm-condition", d["condition"])
+        E("ctm:%s/%s" % (d["from_folder"], d["from"]), "ctm:%s/%s" % (d["to_folder"], d["to"]), "controlm-condition", d["condition"])
     for a in asm:
         for m in a["macros"]:
             E("asm:" + a["name"], "macro:" + m, "macro")

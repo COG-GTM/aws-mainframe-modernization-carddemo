@@ -22,7 +22,7 @@
   "gdg_bases": 10,
   "other_datasets": 49,
   "cics_transactions": 18,
-  "edges": 728
+  "edges": 743
  },
  "platform": {
   "os": {
@@ -13871,74 +13871,149 @@
    "via": "SCHID=031 WAITSTEP->OPENFIL"
   },
   {
-   "from": "job:CLOSEFIL",
+   "from": "ctm:DAILY-TransactionBackup/CLOSEFIL",
+   "to": "job:CLOSEFIL",
+   "kind": "schedules"
+  },
+  {
+   "from": "ctm:DAILY-TransactionBackup/TRANBKP",
    "to": "job:TRANBKP",
+   "kind": "schedules"
+  },
+  {
+   "from": "ctm:DAILY-TransactionBackup/WAITSTEP",
+   "to": "job:WAITSTEP",
+   "kind": "schedules"
+  },
+  {
+   "from": "ctm:DAILY-TransactionBackup/OPENFIL",
+   "to": "job:OPENFIL",
+   "kind": "schedules"
+  },
+  {
+   "from": "ctm:WEEKLY-TransactionTypesDBRefresh/MNTTRDB2",
+   "to": "job:MNTTRDB2",
+   "kind": "schedules"
+  },
+  {
+   "from": "ctm:WEEKLY-DisclosureGroupsRefresh/CLOSEFIL",
+   "to": "job:CLOSEFIL",
+   "kind": "schedules"
+  },
+  {
+   "from": "ctm:WEEKLY-DisclosureGroupsRefresh/DISCGRP",
+   "to": "job:DISCGRP",
+   "kind": "schedules"
+  },
+  {
+   "from": "ctm:WEEKLY-DisclosureGroupsRefresh/WAITSTEP",
+   "to": "job:WAITSTEP",
+   "kind": "schedules"
+  },
+  {
+   "from": "ctm:WEEKLY-DisclosureGroupsRefresh/OPENFIL",
+   "to": "job:OPENFIL",
+   "kind": "schedules"
+  },
+  {
+   "from": "ctm:WEEKLY-TransactionTypesDBRefresh/TRANEXTR",
+   "to": "job:TRANEXTR",
+   "kind": "schedules"
+  },
+  {
+   "from": "ctm:MONTHLY-InterestCalculation/CLOSEFIL",
+   "to": "job:CLOSEFIL",
+   "kind": "schedules"
+  },
+  {
+   "from": "ctm:MONTHLY-InterestCalculation/INTCALC",
+   "to": "job:INTCALC",
+   "kind": "schedules"
+  },
+  {
+   "from": "ctm:MONTHLY-InterestCalculation/COMBTRAN",
+   "to": "job:COMBTRAN",
+   "kind": "schedules"
+  },
+  {
+   "from": "ctm:MONTHLY-InterestCalculation/WAITSTEP",
+   "to": "job:WAITSTEP",
+   "kind": "schedules"
+  },
+  {
+   "from": "ctm:MONTHLY-InterestCalculation/OPENFIL",
+   "to": "job:OPENFIL",
+   "kind": "schedules"
+  },
+  {
+   "from": "ctm:DAILY-TransactionBackup/CLOSEFIL",
+   "to": "ctm:DAILY-TransactionBackup/TRANBKP",
    "kind": "controlm-condition",
    "via": "DAILY-TransactionBackup-CLOSEFIL"
   },
   {
-   "from": "job:TRANBKP",
-   "to": "job:WAITSTEP",
+   "from": "ctm:DAILY-TransactionBackup/TRANBKP",
+   "to": "ctm:DAILY-TransactionBackup/WAITSTEP",
    "kind": "controlm-condition",
    "via": "DAILY-TransactionBackup-TRANBKP"
   },
   {
-   "from": "job:WAITSTEP",
-   "to": "job:OPENFIL",
+   "from": "ctm:DAILY-TransactionBackup/WAITSTEP",
+   "to": "ctm:DAILY-TransactionBackup/OPENFIL",
    "kind": "controlm-condition",
    "via": "DAILY-TransactionBackup-WAITSTEP"
   },
   {
-   "from": "job:MNTTRDB2",
-   "to": "job:CLOSEFIL",
+   "from": "ctm:WEEKLY-TransactionTypesDBRefresh/MNTTRDB2",
+   "to": "ctm:WEEKLY-DisclosureGroupsRefresh/CLOSEFIL",
    "kind": "controlm-condition",
    "via": "WEEKLY-TransactionTypesDBRefresh-MNTTRDB2"
   },
   {
-   "from": "job:CLOSEFIL",
-   "to": "job:DISCGRP",
+   "from": "ctm:WEEKLY-DisclosureGroupsRefresh/CLOSEFIL",
+   "to": "ctm:WEEKLY-DisclosureGroupsRefresh/DISCGRP",
    "kind": "controlm-condition",
    "via": "WEEKLY-DisclosureGroupsRefresh-CLOSEFIL"
   },
   {
-   "from": "job:DISCGRP",
-   "to": "job:WAITSTEP",
+   "from": "ctm:WEEKLY-DisclosureGroupsRefresh/DISCGRP",
+   "to": "ctm:WEEKLY-DisclosureGroupsRefresh/WAITSTEP",
    "kind": "controlm-condition",
    "via": "WEEKLY-DisclosureGroupsRefresh-DISCGRP"
   },
   {
-   "from": "job:WAITSTEP",
-   "to": "job:OPENFIL",
+   "from": "ctm:WEEKLY-DisclosureGroupsRefresh/WAITSTEP",
+   "to": "ctm:WEEKLY-DisclosureGroupsRefresh/OPENFIL",
    "kind": "controlm-condition",
    "via": "WEEKLY-DisclosureGroupsRefresh-WAITSTEP"
   },
   {
-   "from": "job:MNTTRDB2",
-   "to": "job:TRANEXTR",
+   "from": "ctm:WEEKLY-TransactionTypesDBRefresh/MNTTRDB2",
+   "to": "ctm:WEEKLY-TransactionTypesDBRefresh/TRANEXTR",
    "kind": "controlm-condition",
    "via": "WEEKLY-TransactionTypesDBRefresh-MNTTRDB2"
   },
   {
-   "from": "job:CLOSEFIL",
-   "to": "job:INTCALC",
+   "from": "ctm:MONTHLY-InterestCalculation/CLOSEFIL",
+   "to": "ctm:MONTHLY-InterestCalculation/INTCALC",
    "kind": "controlm-condition",
    "via": "MONTHLY-InterestCalculation-CLOSEFIL"
   },
   {
-   "from": "job:INTCALC",
-   "to": "job:COMBTRAN",
+   "from": "ctm:MONTHLY-InterestCalculation/INTCALC",
+   "to": "ctm:MONTHLY-InterestCalculation/COMBTRAN",
    "kind": "controlm-condition",
    "via": "MONTHLY-InterestCalculation-INTCALC"
   },
   {
-   "from": "job:COMBTRAN",
-   "to": "job:WAITSTEP",
+   "from": "ctm:MONTHLY-InterestCalculation/COMBTRAN",
+   "to": "ctm:MONTHLY-InterestCalculation/WAITSTEP",
    "kind": "controlm-condition",
    "via": "MONTHLY-InterestCalculation-COMBTRAN"
   },
   {
-   "from": "job:WAITSTEP",
-   "to": "job:OPENFIL",
+   "from": "ctm:MONTHLY-InterestCalculation/WAITSTEP",
+   "to": "ctm:MONTHLY-InterestCalculation/OPENFIL",
    "kind": "controlm-condition",
    "via": "MONTHLY-InterestCalculation-WAITSTEP"
   },
