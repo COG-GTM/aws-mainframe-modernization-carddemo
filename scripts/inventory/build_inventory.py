@@ -528,7 +528,8 @@ def parse_asm(path, macros):
         if m:
             entry = m.group(1)
             break
-    used = sorted({m for m in macros if any(re.match(r"\S*\s+" + m + r"\b", l) for l in code)})
+    # invoked as an opcode or pulled in with COPY (COBDATFT COPY COCDATFT)
+    used = sorted({m for m in macros if any(re.match(r"\S*\s+(?:COPY\s+)?" + m + r"\b", l) for l in code)})
     svcs = sorted(set(re.findall(r"\bSVC\s+(\d+)", text)))
     return {"name": stem(path), "file": rel(path), "loc": loc(text), "entry": entry, "macros": used, "svc": svcs}
 

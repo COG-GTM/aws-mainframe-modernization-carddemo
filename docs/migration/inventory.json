@@ -22,7 +22,7 @@
   "gdg_bases": 10,
   "other_datasets": 50,
   "cics_transactions": 18,
-  "edges": 834
+  "edges": 835
  },
  "platform": {
   "os": {
@@ -3224,7 +3224,9 @@
    "file": "app/asm/COBDATFT.asm",
    "loc": 84,
    "entry": "COBDATFT",
-   "macros": [],
+   "macros": [
+    "COCDATFT"
+   ],
    "svc": [],
    "callers": [
     "CBACT01C"
@@ -15322,6 +15324,11 @@
    "to": "ctm:MONTHLY-InterestCalculation/OPENFIL",
    "kind": "controlm-condition",
    "via": "MONTHLY-InterestCalculation-WAITSTEP"
+  },
+  {
+   "from": "asm:COBDATFT",
+   "to": "macro:COCDATFT",
+   "kind": "macro"
   },
   {
    "from": "asm:MVSWAIT",
