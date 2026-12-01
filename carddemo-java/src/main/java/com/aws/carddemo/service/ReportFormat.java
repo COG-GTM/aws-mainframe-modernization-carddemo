@@ -22,7 +22,7 @@ final class ReportFormat {
     }
 
     static String pad(String s, int len) {
-        String v = s == null ? "" : s;
+        String v = s == null ? "" : s.replaceAll("[\\r\\n\\t\\f\\u000B\\u0085\\u2028\\u2029]", " ");
         return v.length() >= len ? v.substring(0, len) : v + " ".repeat(len - v.length());
     }
 
