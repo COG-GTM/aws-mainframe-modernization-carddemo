@@ -44,8 +44,16 @@ public final class PrivateFiles {
         }
         try {
             // Symbolic links must not lead outside the base directory either.
-            Files.createDirectories(resolved.getParent());
+            Files.createDirectories(base);
             Path realBase = base.toRealPath();
+            Path existing = resolved.getParent();
+            while (!Files.exists(existing)) {
+                existing = existing.getParent();
+            }
+            if (!existing.toRealPath().startsWith(realBase)) {
+                throw new IllegalArgumentException("File must be inside " + base + ": " + name);
+            }
+            Files.createDirectories(resolved.getParent());
             if (!resolved.getParent().toRealPath().startsWith(realBase) || Files.isSymbolicLink(resolved)) {
                 throw new IllegalArgumentException("File must be inside " + base + ": " + name);
             }
