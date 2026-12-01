@@ -22,7 +22,7 @@
   "gdg_bases": 10,
   "other_datasets": 49,
   "cics_transactions": 18,
-  "edges": 743
+  "edges": 760
  },
  "platform": {
   "os": {
@@ -13789,154 +13789,239 @@
    "kind": "record-layout"
   },
   {
-   "from": "job:CLOSEFIL",
+   "from": "ca7:CLOSEFIL",
+   "to": "ca7:CBPAUP0J",
+   "kind": "ca7-trigger",
+   "via": "SCHID=030"
+  },
+  {
+   "from": "ca7:CBPAUP0J",
+   "to": "ca7:POSTTRAN",
+   "kind": "ca7-trigger",
+   "via": "SCHID=030"
+  },
+  {
+   "from": "ca7:POSTTRAN",
+   "to": "ca7:WAITSTEP",
+   "kind": "ca7-trigger",
+   "via": "SCHID=030"
+  },
+  {
+   "from": "ca7:WAITSTEP",
+   "to": "ca7:OPENFIL",
+   "kind": "ca7-trigger",
+   "via": "SCHID=030"
+  },
+  {
+   "from": "ca7:CLOSEFIL",
+   "to": "ca7:TRANTYPE",
+   "kind": "ca7-trigger",
+   "via": "SCHID=030"
+  },
+  {
+   "from": "ca7:TRANTYPE",
+   "to": "ca7:WAITSTEP",
+   "kind": "ca7-trigger",
+   "via": "SCHID=030"
+  },
+  {
+   "from": "ca7:WAITSTEP",
+   "to": "ca7:CLOSEFIL1",
+   "kind": "ca7-trigger",
+   "via": "SCHID=031"
+  },
+  {
+   "from": "ca7:WAITSTEP",
+   "to": "ca7:CLOSEFIL2",
+   "kind": "ca7-trigger",
+   "via": "SCHID=032"
+  },
+  {
+   "from": "ca7:CLOSEFIL1",
+   "to": "ca7:TRANCATG",
+   "kind": "ca7-trigger",
+   "via": "SCHID=031"
+  },
+  {
+   "from": "ca7:CLOSEFIL2",
+   "to": "ca7:TCATBALF",
+   "kind": "ca7-trigger",
+   "via": "SCHID=032"
+  },
+  {
+   "from": "ca7:TRANCATG",
+   "to": "ca7:WAITSTEP",
+   "kind": "ca7-trigger",
+   "via": "SCHID=031"
+  },
+  {
+   "from": "ca7:WAITSTEP",
+   "to": "ca7:CLOSEFIL",
+   "kind": "ca7-trigger",
+   "via": "SCHID=030"
+  },
+  {
+   "from": "ca7:TCATBALF",
+   "to": "ca7:WAITSTEP",
+   "kind": "ca7-trigger",
+   "via": "SCHID=032"
+  },
+  {
+   "from": "ca7:CLOSEFIL",
+   "to": "ca7:READACCT",
+   "kind": "ca7-trigger",
+   "via": "SCHID=030"
+  },
+  {
+   "from": "ca7:READACCT",
+   "to": "ca7:READCARD",
+   "kind": "ca7-trigger",
+   "via": "SCHID=030"
+  },
+  {
+   "from": "ca7:READCARD",
+   "to": "ca7:READCUST",
+   "kind": "ca7-trigger",
+   "via": "SCHID=030"
+  },
+  {
+   "from": "ca7:READCUST",
+   "to": "ca7:READXREF",
+   "kind": "ca7-trigger",
+   "via": "SCHID=030"
+  },
+  {
+   "from": "ca7:READXREF",
+   "to": "ca7:WAITSTEP",
+   "kind": "ca7-trigger",
+   "via": "SCHID=030"
+  },
+  {
+   "from": "ca7:CLOSEFIL",
+   "to": "ca7:CREASTMT",
+   "kind": "ca7-trigger",
+   "via": "SCHID=030"
+  },
+  {
+   "from": "ca7:CREASTMT",
+   "to": "ca7:TXT2PDF1",
+   "kind": "ca7-trigger",
+   "via": "SCHID=030"
+  },
+  {
+   "from": "ca7:TXT2PDF1",
+   "to": "ca7:WAITSTEP",
+   "kind": "ca7-trigger",
+   "via": "SCHID=030"
+  },
+  {
+   "from": "ca7:OPENFIL",
+   "to": "ca7:CLOSEFIL",
+   "kind": "ca7-trigger",
+   "via": "SCHID=031"
+  },
+  {
+   "from": "ca7:CLOSEFIL",
+   "to": "ca7:PRTCATBL",
+   "kind": "ca7-trigger",
+   "via": "SCHID=031"
+  },
+  {
+   "from": "ca7:PRTCATBL",
+   "to": "ca7:WAITSTEP",
+   "kind": "ca7-trigger",
+   "via": "SCHID=031"
+  },
+  {
+   "from": "ca7:WAITSTEP",
+   "to": "ca7:OPENFIL",
+   "kind": "ca7-trigger",
+   "via": "SCHID=031"
+  },
+  {
+   "from": "ca7:CLOSEFIL",
+   "to": "job:CLOSEFIL",
+   "kind": "schedules"
+  },
+  {
+   "from": "ca7:CBPAUP0J",
    "to": "job:CBPAUP0J",
-   "kind": "ca7-trigger",
-   "via": "SCHID=030 CLOSEFIL->CBPAUP0J"
+   "kind": "schedules"
   },
   {
-   "from": "job:CBPAUP0J",
+   "from": "ca7:POSTTRAN",
    "to": "job:POSTTRAN",
-   "kind": "ca7-trigger",
-   "via": "SCHID=030 CBPAUP0J->POSTTRAN"
+   "kind": "schedules"
   },
   {
-   "from": "job:POSTTRAN",
+   "from": "ca7:WAITSTEP",
    "to": "job:WAITSTEP",
-   "kind": "ca7-trigger",
-   "via": "SCHID=030 POSTTRAN->WAITSTEP"
+   "kind": "schedules"
   },
   {
-   "from": "job:WAITSTEP",
+   "from": "ca7:OPENFIL",
    "to": "job:OPENFIL",
-   "kind": "ca7-trigger",
-   "via": "SCHID=030 WAITSTEP->OPENFIL"
+   "kind": "schedules"
   },
   {
-   "from": "job:CLOSEFIL",
+   "from": "ca7:TRANTYPE",
    "to": "job:TRANTYPE",
-   "kind": "ca7-trigger",
-   "via": "SCHID=030 CLOSEFIL->TRANTYPE"
+   "kind": "schedules"
   },
   {
-   "from": "job:TRANTYPE",
-   "to": "job:WAITSTEP",
-   "kind": "ca7-trigger",
-   "via": "SCHID=030 TRANTYPE->WAITSTEP"
-  },
-  {
-   "from": "job:WAITSTEP",
+   "from": "ca7:CLOSEFIL1",
    "to": "job:CLOSEFIL",
-   "kind": "ca7-trigger",
-   "via": "SCHID=031 WAITSTEP->CLOSEFIL1"
+   "kind": "schedules"
   },
   {
-   "from": "job:WAITSTEP",
+   "from": "ca7:CLOSEFIL2",
    "to": "job:CLOSEFIL",
-   "kind": "ca7-trigger",
-   "via": "SCHID=032 WAITSTEP->CLOSEFIL2"
+   "kind": "schedules"
   },
   {
-   "from": "job:CLOSEFIL",
+   "from": "ca7:TRANCATG",
    "to": "job:TRANCATG",
-   "kind": "ca7-trigger",
-   "via": "SCHID=031 CLOSEFIL1->TRANCATG"
+   "kind": "schedules"
   },
   {
-   "from": "job:CLOSEFIL",
+   "from": "ca7:TCATBALF",
    "to": "job:TCATBALF",
-   "kind": "ca7-trigger",
-   "via": "SCHID=032 CLOSEFIL2->TCATBALF"
+   "kind": "schedules"
   },
   {
-   "from": "job:TRANCATG",
-   "to": "job:WAITSTEP",
-   "kind": "ca7-trigger",
-   "via": "SCHID=031 TRANCATG->WAITSTEP"
-  },
-  {
-   "from": "job:WAITSTEP",
-   "to": "job:CLOSEFIL",
-   "kind": "ca7-trigger",
-   "via": "SCHID=030 WAITSTEP->CLOSEFIL"
-  },
-  {
-   "from": "job:TCATBALF",
-   "to": "job:WAITSTEP",
-   "kind": "ca7-trigger",
-   "via": "SCHID=032 TCATBALF->WAITSTEP"
-  },
-  {
-   "from": "job:CLOSEFIL",
+   "from": "ca7:READACCT",
    "to": "job:READACCT",
-   "kind": "ca7-trigger",
-   "via": "SCHID=030 CLOSEFIL->READACCT"
+   "kind": "schedules"
   },
   {
-   "from": "job:READACCT",
+   "from": "ca7:READCARD",
    "to": "job:READCARD",
-   "kind": "ca7-trigger",
-   "via": "SCHID=030 READACCT->READCARD"
+   "kind": "schedules"
   },
   {
-   "from": "job:READCARD",
+   "from": "ca7:READCUST",
    "to": "job:READCUST",
-   "kind": "ca7-trigger",
-   "via": "SCHID=030 READCARD->READCUST"
+   "kind": "schedules"
   },
   {
-   "from": "job:READCUST",
+   "from": "ca7:READXREF",
    "to": "job:READXREF",
-   "kind": "ca7-trigger",
-   "via": "SCHID=030 READCUST->READXREF"
+   "kind": "schedules"
   },
   {
-   "from": "job:READXREF",
-   "to": "job:WAITSTEP",
-   "kind": "ca7-trigger",
-   "via": "SCHID=030 READXREF->WAITSTEP"
-  },
-  {
-   "from": "job:CLOSEFIL",
+   "from": "ca7:CREASTMT",
    "to": "job:CREASTMT",
-   "kind": "ca7-trigger",
-   "via": "SCHID=030 CLOSEFIL->CREASTMT"
+   "kind": "schedules"
   },
   {
-   "from": "job:CREASTMT",
+   "from": "ca7:TXT2PDF1",
    "to": "job:TXT2PDF1",
-   "kind": "ca7-trigger",
-   "via": "SCHID=030 CREASTMT->TXT2PDF1"
+   "kind": "schedules"
   },
   {
-   "from": "job:TXT2PDF1",
-   "to": "job:WAITSTEP",
-   "kind": "ca7-trigger",
-   "via": "SCHID=030 TXT2PDF1->WAITSTEP"
-  },
-  {
-   "from": "job:OPENFIL",
-   "to": "job:CLOSEFIL",
-   "kind": "ca7-trigger",
-   "via": "SCHID=031 OPENFIL->CLOSEFIL"
-  },
-  {
-   "from": "job:CLOSEFIL",
+   "from": "ca7:PRTCATBL",
    "to": "job:PRTCATBL",
-   "kind": "ca7-trigger",
-   "via": "SCHID=031 CLOSEFIL->PRTCATBL"
-  },
-  {
-   "from": "job:PRTCATBL",
-   "to": "job:WAITSTEP",
-   "kind": "ca7-trigger",
-   "via": "SCHID=031 PRTCATBL->WAITSTEP"
-  },
-  {
-   "from": "job:WAITSTEP",
-   "to": "job:OPENFIL",
-   "kind": "ca7-trigger",
-   "via": "SCHID=031 WAITSTEP->OPENFIL"
+   "kind": "schedules"
   },
   {
    "from": "ctm:DAILY-TransactionBackup/CLOSEFIL",

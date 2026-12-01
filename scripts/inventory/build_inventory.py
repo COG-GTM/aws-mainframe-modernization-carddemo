@@ -872,8 +872,10 @@ def build():
         if v["record_copybook"]:
             E("dataset:" + v["dsn"], "copybook:" + v["record_copybook"], "record-layout")
     for t in ca7["triggers"]:
-        E("job:" + ca7["members"].get(t["from"], t["from"]), "job:" + ca7["members"].get(t["to"], t["to"]),
-          "ca7-trigger", "SCHID=%s %s->%s" % (t["schid"], t["from"], t["to"]))
+        # one node per CA-7 job name so aliases of one member (CLOSEFIL1/CLOSEFIL2 -> CLOSEFIL) keep separate chains
+        E("ca7:" + t["from"], "ca7:" + t["to"], "ca7-trigger", "SCHID=" + t["schid"])
+    for n, mem in ca7["members"].items():
+        E("ca7:" + n, "job:" + mem, "schedules")
     # one node per Control-M job instance so DAILY and WEEKLY runs of the same member stay separate
     for f in ctm["folders"]:
         for j in f["jobs"]:
