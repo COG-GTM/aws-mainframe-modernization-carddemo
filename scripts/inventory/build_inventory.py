@@ -651,40 +651,41 @@ def build():
                         d["job"] += ", " + j["name"]
     dsn_users = collections.defaultdict(list)
     for j in jobs + procs:
+        own = j["name"] + (".PRC" if j in procs else "")  # TRANREPT is both a job and a procedure
         for lib in j.get("jcllib", []):
             d2, _, _ = norm_dsn(lib)
-            if d2 and "%s.JCLLIB" % j["name"] not in dsn_users[d2]:
-                dsn_users[d2].append("%s.JCLLIB" % j["name"])
+            if d2 and "%s.JCLLIB" % own not in dsn_users[d2]:
+                dsn_users[d2].append("%s.JCLLIB" % own)
         for s in j["steps"]:
             for dd in s["dd"]:
                 if dd.get("dsn") and not dd.get("temporary_or_symbolic"):
-                    ref = "%s.%s.%s" % (j["name"], s["step"], dd["dd"] or "(concat)")
+                    ref = "%s.%s.%s" % (own, s["step"], dd["dd"] or "(concat)")
                     if ref not in dsn_users[dd["dsn"]]:
                         dsn_users[dd["dsn"]].append(ref)
             # libraries passed to a procedure's symbolics (TRANBKP STEP05R CNTLLIB=AWS.M2.CARDDEMO.CNTL)
             for k, v in s.get("proc_parms", {}).items():
                 d2, _, _ = norm_dsn(v)
                 if d2 and "." in d2:
-                    ref = "%s.%s.%s=" % (j["name"], s["step"], k)
+                    ref = "%s.%s.%s=" % (own, s["step"], k)
                     if ref not in dsn_users[d2]:
                         dsn_users[d2].append(ref)
             for t_ in s.get("tso_datasets", []):
-                ref = "%s.%s.SYSTSIN-%s" % (j["name"], s["step"], "OUT" if t_["role"] == "output" else "IN")
+                ref = "%s.%s.SYSTSIN-%s" % (own, s["step"], "OUT" if t_["role"] == "output" else "IN")
                 if ref not in dsn_users[t_["dsn"]]:
                     dsn_users[t_["dsn"]].append(ref)
             for op in s.get("cics_file_ops", []):
                 d2 = csd_files.get(op["file"], {}).get("attrs", {}).get("DSNAME")
-                ref = "%s.%s.CEMT-%s" % (j["name"], s["step"], op["op"].upper())
+                ref = "%s.%s.CEMT-%s" % (own, s["step"], op["op"].upper())
                 if d2 and ref not in dsn_users[d2]:
                     dsn_users[d2].append(ref)
             for c in s.get("idcams", []):
                 for d in c["datasets"]:
                     d2, _, _ = norm_dsn(d)
-                    ref = "%s.%s.IDCAMS-%s" % (j["name"], s["step"], c["verb"])
+                    ref = "%s.%s.IDCAMS-%s" % (own, s["step"], c["verb"])
                     if d2 and ref not in dsn_users[d2]:
                         dsn_users[d2].append(ref)
                 for d in c.get("relates", []):
-                    ref = "%s.%s.IDCAMS-RELATE" % (j["name"], s["step"])
+                    ref = "%s.%s.IDCAMS-RELATE" % (own, s["step"])
                     if ref not in dsn_users[d]:
                         dsn_users[d].append(ref)
 
@@ -783,7 +784,7 @@ def build():
         j["scheduled_in"] = sorted(({"CA-7"} if j["name"] in ca7["members"].values() else set()) |
                                    ({"Control-M"} if j["name"] in ctm["job_classes"] else set()))
     ctl = [{"name": stem(p), "file": rel(p), "loc": loc(read(p)),
-            "used_by": sorted({"%s.%s" % (j["name"], s["step"]) for j in procs + jobs for s in j["steps"]
+            "used_by": sorted({"%s%s.%s" % (j["name"], ".PRC" if j in procs else "", s["step"]) for j in procs + jobs for s in j["steps"]
                                for dd in s["dd"] if dd.get("member") == stem(p)})} for p in listdir("ctl")]
 
     # CSD summary
