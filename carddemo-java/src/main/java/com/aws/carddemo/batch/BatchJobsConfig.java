@@ -1,5 +1,7 @@
 package com.aws.carddemo.batch;
 
+import java.time.LocalDateTime;
+import java.nio.file.Files;
 import com.aws.carddemo.config.BatchProperties;
 import com.aws.carddemo.domain.Transaction;
 import com.aws.carddemo.seed.CopybookParsers;
@@ -69,9 +71,13 @@ public class BatchJobsConfig {
             @Value("#{jobParameters['inputFile']}") String inputFile,
             @Value("#{jobParameters['format']}") String format) throws IOException {
         String location = inputFile == null || inputFile.isBlank() ? props.dailyTransactionFile() : inputFile;
-        // Only local paths: a file: URL with a host could otherwise be fetched remotely.
+        // Only local regular files: a file: URL with a host or a UNC path could be fetched remotely.
         String path = location.startsWith("file:") ? location.substring("file:".length()) : location;
-        if (path.startsWith("//") || path.matches("^[A-Za-z][A-Za-z0-9+.-]+:.*")) {
+        if (path.startsWith("///")) {
+            path = path.substring(2);
+        }
+        if (path.startsWith("//") || path.startsWith("\\\\") || path.matches("^[A-Za-z][A-Za-z0-9+.-]+:.*")
+                || !Files.isRegularFile(Path.of(path))) {
             throw new IllegalArgumentException("inputFile must be a local file path: " + location);
         }
         RecordFormat fmt = format == null || format.isBlank() ? RecordFormat.ASCII
@@ -170,7 +176,9 @@ public class BatchJobsConfig {
                                             @Value("#{jobParameters['endDate']}") String endDate) {
         return (contribution, chunkContext) -> {
             // TRANREPT writes a new GDG generation per run; keep one report file per job execution.
-            String name = String.format("TRANREPT.G%04dV00.txt", contribution.getStepExecution().getJobExecutionId());
+            String name = String.format("TRANREPT.D%s.G%04dV00.txt",
+                    LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyyMMddHHmmss")),
+                    contribution.getStepExecution().getJobExecutionId());
             var r = service.generate(startDate, endDate, Path.of(props.outputDir()), name);
             var ctx = contribution.getStepExecution().getExecutionContext();
             ctx.putInt("transactions", r.transactions());
