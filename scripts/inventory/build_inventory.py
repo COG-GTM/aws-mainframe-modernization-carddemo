@@ -1002,6 +1002,21 @@ def findings(inv, csd_progs, csd_maps, prog_names, map_names):
                 if x["dd"] not in have:
                     f.append({"id": "unallocated-dd", "item": "%s.%s %s" % (j["name"], s["step"], x["dd"]),
                               "detail": "%s SELECT %s ASSIGN TO %s has no DD in this step" % (s["program"], x["file"], x["dd"])})
+    # JCL DEFINE CLUSTER attributes that disagree with the LISTCAT snapshot (ACCTFILE KEYS vs KEYLEN/RKP)
+    vs_ = {v["dsn"]: v for v in inv["datasets"]["vsam"] if v["source"] == "LISTCAT"}
+    for j in inv["jobs"]:
+        for s in j["steps"]:
+            for c in s.get("idcams", []):
+                v = vs_.get(c["datasets"][0]) if c["verb"] == "DEFINE" and c["datasets"] else None
+                if not v:
+                    continue
+                diffs = []
+                if "keys" in c and c["keys"] != [int(v["key_length"] or 0), int(v["key_offset"] or 0)]:
+                    diffs.append("KEYS(%d %d) vs KEYLEN %s RKP %s" % (c["keys"][0], c["keys"][1], v["key_length"], v["key_offset"]))
+                if "recordsize" in c and v["max_lrecl"] and c["recordsize"][1] != int(v["max_lrecl"]):
+                    diffs.append("RECORDSIZE max %d vs MAXLRECL %s" % (c["recordsize"][1], v["max_lrecl"]))
+                if diffs:
+                    f.append({"id": "jcl-listcat-conflict", "item": "%s %s" % (j["name"], v["dsn"]), "detail": "; ".join(diffs)})
     # the same GDG base defined with different LIMITs (TRANREPT: DEFGDGB LIMIT(5), REPTFILE LIMIT(10))
     limits = collections.defaultdict(dict)
     for j in inv["jobs"]:
