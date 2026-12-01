@@ -956,7 +956,8 @@ def crosscheck_legacylens(inv):
     diffs = []
     for p in inv["programs"]:
         n = lln.get(p["name"])
-        if n and (n.get("loc") != p["loc"] or n.get("sub") != ("online" if p["online"] else "batch")):
+        kind = "batch" if p["kind"].startswith("batch") else p["kind"]
+        if n and (n.get("loc") != p["loc"] or n.get("sub") != kind):
             diffs.append({"program": p["name"], "legacylens": [n.get("sub"), n.get("loc")], "inventory": [p["kind"], p["loc"]]})
     out["program_attribute_diffs"] = diffs
     out["covers"] = ["program/job/map/copybook/transaction nodes", "COPY/CALL/XCTL/JCL DD edges", "LOC"]

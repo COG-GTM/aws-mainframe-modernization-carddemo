@@ -480,7 +480,7 @@ Hypothesis: `legacylens/` on main already holds part of this inventory. Result p
 | jobs | 38 | 38 | - | - |
 | transactions | 18 | 18 | - | - |
 
-Program attribute differences (kind/LOC): none.
+Program attribute differences (kind/LOC): CBSTM03B ['batch', 230] vs ['subprogram', 230], CSUTLDTC ['batch', 157] vs ['subprogram', 157].
 
 LegacyLens covers: program/job/map/copybook/transaction nodes; COPY/CALL/XCTL/JCL DD edges; LOC. It does not cover: CICS command profile per program; per-step DD-to-dataset bindings with DISP; VSAM key/record-layout verification; CA-7 triggers (only Control-M); paragraph lists; platform facts; CI completeness check. The node names and LOC agree, so it is used here as an independent cross-check; this generator is the source of truth because LegacyLens's data also depends on exported scan findings and a PR list that CI cannot regenerate.
 

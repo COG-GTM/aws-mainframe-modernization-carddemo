@@ -14334,7 +14334,30 @@
     "extra_in_legacylens": []
    }
   },
-  "program_attribute_diffs": [],
+  "program_attribute_diffs": [
+   {
+    "program": "CBSTM03B",
+    "legacylens": [
+     "batch",
+     230
+    ],
+    "inventory": [
+     "subprogram",
+     230
+    ]
+   },
+   {
+    "program": "CSUTLDTC",
+    "legacylens": [
+     "batch",
+     157
+    ],
+    "inventory": [
+     "subprogram",
+     157
+    ]
+   }
+  ],
   "covers": [
    "program/job/map/copybook/transaction nodes",
    "COPY/CALL/XCTL/JCL DD edges",
