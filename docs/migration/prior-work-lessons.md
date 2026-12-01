@@ -98,7 +98,7 @@ TRANBKP never built.
 
 ## 7. Verification lessons (d-validation: golden-set batch diff + UI flow tests)
 
-1. **Include TRANBKP in the chain.** COMBTRAN reads the latest `TRANSACT.BKUP` generation written by TRANBKP (scheduled separately in `app/scheduler/CardDemo.controlm`). The old harness fed COMBTRAN fresh postings in place of that backup, so it could pass while dropping transactions from earlier runs. Seed TRANSACT with prior rows, run TRANBKP, and check that COMBTRAN output keeps them.
+1. **Include TRANBKP in the chain and model the GDG.** COMBTRAN reads `TRANSACT.BKUP(0)`, the newest generation, whoever wrote it. TRANBKP (scheduled separately in `app/scheduler/CardDemo.controlm`) and TRANREPT's unload step (`TRANREPT.jcl` / `TRANREPT.prc`) both write `TRANSACT.BKUP(+1)`, so after a report COMBTRAN reads the report's snapshot. Model generations as an ordered list and have the harness assert which generation COMBTRAN consumed. The old harness fed COMBTRAN fresh postings in place of that backup, so it could pass while dropping transactions from earlier runs. Seed TRANSACT with prior rows, run TRANBKP, and check that COMBTRAN output keeps them.
 1. **Reference = unmodified COBOL under GnuCOBOL 3.1**, `cobc -x -std=ibm -fsign=EBCDIC -I app/cpy`,
    VSAM loaded into GnuCOBOL indexed files from `app/data/ASCII`, clock frozen with
    `COB_CURRENT_DATE='2022/07/18 00:00:00.00'` (or `faketime`), Control-M order
@@ -109,17 +109,19 @@ TRANBKP never built.
 3. **Compare bytes, not lines.** `splitlines()` hid a trailing-newline/line-ending change (review #176).
    Compare text outputs byte for byte, fixed-width records field by field from **one** layout definition
    shared by Java and the comparer.
-4. **Only three masks were justified**: wall-clock timestamps (compared by format, digits masked). Mask only fields stamped from the clock **in the current run**: `TRAN-PROC-TS` on rows CBTRN02C posts, and both `TRAN-ORIG-TS` and `TRAN-PROC-TS` on CBACT04C (SYSTRAN) rows. Rows carried through COMBTRAN from the backup, or entered by COTRN02C, must compare exactly. Better: inject the frozen `2022-07-18` clock into Java too so these compare exactly. The other two masks:
+4. **Only three masks were justified**: wall-clock timestamps (compared by format, digits masked). Mask by **row identity**, not by output file: the masked set is the TRAN-IDs posted from this run's DALYTRAN (`TRAN-PROC-TS` only) and generated in this run's SYSTRAN (both timestamps). These rows keep that mask wherever they appear later (TRANSACT, a TRANBKP or TRANREPT backup, COMBTRAN output). Seeded rows and COTRN02C entries must compare exactly. Better: inject the frozen `2022-07-18` clock into Java too so these compare exactly. The other two masks:
    FILLER sourced from `app/data` padding, and `DALYTRAN-PROC-TS` stamped by the posting job. Every other
    difference fails the gate. Account after-images come from a table unload in key order (L11).
-5. **Edge sets beat sample data**: sample accounts have zero `ACCT-CURR-CYC-DEBIT` (hits CBACT01C's
+5. **Mind the report window.** TRANREPT's SORT `INCLUDE` keeps `TRAN-PROC-DT` between the JCL symbols `PARM-START-DATE` `2022-01-01` and `PARM-END-DATE` `2022-07-06`. Rows stamped by a frozen `2022-07-18` clock fall outside that window, so a report golden set that uses the checked-in dates never sees this run's postings. Run TRANREPT once with the checked-in window (parity) and once with a window covering the frozen date. Pass the window as a job parameter.
+6. **Deliberate deviations get a reviewed expected diff, not a mask.** L26 HTML escaping cannot match CBSTM03A's raw bytes on an `&`/`<` fixture. Check in the expected Java output for that fixture with the deviation id, and compare it byte for byte. The plain sample set, which has no specials, must still match the COBOL reference exactly.
+7. **Edge sets beat sample data**: sample accounts have zero `ACCT-CURR-CYC-DEBIT` (hits CBACT01C's
    `2525.00` default only), no HTML specials, no mixed-case keys, no 10-digit balances. Add edge inputs for
    each trap above (L2, L5, L7, L12, L20, L23, L26).
-6. **Not proven by GnuCOBOL**: Enterprise COBOL `TRUNC` options, EBCDIC collation, file status `02` on
+8. **Not proven by GnuCOBOL**: Enterprise COBOL `TRUNC` options, EBCDIC collation, file status `02` on
    duplicates, LE `CEEDAYS`, CICS behavior. Keep these in the residual-risk log, not in the "verified" column.
-7. **Tests on PostgreSQL via Testcontainers, never H2** (the first port's H2 tests never exercised the
+9. **Tests on PostgreSQL via Testcontainers, never H2** (the first port's H2 tests never exercised the
    Flyway SQL or `NUMERIC`/`CHECK`). Pin Testcontainers ≥ 1.21 (Docker Engine 29 rejects 1.19's API version).
-8. CI needs `JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64`; the Docker build may need
+10. CI needs `JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64`; the Docker build may need
    `MAVEN_MIRROR_URL=https://maven-central.storage-download.googleapis.com/maven2/`; host port 8084 can be taken
    on dev VMs (publish transaction-service elsewhere).
 
