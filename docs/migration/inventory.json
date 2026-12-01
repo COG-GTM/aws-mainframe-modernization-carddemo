@@ -22,7 +22,7 @@
   "gdg_bases": 10,
   "other_datasets": 49,
   "cics_transactions": 18,
-  "edges": 769
+  "edges": 790
  },
  "platform": {
   "os": {
@@ -4309,6 +4309,16 @@
        "line": 25,
        "instream": 2
       }
+     ],
+     "cics_file_ops": [
+      {
+       "file": "CARDDAT",
+       "op": "close"
+      },
+      {
+       "file": "CARDAIX",
+       "op": "close"
+      }
      ]
     },
     {
@@ -4541,6 +4551,16 @@
        "dd": "ISFIN",
        "line": 121,
        "instream": 2
+      }
+     ],
+     "cics_file_ops": [
+      {
+       "file": "CARDDAT",
+       "op": "open"
+      },
+      {
+       "file": "CARDAIX",
+       "op": "open"
       }
      ]
     }
@@ -4815,6 +4835,28 @@
        "dd": "ISFIN",
        "line": 25,
        "instream": 5
+      }
+     ],
+     "cics_file_ops": [
+      {
+       "file": "TRANSACT",
+       "op": "close"
+      },
+      {
+       "file": "CCXREF",
+       "op": "close"
+      },
+      {
+       "file": "ACCTDAT",
+       "op": "close"
+      },
+      {
+       "file": "CXACAIX",
+       "op": "close"
+      },
+      {
+       "file": "USRSEC",
+       "op": "close"
       }
      ]
     }
@@ -5180,6 +5222,12 @@
        "line": 25,
        "instream": 1
       }
+     ],
+     "cics_file_ops": [
+      {
+       "file": "CUSTDAT",
+       "op": "close"
+      }
      ]
     },
     {
@@ -5308,6 +5356,12 @@
        "dd": "ISFIN",
        "line": 79,
        "instream": 1
+      }
+     ],
+     "cics_file_ops": [
+      {
+       "file": "CUSTDAT",
+       "op": "open"
       }
      ]
     }
@@ -6350,6 +6404,9 @@
        "line": 18,
        "sysout": "(A,INTRDR)"
       }
+     ],
+     "submits": [
+      "INTRDRJ2"
      ]
     }
    ],
@@ -6430,6 +6487,28 @@
        "dd": "ISFIN",
        "line": 25,
        "instream": 5
+      }
+     ],
+     "cics_file_ops": [
+      {
+       "file": "TRANSACT",
+       "op": "open"
+      },
+      {
+       "file": "CCXREF",
+       "op": "open"
+      },
+      {
+       "file": "ACCTDAT",
+       "op": "open"
+      },
+      {
+       "file": "CXACAIX",
+       "op": "open"
+      },
+      {
+       "file": "USRSEC",
+       "op": "open"
       }
      ]
     }
@@ -7231,6 +7310,16 @@
        "line": 25,
        "instream": 2
       }
+     ],
+     "cics_file_ops": [
+      {
+       "file": "TRANSACT",
+       "op": "close"
+      },
+      {
+       "file": "CXACAIX",
+       "op": "close"
+      }
      ]
     },
     {
@@ -7463,6 +7552,16 @@
        "dd": "ISFIN",
        "line": 119,
        "instream": 2
+      }
+     ],
+     "cics_file_ops": [
+      {
+       "file": "TRANSACT",
+       "op": "open"
+      },
+      {
+       "file": "CXACAIX",
+       "op": "open"
       }
      ]
     }
@@ -11829,6 +11928,18 @@
   },
   {
    "from": "job:CARDFILE",
+   "to": "dataset:AWS.M2.CARDDEMO.CARDDATA.VSAM.KSDS",
+   "kind": "cics-close",
+   "via": "CLCIFIL CEMT FIL(CARDDAT)"
+  },
+  {
+   "from": "job:CARDFILE",
+   "to": "dataset:AWS.M2.CARDDEMO.CARDDATA.VSAM.AIX.PATH",
+   "kind": "cics-close",
+   "via": "CLCIFIL CEMT FIL(CARDAIX)"
+  },
+  {
+   "from": "job:CARDFILE",
    "to": "utility:IDCAMS",
    "kind": "runs",
    "via": "STEP05"
@@ -11934,6 +12045,18 @@
    "to": "utility:SDSF",
    "kind": "runs",
    "via": "OPCIFIL"
+  },
+  {
+   "from": "job:CARDFILE",
+   "to": "dataset:AWS.M2.CARDDEMO.CARDDATA.VSAM.KSDS",
+   "kind": "cics-open",
+   "via": "OPCIFIL CEMT FIL(CARDDAT)"
+  },
+  {
+   "from": "job:CARDFILE",
+   "to": "dataset:AWS.M2.CARDDEMO.CARDDATA.VSAM.AIX.PATH",
+   "kind": "cics-open",
+   "via": "OPCIFIL CEMT FIL(CARDAIX)"
   },
   {
    "from": "job:CBADMCDJ",
@@ -12126,6 +12249,36 @@
    "to": "utility:SDSF",
    "kind": "runs",
    "via": "CLCIFIL"
+  },
+  {
+   "from": "job:CLOSEFIL",
+   "to": "dataset:AWS.M2.CARDDEMO.TRANSACT.VSAM.KSDS",
+   "kind": "cics-close",
+   "via": "CLCIFIL CEMT FIL(TRANSACT)"
+  },
+  {
+   "from": "job:CLOSEFIL",
+   "to": "dataset:AWS.M2.CARDDEMO.CARDXREF.VSAM.KSDS",
+   "kind": "cics-close",
+   "via": "CLCIFIL CEMT FIL(CCXREF)"
+  },
+  {
+   "from": "job:CLOSEFIL",
+   "to": "dataset:AWS.M2.CARDDEMO.ACCTDATA.VSAM.KSDS",
+   "kind": "cics-close",
+   "via": "CLCIFIL CEMT FIL(ACCTDAT)"
+  },
+  {
+   "from": "job:CLOSEFIL",
+   "to": "dataset:AWS.M2.CARDDEMO.CARDXREF.VSAM.AIX.PATH",
+   "kind": "cics-close",
+   "via": "CLCIFIL CEMT FIL(CXACAIX)"
+  },
+  {
+   "from": "job:CLOSEFIL",
+   "to": "dataset:AWS.M2.CARDDEMO.USRSEC.VSAM.KSDS",
+   "kind": "cics-close",
+   "via": "CLCIFIL CEMT FIL(USRSEC)"
   },
   {
    "from": "job:COMBTRAN",
@@ -12333,6 +12486,12 @@
   },
   {
    "from": "job:CUSTFILE",
+   "to": "dataset:AWS.M2.CARDDEMO.CUSTDATA.VSAM.KSDS",
+   "kind": "cics-close",
+   "via": "CLCIFIL CEMT FIL(CUSTDAT)"
+  },
+  {
+   "from": "job:CUSTFILE",
    "to": "utility:IDCAMS",
    "kind": "runs",
    "via": "STEP05"
@@ -12378,6 +12537,12 @@
    "to": "utility:SDSF",
    "kind": "runs",
    "via": "OPCIFIL"
+  },
+  {
+   "from": "job:CUSTFILE",
+   "to": "dataset:AWS.M2.CARDDEMO.CUSTDATA.VSAM.KSDS",
+   "kind": "cics-open",
+   "via": "OPCIFIL CEMT FIL(CUSTDAT)"
   },
   {
    "from": "job:DALYREJS",
@@ -12854,6 +13019,12 @@
    "via": "STEP01.SYSUT1"
   },
   {
+   "from": "job:INTRDRJ1",
+   "to": "job:INTRDRJ2",
+   "kind": "submits",
+   "via": "STEP01 INTRDR"
+  },
+  {
    "from": "job:INTRDRJ2",
    "to": "utility:IDCAMS",
    "kind": "runs",
@@ -12876,6 +13047,36 @@
    "to": "utility:SDSF",
    "kind": "runs",
    "via": "OPCIFIL"
+  },
+  {
+   "from": "job:OPENFIL",
+   "to": "dataset:AWS.M2.CARDDEMO.TRANSACT.VSAM.KSDS",
+   "kind": "cics-open",
+   "via": "OPCIFIL CEMT FIL(TRANSACT)"
+  },
+  {
+   "from": "job:OPENFIL",
+   "to": "dataset:AWS.M2.CARDDEMO.CARDXREF.VSAM.KSDS",
+   "kind": "cics-open",
+   "via": "OPCIFIL CEMT FIL(CCXREF)"
+  },
+  {
+   "from": "job:OPENFIL",
+   "to": "dataset:AWS.M2.CARDDEMO.ACCTDATA.VSAM.KSDS",
+   "kind": "cics-open",
+   "via": "OPCIFIL CEMT FIL(ACCTDAT)"
+  },
+  {
+   "from": "job:OPENFIL",
+   "to": "dataset:AWS.M2.CARDDEMO.CARDXREF.VSAM.AIX.PATH",
+   "kind": "cics-open",
+   "via": "OPCIFIL CEMT FIL(CXACAIX)"
+  },
+  {
+   "from": "job:OPENFIL",
+   "to": "dataset:AWS.M2.CARDDEMO.USRSEC.VSAM.KSDS",
+   "kind": "cics-open",
+   "via": "OPCIFIL CEMT FIL(USRSEC)"
   },
   {
    "from": "job:POSTTRAN",
@@ -13287,6 +13488,18 @@
   },
   {
    "from": "job:TRANFILE",
+   "to": "dataset:AWS.M2.CARDDEMO.TRANSACT.VSAM.KSDS",
+   "kind": "cics-close",
+   "via": "CLCIFIL CEMT FIL(TRANSACT)"
+  },
+  {
+   "from": "job:TRANFILE",
+   "to": "dataset:AWS.M2.CARDDEMO.CARDXREF.VSAM.AIX.PATH",
+   "kind": "cics-close",
+   "via": "CLCIFIL CEMT FIL(CXACAIX)"
+  },
+  {
+   "from": "job:TRANFILE",
    "to": "utility:IDCAMS",
    "kind": "runs",
    "via": "STEP05"
@@ -13392,6 +13605,18 @@
    "to": "utility:SDSF",
    "kind": "runs",
    "via": "OPCIFIL"
+  },
+  {
+   "from": "job:TRANFILE",
+   "to": "dataset:AWS.M2.CARDDEMO.TRANSACT.VSAM.KSDS",
+   "kind": "cics-open",
+   "via": "OPCIFIL CEMT FIL(TRANSACT)"
+  },
+  {
+   "from": "job:TRANFILE",
+   "to": "dataset:AWS.M2.CARDDEMO.CARDXREF.VSAM.AIX.PATH",
+   "kind": "cics-open",
+   "via": "OPCIFIL CEMT FIL(CXACAIX)"
   },
   {
    "from": "job:TRANIDX",
@@ -14446,7 +14671,7 @@
   {
    "id": "unscheduled-job",
    "item": "INTRDRJ2",
-   "detail": "not in CA-7 or Control-M (run on demand)"
+   "detail": "submitted by INTRDRJ1 via the internal reader"
   },
   {
    "id": "unscheduled-job",

@@ -408,10 +408,16 @@ def parse_jcl(path, procs_known):
                     dd["disp_abnormal"] = disp[2]
             elif "SYSOUT" in o:
                 dd["sysout"] = o["SYSOUT"]
+                if "INTRDR" in o["SYSOUT"]:
+                    cur["_intrdr"] = True
             elif pos and pos[0] in ("*", "DATA"):
                 dd["instream"] = len(instream)
             elif pos and pos[0] == "DUMMY":
                 dd["dummy"] = True
+            if instream and cur.get("program") == "SDSF":
+                # operator commands closing/opening CICS files around batch (CLOSEFIL, OPENFIL, CARDFILE ...)
+                for f_, op in re.findall(r"CEMT\s+SET\s+FIL\((\w+)\s*\)\s+(OPE|CLO)", "\n".join(instream).upper()):
+                    cur.setdefault("cics_file_ops", []).append({"file": f_, "op": "open" if op == "OPE" else "close"})
             if instream and (cur.get("program") == "IDCAMS" or (cur.get("proc") is None and name == "SYSIN")):
                 cmds = parse_idcams(instream)
                 if cmds and cur.get("program") == "IDCAMS":
@@ -420,6 +426,9 @@ def parse_jcl(path, procs_known):
     for s in steps:
         s.pop("_symbols", None)
         s.pop("_last_dd", None)
+        # JCL members copied to the internal reader (INTRDRJ1 STEP01 SYSUT2 SYSOUT=(A,INTRDR))
+        if s.pop("_intrdr", None):
+            s["submits"] = [d["member"] for d in s["dd"] if d.get("member")]
     return {"name": stem(path), "file": rel(path), "job": job, "loc": loc(text), "jcllib": jcllib, "steps": steps}
 
 
@@ -867,6 +876,10 @@ def build():
                 E(jid, "dataset:" + dd["dsn"], "dd", "%s.%s" % (s["step"], dd["dd"]))
                 if dd["dd"] in sel:
                     E("program:" + sel[dd["dd"]]["program"], "dataset:" + dd["dsn"], "file", "%s %s" % (sel[dd["dd"]]["file"], dd["dd"]))
+            for op in s.get("cics_file_ops", []):
+                E(jid, "dataset:" + (csd_dsn.get(op["file"]) or op["file"]), "cics-" + op["op"], "%s CEMT FIL(%s)" % (s["step"], op["file"]))
+            for m in s.get("submits", []):
+                E(jid, "job:" + m, "submits", s["step"] + " INTRDR")
             for c in s.get("idcams", []):
                 for d in c["datasets"]:
                     d2, _, _ = norm_dsn(d, {})
@@ -946,8 +959,11 @@ def findings(inv, csd_progs, csd_maps, prog_names, map_names):
     for n, c in inv["schedulers"]["controlm"]["job_classes"].items():
         if c != "core":
             f.append({"id": "scheduled-job-outside-core", "item": "Control-M " + n, "detail": c})
+    submitted_by = {m: j["name"] for j in inv["jobs"] for s in j["steps"] for m in s.get("submits", [])}
     for j in inv["jobs"]:
-        if not j["scheduled_in"]:
+        if not j["scheduled_in"] and j["name"] in submitted_by:
+            f.append({"id": "unscheduled-job", "item": j["name"], "detail": "submitted by %s via the internal reader" % submitted_by[j["name"]]})
+        elif not j["scheduled_in"]:
             f.append({"id": "unscheduled-job", "item": j["name"], "detail": "not in CA-7 or Control-M (run on demand)"})
     return f
 
@@ -1081,11 +1097,13 @@ def render_md(inv):
                                     ",".join(filter(None, [d.get("disp"), d.get("disp_normal"), d.get("disp_abnormal")])))
                    for d in s_["dd"] if d.get("dsn") and d["dd"] not in ("STEPLIB", "JOBLIB")]
             idc = [" ".join([c["verb"]] + c["datasets"] + ["DD:" + d for d in c.get("dd_refs", [])]) for c in s_.get("idcams", [])]
+            idc += ["CEMT %s %s" % (o_["op"], o_["file"]) for o_ in s_.get("cics_file_ops", [])]
+            idc += ["submits %s via INTRDR" % m for m in s_.get("submits", [])]
             rows.append([j["name"] if k == 0 else "", ", ".join(j.get("scheduled_in", [])) if k == 0 else "", s_["step"],
                          s_.get("program") or ("PROC " + s_["proc"] if s_.get("proc") else None), "; ".join(dds), "; ".join(idc)])
         if not j["steps"]:
             rows.append([j["name"], "", "", "", "", ""])
-    L.append(md_table(["Job", "Scheduled", "Step", "Program", "DD bindings", "IDCAMS"], rows))
+    L.append(md_table(["Job", "Scheduled", "Step", "Program", "DD bindings", "IDCAMS / operator / INTRDR"], rows))
     L += ["", "## Schedules", "", "### CA-7 (`app/scheduler/CardDemo.ca7`)", "",
           md_table(["Job", "Member", "Triggers", "Class"], [[n, inv["schedulers"]["ca7"]["members"][n], ", ".join("%s (SCHID %s)" % (t["to"], t["schid"]) for t in inv["schedulers"]["ca7"]["triggers"] if t["from"] == n),
                                                    inv["schedulers"]["ca7"]["job_classes"][n]] for n in inv["schedulers"]["ca7"]["jobs"]]), "",
