@@ -25,7 +25,7 @@ public class GlobalExceptionHandler {
         Throwable cause = e.getCause();
         if (cause instanceof jakarta.persistence.EntityExistsException
                 || (cause instanceof org.hibernate.exception.ConstraintViolationException cv
-                        && cv.getKind() == org.hibernate.exception.ConstraintViolationException.ConstraintKind.UNIQUE)) {
+                        && "23505".equals(cv.getSQLState()))) {
             return body(HttpStatus.CONFLICT, "Record already exists...");
         }
         return body(HttpStatus.BAD_REQUEST, "Invalid data: a value exceeds its field length or format");
