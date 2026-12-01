@@ -95,7 +95,7 @@ def parse_listcat(path):
     text = read(path)
     entries, cur, last_gdg = [], None, None
     for line in text.splitlines():
-        m = re.match(r"^0(CLUSTER|AIX|PATH|NONVSAM|GDG|DATA|INDEX)\s+-+\s+(\S*)", line)
+        m = re.match(r"^0(CLUSTER|AIX|PATH|NONVSAM|GDG|DATA|INDEX)(?:\s+BASE)?\s+-+\s*(\S*)", line)
         if m:
             kind, name = m.group(1), m.group(2)
             cur = {"kind": kind, "name": name if name and not name.startswith("-") else None, "attrs": {}, "assoc": []}
