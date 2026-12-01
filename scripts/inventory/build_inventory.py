@@ -1196,14 +1196,14 @@ def main(argv=None):
     errs = check(inv)
     if a.check:
         for path, want in ((OUT_JSON, js), (OUT_MD, md)):
-            have = read(path) if os.path.exists(path) else None
+            have = read(path).replace("\r\n", "\n") if os.path.exists(path) else None
             if have != want:
                 errs.append("%s is stale: run python3 scripts/inventory/build_inventory.py" % rel(path))
     else:
         os.makedirs(os.path.dirname(OUT_JSON), exist_ok=True)
-        with open(OUT_JSON, "w") as fh:
+        with open(OUT_JSON, "w", newline="\n") as fh:
             fh.write(js)
-        with open(OUT_MD, "w") as fh:
+        with open(OUT_MD, "w", newline="\n") as fh:
             fh.write(md)
     s = inv["summary"]
     print("inventory: %d programs (%d online, %d batch, %d subprogram), %d maps, %d copybooks, %d jobs, %d procs, "

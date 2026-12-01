@@ -88,8 +88,8 @@ class Inventory(unittest.TestCase):
         self.assertEqual(v["AWS.M2.CARDDEMO.TRANSACT.VSAM.KSDS"]["alternate_indexes"][0]["key_field"], "TRAN-PROC-TS")
 
     def test_outputs_are_current(self):
-        self.assertEqual(bi.read(bi.OUT_JSON), bi.dump_json(self.inv))
-        self.assertEqual(bi.read(bi.OUT_MD), bi.render_md(self.inv))
+        self.assertEqual(bi.read(bi.OUT_JSON).replace("\r\n", "\n"), bi.dump_json(self.inv))
+        self.assertEqual(bi.read(bi.OUT_MD).replace("\r\n", "\n"), bi.render_md(self.inv))
 
 
 if __name__ == "__main__":
