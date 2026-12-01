@@ -149,6 +149,23 @@ class Inventory(unittest.TestCase):
         st["program"] = "CBTRN02X"
         self.assertTrue(any("CBTRN02X" in e for e in bi.check(inv)))
 
+    def test_csdup_defines_gdg_members_and_proc_refs(self):
+        import copy
+        st = [s for j in self.inv["jobs"] if j["name"] == "CBADMCDJ" for s in j["steps"] if s.get("program") == "DFHCSDUP"][0]
+        self.assertIn(("PROGRAM", "COSGN00C"), {(c["type"], c["name"]) for c in st["csd_defines"]})
+        edges = {(e["from"], e["to"], e["kind"]) for e in self.inv["edges"]}
+        self.assertIn(("job:CBADMCDJ", "program:COSGN00C", "csd-define"), edges)
+        refs = [r for k in ("other", "gdg", "vsam") for d in self.inv["datasets"][k] for r in d["jcl_refs"] if r.endswith("SORTIN")]
+        self.assertIn("TRANREPT.PRC.STEP05R.SORTIN", refs)
+        self.assertIn("TRANREPT.STEP05R.SORTIN", refs)
+        inv = copy.deepcopy(self.inv)
+        dd = [d for j in inv["jobs"] if j["name"] == "COMBTRAN" for s in j["steps"] for d in s["dd"] if d.get("generation") == "0"][0]
+        dd["dsn"] = "AWS.M2.CARDDEMO.SYSTRNX"
+        self.assertTrue(any("SYSTRNX" in e for e in bi.check(inv)))
+        inv = copy.deepcopy(self.inv)
+        inv["control_files"] = [c for c in inv["control_files"] if c["name"] != "REPROCT"]
+        self.assertTrue(any("REPROCT" in e for e in bi.check(inv)))
+
     def test_outputs_are_current(self):
         self.assertEqual(bi.read(bi.OUT_JSON).replace("\r\n", "\n"), bi.dump_json(self.inv))
         self.assertEqual(bi.read(bi.OUT_MD).replace("\r\n", "\n"), bi.render_md(self.inv))
