@@ -658,6 +658,11 @@ def build():
                     ref = "%s.%s.%s=" % (j["name"], s["step"], k)
                     if ref not in dsn_users[d2]:
                         dsn_users[d2].append(ref)
+            for op in s.get("cics_file_ops", []):
+                d2 = csd_files.get(op["file"], {}).get("attrs", {}).get("DSNAME")
+                ref = "%s.%s.CEMT-%s" % (j["name"], s["step"], op["op"].upper())
+                if d2 and ref not in dsn_users[d2]:
+                    dsn_users[d2].append(ref)
             for c in s.get("idcams", []):
                 for d in c["datasets"]:
                     d2, _, _ = norm_dsn(d)
