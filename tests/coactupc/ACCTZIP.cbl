@@ -54,7 +54,8 @@
                    '] after=[' ACCT-ADDR-ZIP ']'
            DISPLAY 'ACCT-GROUP-ID   wanted=[PLAT000002] after=['
                    ACCT-GROUP-ID ']'
-           IF ACCT-ADDR-ZIP = WS-ORIG-ZIP
+           IF WS-LEN-UPD = WS-LEN-ACC
+              AND ACCT-ADDR-ZIP = WS-ORIG-ZIP
               AND ACCT-GROUP-ID = 'PLAT000002'
               DISPLAY 'RESULT: PASS'
            ELSE
