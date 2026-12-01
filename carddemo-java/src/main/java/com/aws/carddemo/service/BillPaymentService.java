@@ -51,7 +51,7 @@ public class BillPaymentService {
         if (!confirm.isEmpty() && !"Y".equals(confirm) && !"N".equals(confirm)) {
             throw CardDemoException.invalid("Invalid value. Valid values are (Y/N)...");
         }
-        Account account = accounts.findById(Long.parseLong(acctIn))
+        Account account = accounts.findForUpdate(Long.parseLong(acctIn))
                 .orElseThrow(() -> CardDemoException.notFound("Account ID NOT found..."));
         if (account.getCurrentBalance().signum() <= 0) {
             throw CardDemoException.invalid("You have nothing to pay...");

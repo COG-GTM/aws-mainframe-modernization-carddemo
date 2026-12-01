@@ -92,18 +92,25 @@ public class DataExportService {
                 JsonNode node = mapper.readTree(line);
                 String type = node.path("recordType").asText();
                 JsonNode data = node.path("data");
-                switch (type) {
-                    case "C" -> customers.save(mapper.treeToValue(data, Customer.class));
-                    case "A" -> accounts.save(mapper.treeToValue(data, Account.class));
-                    case "X" -> xrefs.save(mapper.treeToValue(data, CardXref.class));
-                    case "T" -> transactions.save(mapper.treeToValue(data, Transaction.class));
-                    case "D" -> cards.save(mapper.treeToValue(data, Card.class));
+                // Insert-only: existing live records are never replaced by an older export.
+                boolean inserted = switch (type) {
+                    case "C" -> insert(customers, mapper.treeToValue(data, Customer.class),
+                            Customer::getCustomerId);
+                    case "A" -> insert(accounts, mapper.treeToValue(data, Account.class), Account::getAccountId);
+                    case "X" -> insert(xrefs, mapper.treeToValue(data, CardXref.class), CardXref::getCardNumber);
+                    case "T" -> insert(transactions, mapper.treeToValue(data, Transaction.class),
+                            Transaction::getTransactionId);
+                    case "D" -> insert(cards, mapper.treeToValue(data, Card.class), Card::getCardNumber);
                     default -> {
                         counts.merge("errors", 1, Integer::sum);
-                        continue;
+                        yield false;
                     }
+                };
+                if (inserted) {
+                    counts.merge(type, 1, Integer::sum);
+                } else if (sources().containsKey(type)) {
+                    counts.merge("skippedExisting", 1, Integer::sum);
                 }
-                counts.merge(type, 1, Integer::sum);
             }
         } catch (IOException e) {
             throw new UncheckedIOException(e);
@@ -135,5 +142,13 @@ public class DataExportService {
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
+    }
+
+    private static <T, I> boolean insert(JpaRepository<T, I> repo, T entity, java.util.function.Function<T, I> id) {
+        if (repo.existsById(id.apply(entity))) {
+            return false;
+        }
+        repo.save(entity);
+        return true;
     }
 }

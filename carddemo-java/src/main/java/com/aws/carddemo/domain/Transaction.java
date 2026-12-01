@@ -1,18 +1,28 @@
 package com.aws.carddemo.domain;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Index;
+import jakarta.persistence.PostLoad;
+import jakarta.persistence.PostPersist;
 import jakarta.persistence.Table;
+import jakarta.persistence.Transient;
 import java.math.BigDecimal;
+import org.springframework.data.domain.Persistable;
 
 /** TRANSACT VSAM KSDS - copybook CVTRA05Y (TRAN-RECORD, 350 bytes). Also models DALYTRAN (CVTRA06Y). */
 @Entity
 @Table(name = "transactions", indexes = {
         @Index(name = "idx_tran_card", columnList = "card_num"),
         @Index(name = "idx_tran_proc_ts", columnList = "proc_ts")})
-public class Transaction {
+public class Transaction implements Persistable<String> {
+
+    /** New records are always INSERTed (VSAM WRITE): a duplicate TRAN-ID fails instead of overwriting. */
+    @Transient
+    private boolean newRecord = true;
+
 
     /** TRAN-ID PIC X(16) - record key. */
     @Id
@@ -105,4 +115,22 @@ public class Transaction {
     public void setOriginalTimestamp(String originalTimestamp) { this.originalTimestamp = originalTimestamp; }
     public String getProcessedTimestamp() { return processedTimestamp; }
     public void setProcessedTimestamp(String processedTimestamp) { this.processedTimestamp = processedTimestamp; }
+
+    @Override
+    @JsonIgnore
+    public String getId() {
+        return transactionId;
+    }
+
+    @Override
+    @JsonIgnore
+    public boolean isNew() {
+        return newRecord;
+    }
+
+    @PostLoad
+    @PostPersist
+    void markNotNew() {
+        newRecord = false;
+    }
 }

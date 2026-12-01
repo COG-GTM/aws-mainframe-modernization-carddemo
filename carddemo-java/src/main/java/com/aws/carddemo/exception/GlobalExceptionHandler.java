@@ -6,6 +6,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
@@ -16,6 +17,12 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(CardDemoException.class)
     public ResponseEntity<Map<String, Object>> handle(CardDemoException e) {
         return body(e.getStatus(), e.getMessage());
+    }
+
+    /** VSAM DUPREC on WRITE (e.g. two transactions given the same TRAN-ID concurrently). */
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ResponseEntity<Map<String, Object>> handle(DataIntegrityViolationException e) {
+        return body(HttpStatus.CONFLICT, "Tran ID already exist...");
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)

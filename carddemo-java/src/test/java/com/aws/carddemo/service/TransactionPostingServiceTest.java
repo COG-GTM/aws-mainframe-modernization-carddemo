@@ -1,6 +1,7 @@
 package com.aws.carddemo.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.aws.carddemo.FixedClockConfig;
 import com.aws.carddemo.TestFixtures;
@@ -19,6 +20,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.transaction.annotation.Transactional;
 
 @SpringBootTest(properties = {"carddemo.seed.enabled=false",
@@ -122,5 +124,12 @@ class TransactionPostingServiceTest {
         PostingResult r = service.process(
                 TestFixtures.daily("0000000000000008", CARD, "9999.00", "2026-01-01 00:00:00.000000"), 9L);
         assertThat(r.reasonCode()).isEqualTo(103);
+    }
+
+    @Test
+    void reprocessingAnAlreadyPostedTransactionIdFailsLikeVsamDuprec() {
+        service.process(TestFixtures.daily("0000000000000009", CARD, "1.00", TS), 1L);
+        assertThatThrownBy(() -> service.process(TestFixtures.daily("0000000000000009", CARD, "1.00", TS), 2L))
+                .isInstanceOf(DataIntegrityViolationException.class);
     }
 }

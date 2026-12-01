@@ -2,6 +2,7 @@ package com.aws.carddemo.batch;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.aws.carddemo.repository.AccountRepository;
 import com.aws.carddemo.repository.DailyRejectRepository;
 import com.aws.carddemo.repository.TransactionRepository;
 import com.aws.carddemo.repository.UserSecurityRepository;
@@ -22,6 +23,7 @@ class BatchJobsIntegrationTest {
     @Autowired TransactionRepository transactions;
     @Autowired DailyRejectRepository rejects;
     @Autowired UserSecurityRepository users;
+    @Autowired AccountRepository accounts;
 
     @Test
     void nightlyCyclePostsInterestsAndCreatesStatements() throws Exception {
@@ -37,8 +39,17 @@ class BatchJobsIntegrationTest {
                 .hasSize(((Number) results.get("rejects")).intValue())
                 .allSatisfy(r -> assertThat(r.getReasonCode()).isIn(100, 101, 102, 103));
 
+        var balanceAfterPosting = accounts.findById(1L).orElseThrow().getCurrentBalance();
+        JobRunResponse rerun = batch.run(BatchJobsConfig.POST_TRANSACTIONS, Map.of());
+        assertThat(rerun.status()).isEqualTo("FAILED");
+        assertThat(accounts.findById(1L).orElseThrow().getCurrentBalance()).isEqualByComparingTo(balanceAfterPosting);
+
         JobRunResponse interest = batch.run(BatchJobsConfig.INTEREST_CALCULATION, Map.of("parmDate", "2022-07-01"));
         assertThat(interest.status()).isEqualTo("COMPLETED");
+        var balanceAfterInterest = accounts.findById(1L).orElseThrow().getCurrentBalance();
+        assertThat(batch.run(BatchJobsConfig.INTEREST_CALCULATION, Map.of("parmDate", "2022-07-01")).status())
+                .isEqualTo("FAILED");
+        assertThat(accounts.findById(1L).orElseThrow().getCurrentBalance()).isEqualByComparingTo(balanceAfterInterest);
         assertThat(transactions.findById("2022-07-01000001")).isPresent();
 
         JobRunResponse stmt = batch.run(BatchJobsConfig.STATEMENTS, Map.of());
@@ -55,5 +66,6 @@ class BatchJobsIntegrationTest {
         assertThat(export.status()).isEqualTo("COMPLETED");
         JobRunResponse imp = batch.run(BatchJobsConfig.IMPORT, Map.of("file", "target/test-output/export.jsonl"));
         assertThat(imp.status()).isEqualTo("COMPLETED");
+        assertThat(imp.steps().get(0).results()).containsKey("skippedExisting").doesNotContainKey("A");
     }
 }
