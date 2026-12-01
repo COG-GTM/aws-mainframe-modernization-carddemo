@@ -350,6 +350,9 @@ def parse_idcams(lines):
             a = re.search(k + r"\s*\(\s*(\d+)[\s,]+(\d+)\s*\)", chunk)
             if a:
                 attrs[k.lower()] = [int(a.group(1)), int(a.group(2))]
+        lim = re.search(r"\bLIMIT\s*\(\s*(\d+)", chunk)
+        if lim:
+            attrs["limit"] = int(lim.group(1))
         for flag in ("INDEXED", "NONINDEXED", "NUMBERED", "NONUNIQUEKEY", "UNIQUEKEY", "UPGRADE"):
             if re.search(r"\b" + flag + r"\b", chunk):
                 attrs.setdefault("flags", []).append(flag)
@@ -999,6 +1002,17 @@ def findings(inv, csd_progs, csd_maps, prog_names, map_names):
                 if x["dd"] not in have:
                     f.append({"id": "unallocated-dd", "item": "%s.%s %s" % (j["name"], s["step"], x["dd"]),
                               "detail": "%s SELECT %s ASSIGN TO %s has no DD in this step" % (s["program"], x["file"], x["dd"])})
+    # the same GDG base defined with different LIMITs (TRANREPT: DEFGDGB LIMIT(5), REPTFILE LIMIT(10))
+    limits = collections.defaultdict(dict)
+    for j in inv["jobs"]:
+        for s in j["steps"]:
+            for c in s.get("idcams", []):
+                if c["verb"] == "DEFINE" and "limit" in c and c["datasets"]:
+                    limits[c["datasets"][0]][j["name"]] = c["limit"]
+    for g, by in sorted(limits.items()):
+        if len(set(by.values())) > 1:
+            f.append({"id": "gdg-limit-conflict", "item": g,
+                      "detail": ", ".join("%s LIMIT(%d)" % kv_ for kv_ in sorted(by.items()))})
     # a job that redefines files but toggles a CICS file it does not touch (TRANFILE closes CXACAIX)
     csd_dsn = {x["name"]: x["dsn"] for x in inv["csd"]["files"]}
     for j in inv["jobs"]:

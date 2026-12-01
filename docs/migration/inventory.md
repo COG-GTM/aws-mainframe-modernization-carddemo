@@ -436,6 +436,7 @@ Each step lists `DD=dataset(DISP)`; SYSOUT, in-stream and STEPLIB DDs are omitte
 | csd-program-without-source | COCRDSEC | DEFINE PROGRAM in CARDDEMO.CSD has no source in app/cbl |
 | transaction-without-program | CDV1 | starts COCRDSEC (no source) |
 | unallocated-dd | CBIMPORT.STEP01 CARDOUT | CBIMPORT SELECT CARD-OUTPUT ASSIGN TO CARDOUT has no DD in this step |
+| gdg-limit-conflict | AWS.M2.CARDDEMO.TRANREPT | DEFGDGB LIMIT(5), REPTFILE LIMIT(10) |
 | cemt-file-outside-job | TRANFILE CXACAIX | CLCIFIL CEMT close CXACAIX (AWS.M2.CARDDEMO.CARDXREF.VSAM.AIX.PATH) but no IDCAMS step in the job touches that dataset |
 | cemt-file-outside-job | TRANFILE CXACAIX | OPCIFIL CEMT open CXACAIX (AWS.M2.CARDDEMO.CARDXREF.VSAM.AIX.PATH) but no IDCAMS step in the job touches that dataset |
 | batch-program-without-job | CBTRN01C | no JCL in app/jcl runs it |

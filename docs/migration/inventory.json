@@ -5435,7 +5435,8 @@
        "object": "GENERATIONDATAGROUP",
        "datasets": [
         "AWS.M2.CARDDEMO.DALYREJS"
-       ]
+       ],
+       "limit": 5
       }
      ]
     }
@@ -5549,42 +5550,48 @@
        "object": "GENERATIONDATAGROUP",
        "datasets": [
         "AWS.M2.CARDDEMO.TRANSACT.BKUP"
-       ]
+       ],
+       "limit": 5
       },
       {
        "verb": "DEFINE",
        "object": "GENERATIONDATAGROUP",
        "datasets": [
         "AWS.M2.CARDDEMO.TRANSACT.DALY"
-       ]
+       ],
+       "limit": 5
       },
       {
        "verb": "DEFINE",
        "object": "GENERATIONDATAGROUP",
        "datasets": [
         "AWS.M2.CARDDEMO.TRANREPT"
-       ]
+       ],
+       "limit": 5
       },
       {
        "verb": "DEFINE",
        "object": "GENERATIONDATAGROUP",
        "datasets": [
         "AWS.M2.CARDDEMO.TCATBALF.BKUP"
-       ]
+       ],
+       "limit": 5
       },
       {
        "verb": "DEFINE",
        "object": "GENERATIONDATAGROUP",
        "datasets": [
         "AWS.M2.CARDDEMO.SYSTRAN"
-       ]
+       ],
+       "limit": 5
       },
       {
        "verb": "DEFINE",
        "object": "GENERATIONDATAGROUP",
        "datasets": [
         "AWS.M2.CARDDEMO.TRANSACT.COMBINED"
-       ]
+       ],
+       "limit": 5
       }
      ]
     }
@@ -5620,7 +5627,8 @@
        "object": "GENERATIONDATAGROUP",
        "datasets": [
         "AWS.M2.CARDDEMO.TRANTYPE.BKUP"
-       ]
+       ],
+       "limit": 5
       }
      ]
     },
@@ -5679,7 +5687,8 @@
        "object": "GENERATIONDATAGROUP",
        "datasets": [
         "AWS.M2.CARDDEMO.TRANCATG.PS.BKUP"
-       ]
+       ],
+       "limit": 5
       }
      ]
     },
@@ -5737,7 +5746,8 @@
        "object": "GENERATIONDATAGROUP",
        "datasets": [
         "AWS.M2.CARDDEMO.DISCGRP.BKUP"
-       ]
+       ],
+       "limit": 5
       }
      ]
     },
@@ -6968,7 +6978,8 @@
        "object": "GENERATIONDATAGROUP",
        "datasets": [
         "AWS.M2.CARDDEMO.TRANREPT"
-       ]
+       ],
+       "limit": 10
       }
      ]
     }
@@ -14707,6 +14718,11 @@
    "id": "unallocated-dd",
    "item": "CBIMPORT.STEP01 CARDOUT",
    "detail": "CBIMPORT SELECT CARD-OUTPUT ASSIGN TO CARDOUT has no DD in this step"
+  },
+  {
+   "id": "gdg-limit-conflict",
+   "item": "AWS.M2.CARDDEMO.TRANREPT",
+   "detail": "DEFGDGB LIMIT(5), REPTFILE LIMIT(10)"
   },
   {
    "id": "cemt-file-outside-job",
