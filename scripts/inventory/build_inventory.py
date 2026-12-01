@@ -656,11 +656,11 @@ def build():
             flags = c.get("flags", [])
             typ = "ESDS" if "NONINDEXED" in flags else "RRDS" if "NUMBERED" in flags else "KSDS"
             st = cluster_stem(dsn)
-            rec = layouts.get(st, [None])[0] if typ == "KSDS" else None
+            rec = layouts.get(st, [None])[0]
             vsam.append({"dsn": dsn, "type": typ, "source": "JCL DEFINE (%s)" % c["job"],
                          "key_length": c.get("keys", [None, None])[0], "key_offset": c.get("keys", [None, None])[1],
                          "avg_lrecl": c.get("recordsize", [None, None])[0], "max_lrecl": c.get("recordsize", [None, None])[1],
-                         "key_field": find_field(st, c["keys"][1], c["keys"][0]) if "keys" in c and rec else None,
+                         "key_field": find_field(st, c["keys"][1], c["keys"][0]) if "keys" in c and rec and typ == "KSDS" else None,
                          "record_copybook": RECORD_LAYOUTS.get(st) if rec else None,
                          "record_name": rec["name"] if rec else None, "record_length": rec["length"] if rec else None,
                          "cics_files": cics_file_for(dsn), "defined_by": c["job"], "jcl_refs": sorted(dsn_users.get(dsn, [])),

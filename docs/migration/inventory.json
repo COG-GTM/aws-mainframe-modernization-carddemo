@@ -22,7 +22,7 @@
   "gdg_bases": 10,
   "other_datasets": 49,
   "cics_transactions": 18,
-  "edges": 751
+  "edges": 753
  },
  "platform": {
   "os": {
@@ -8628,9 +8628,9 @@
     "avg_lrecl": 80,
     "max_lrecl": 80,
     "key_field": null,
-    "record_copybook": null,
-    "record_name": null,
-    "record_length": null,
+    "record_copybook": "CSUSR01Y",
+    "record_name": "SEC-USER-DATA",
+    "record_length": 80,
     "cics_files": [],
     "defined_by": "ESDSRRDS",
     "jcl_refs": [
@@ -8639,7 +8639,7 @@
      "ESDSRRDS.STEP03.OUT"
     ],
     "alternate_indexes": [],
-    "layout_verified": false
+    "layout_verified": true
    },
    {
     "dsn": "AWS.M2.CARDDEMO.USRSEC.VSAM.RRDS",
@@ -8650,9 +8650,9 @@
     "avg_lrecl": 80,
     "max_lrecl": 80,
     "key_field": null,
-    "record_copybook": null,
-    "record_name": null,
-    "record_length": null,
+    "record_copybook": "CSUSR01Y",
+    "record_name": "SEC-USER-DATA",
+    "record_length": 80,
     "cics_files": [],
     "defined_by": "ESDSRRDS",
     "jcl_refs": [
@@ -8661,7 +8661,7 @@
      "ESDSRRDS.STEP05.OUT"
     ],
     "alternate_indexes": [],
-    "layout_verified": false
+    "layout_verified": true
    }
   ],
   "gdg": [
@@ -13721,6 +13721,16 @@
    "kind": "record-layout"
   },
   {
+   "from": "dataset:AWS.M2.CARDDEMO.USRSEC.VSAM.ESDS",
+   "to": "copybook:CSUSR01Y",
+   "kind": "record-layout"
+  },
+  {
+   "from": "dataset:AWS.M2.CARDDEMO.USRSEC.VSAM.RRDS",
+   "to": "copybook:CSUSR01Y",
+   "kind": "record-layout"
+  },
+  {
    "from": "job:CLOSEFIL",
    "to": "job:CBPAUP0J",
    "kind": "ca7-trigger",
@@ -13988,16 +13998,6 @@
    "id": "jcl-vsam-layout-mismatch",
    "item": "AWS.M2.CARDDEMO.EXPORT.DATA",
    "detail": "JCL DEFINE (CBEXPORT) KEYS(4 28) RECORDSIZE 500: no copybook field at that key position in CVEXPORT"
-  },
-  {
-   "id": "jcl-vsam-layout-mismatch",
-   "item": "AWS.M2.CARDDEMO.USRSEC.VSAM.ESDS",
-   "detail": "JCL DEFINE (ESDSRRDS) KEYS(None None) RECORDSIZE 80: no copybook with matching key/length"
-  },
-  {
-   "id": "jcl-vsam-layout-mismatch",
-   "item": "AWS.M2.CARDDEMO.USRSEC.VSAM.RRDS",
-   "detail": "JCL DEFINE (ESDSRRDS) KEYS(None None) RECORDSIZE 80: no copybook with matching key/length"
   },
   {
    "id": "unused-copybook",
