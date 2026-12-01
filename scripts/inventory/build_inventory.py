@@ -38,6 +38,8 @@ RECORD_LAYOUTS = {
 }
 
 # IBM Language Environment / CICS services that are called but are not part of the estate.
+# CICS-supplied copybooks; any other COPY target missing from app/cpy and app/cpy-bms fails --check.
+SYSTEM_COPYBOOKS = {"DFHAID", "DFHBMSCA"}
 IBM_RUNTIME = {"CEE3ABD": "LE abend", "CEEDAYS": "LE date conversion", "CEELOCT": "LE local time"}
 UTILITIES = {"IDCAMS": "VSAM access method services", "SORT": "DFSORT", "IEFBR14": "allocation no-op",
              "IEBGENER": "sequential copy", "SDSF": "operator console (CEMT open/close)", "FTP": "z/OS FTP client",
@@ -1170,6 +1172,9 @@ def check(inv):
                 errs.append("%s references unknown program %s" % (p["name"], t))
         if p["online"] and not p["cics_commands"]:
             errs.append("%s online without CICS commands" % p["name"])
+        for c in p["copybooks_system"]:
+            if c not in SYSTEM_COPYBOOKS:
+                errs.append("%s copies %s, which is neither in the repo nor a known CICS copybook" % (p["name"], c))
     callers = {c for a in inv["assembler"] for c in a["callers"]}
     if callers != {"CBACT01C", "COBSWAIT"}:
         errs.append("assembler callers %s != CBACT01C, COBSWAIT" % sorted(callers))
