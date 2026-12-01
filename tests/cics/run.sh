@@ -32,8 +32,8 @@ scenario() {
     got_msg=$(grep '^  MSG : ' <<<"$last_step" | tail -1 | cut -c9- |
         sed 's/ *$//' || true)
     local last_screen
-    last_screen=$(awk '/^SEND /{buf=""} {buf=buf $0 "\n"} END{printf "%s", buf}' \
-        <<<"$last_step")
+    last_screen=$(awk '/^SEND /{buf=""} {buf=buf $0 "\n"}
+        END{printf "%s", buf}' <<<"$last_step")
     got_row=$(grep '^  ROW : ' <<<"$last_screen" | head -1 | cut -c9- || true)
     local verdict=PASS
     if ((rc != 0)) || [[ $got_sends != "$sends" || $got_msg != "$msg" ||
@@ -54,14 +54,14 @@ U=CICS_FILE_USRSEC
 D=$root/app/data/ASCII/dailytran.txt
 S=$here/data/usrsec.txt
 E=$here/data/empty.txt
-first_tran=$(cut -c1-16 "$D" | sort | head -1)
+second_tran=$(cut -c1-16 "$D" | sort | sed -n 2p)
 
 top='You are at the top of the page...'
 bottom='You are already at the bottom of the page...'
 
 scenario "COTRN00C: search for an existing transaction ID" \
-    $T "$D" 1 "" "$first_tran" \
-    COTRN00C FIRST "ENTER=$first_tran"
+    $T "$D" 1 "" "$second_tran" \
+    COTRN00C FIRST "ENTER=$second_tran"
 scenario "COTRN00C: search past the last transaction ID" \
     $T "$D" 1 "$top" "" \
     COTRN00C FIRST ENTER=9999999999999999
