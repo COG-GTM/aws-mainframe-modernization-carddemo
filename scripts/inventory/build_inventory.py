@@ -1248,6 +1248,8 @@ def check(inv):
                     errs.append("%s.%s DD %s -> %s not inventoried" % (j["name"], st["step"], dd["dd"], dd["dsn"]))
             if not st.get("program") and not st.get("proc"):
                 errs.append("%s.%s has no program" % (j["name"], st["step"]))
+            if st.get("proc") and st["proc"] not in {p_["name"] for p_ in inv["procs"]}:
+                errs.append("%s.%s runs procedure %s, which is not in app/proc" % (j["name"], st["step"], st["proc"]))
     # every program reference is classified; asm callers are as documented
     for p in inv["programs"]:
         for t, c in p["target_classes"].items():
