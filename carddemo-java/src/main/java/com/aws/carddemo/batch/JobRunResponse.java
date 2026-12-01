@@ -23,7 +23,12 @@ public record JobRunResponse(Long executionId, String jobName, String status, St
                     s.getReadCount(), s.getWriteCount(), results);
         }).toList();
         return new JobRunResponse(e.getId(), e.getJobInstance().getJobName(), e.getStatus().name(),
-                e.getExitStatus().getExitCode(), e.getExitStatus().getExitDescription(), e.getStartTime(),
+                e.getExitStatus().getExitCode(), firstLine(e.getExitStatus().getExitDescription()), e.getStartTime(),
                 e.getEndTime(), steps);
+    }
+
+    /** Exception summary only; the stack trace stays in the server log. */
+    private static String firstLine(String description) {
+        return description == null ? null : description.lines().findFirst().orElse("");
     }
 }
