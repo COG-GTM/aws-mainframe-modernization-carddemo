@@ -1300,6 +1300,12 @@ def check(inv):
                 # relative generations need a GDG base (COMBTRAN SYSTRAN(0))
                 if dd.get("generation") and dd["dsn"] not in {g["base"] for g in inv["datasets"]["gdg"]}:
                     errs.append("%s.%s DD %s -> %s(%s) has no GDG base" % (j["name"], st["step"], dd["dd"], dd["dsn"], dd["generation"]))
+                # members of the control-card and JCL libraries must be in the repo (REPROC &CNTLLIB(REPROCT))
+                if dd.get("member") and (dd["dsn"].startswith("&") or dd["dsn"].endswith(".CNTL")) \
+                        and dd["member"] not in {c["name"] for c in inv["control_files"]}:
+                    errs.append("%s.%s DD %s member %s not in app/ctl" % (j["name"], st["step"], dd["dd"], dd["member"]))
+                if dd.get("member") and dd["dsn"].endswith(".JCL") and dd["member"] not in {x["name"] for x in inv["jobs"]}:
+                    errs.append("%s.%s DD %s member %s not in app/jcl" % (j["name"], st["step"], dd["dd"], dd["member"]))
             if not st.get("program") and not st.get("proc"):
                 errs.append("%s.%s has no program" % (j["name"], st["step"]))
             if st.get("proc") and st["proc"] not in {p_["name"] for p_ in inv["procs"]}:
