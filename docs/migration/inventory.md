@@ -429,6 +429,10 @@ Each step lists `DD=dataset(DISP)`; SYSOUT, in-stream and STEPLIB DDs are omitte
 | TRANSACT | AWS.M2.CARDDEMO.TRANSACT.VSAM.KSDS |
 | USRSEC | AWS.M2.CARDDEMO.USRSEC.VSAM.KSDS |
 
+| TD queue | Type | DD |
+|---|---|---|
+| JOBS | EXTRA | INREADER |
+
 ## Findings
 
 | Finding | Item | Detail |

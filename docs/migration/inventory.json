@@ -8668,6 +8668,14 @@
   "libraries": [
    "CARDDLIB",
    "COM2DOLL"
+  ],
+  "tdqueues": [
+   {
+    "name": "JOBS",
+    "type": "EXTRA",
+    "ddname": "INREADER",
+    "line": 499
+   }
   ]
  },
  "datasets": {

@@ -793,6 +793,9 @@ def build():
         "programs": sorted(csd_progs), "mapsets": sorted(csd_maps),
         "transactions": [{"transid": t, "program": p} for t, p in sorted(csd_txn.items())],
         "libraries": sorted(d["name"] for d in csd if d["type"] == "LIBRARY"),
+        # extrapartition queues and their DD (JOBS -> INREADER: CORPT00C job submission)
+        "tdqueues": [{"name": d["name"], "type": d["attrs"].get("TYPE"), "ddname": d["attrs"].get("DDNAME"),
+                      "line": d["line"]} for d in sorted((d for d in csd if d["type"] == "TDQUEUE"), key=lambda d: d["name"])],
     }
 
     # extensions (listed separately, out of scope per d-scope)
@@ -1219,7 +1222,8 @@ def render_md(inv):
                      inv["schedulers"]["controlm"]["job_classes"][j["job"]]] for f in inv["schedulers"]["controlm"]["folders"] for j in f["jobs"]]), ""]
     L += ["## CICS resources (`app/csd/CARDDEMO.CSD`)", "",
           md_table(["Transaction", "Program"], [[t["transid"], t["program"]] for t in inv["csd"]["transactions"]]), "",
-          md_table(["CICS file", "Dataset"], [[f["name"], f["dsn"]] for f in inv["csd"]["files"]]), ""]
+          md_table(["CICS file", "Dataset"], [[f["name"], f["dsn"]] for f in inv["csd"]["files"]]), "",
+          md_table(["TD queue", "Type", "DD"], [[q["name"], q["type"], q["ddname"]] for q in inv["csd"]["tdqueues"]]), ""]
     L += ["## Findings", "", md_table(["Finding", "Item", "Detail"], [[f["id"], f["item"], f["detail"]] for f in inv["findings"]]), ""]
     ll = inv["legacylens_crosscheck"]
     L += ["## LegacyLens cross-check", ""]
