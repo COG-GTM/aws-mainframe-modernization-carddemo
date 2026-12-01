@@ -961,6 +961,17 @@ def findings(inv, csd_progs, csd_maps, prog_names, map_names):
     for t in inv["csd"]["transactions"]:
         if t["program"] not in prog_names:
             f.append({"id": "transaction-without-program", "item": t["transid"], "detail": "starts %s (no source)" % t["program"]})
+    # SELECT ... ASSIGN TO dd with no DD in the running step (CBIMPORT CARDOUT)
+    progs = {p["name"]: p for p in inv["programs"]}
+    for j in inv["jobs"]:
+        for s in j["steps"]:
+            if s.get("program") not in progs:
+                continue
+            have = {d["dd"] for d in s["dd"]}
+            for x in progs[s["program"]]["selects"]:
+                if x["dd"] not in have:
+                    f.append({"id": "unallocated-dd", "item": "%s.%s %s" % (j["name"], s["step"], x["dd"]),
+                              "detail": "%s SELECT %s ASSIGN TO %s has no DD in this step" % (s["program"], x["file"], x["dd"])})
     # a job that redefines files but toggles a CICS file it does not touch (TRANFILE closes CXACAIX)
     csd_dsn = {x["name"]: x["dsn"] for x in inv["csd"]["files"]}
     for j in inv["jobs"]:
