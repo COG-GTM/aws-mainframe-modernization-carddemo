@@ -3,6 +3,11 @@
 ![Version](https://img.shields.io/badge/version-1.0.0-blue.svg)
 ![License](https://img.shields.io/badge/license-Apache%202.0-green.svg)
 
+
+> **Java / Spring Boot version:** a Spring Boot 3 (Java 17) migration of the core application lives in
+> [`carddemo-java/`](carddemo-java/README.md). Build with `cd carddemo-java && mvn -B verify`, then run with
+> `mvn spring-boot:run`. See that README for configuration, the REST API, batch jobs and data loading.
+
 ## Executive Summary
 CardDemo is a comprehensive mainframe application that simulates a credit card management system. Designed specifically to showcase AWS and partner technologies for mainframe migration and modernization scenarios, it provides a realistic environment for testing various modernization approaches including discovery, migration, performance testing, service enablement, and more.
 

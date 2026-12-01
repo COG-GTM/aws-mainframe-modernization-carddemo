@@ -1,0 +1,59 @@
+package com.aws.carddemo.batch;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.aws.carddemo.repository.DailyRejectRepository;
+import com.aws.carddemo.repository.TransactionRepository;
+import com.aws.carddemo.repository.UserSecurityRepository;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Map;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+
+/** Runs the migrated JCL flows end to end against the repository's VSAM sample data (app/data/ASCII). */
+@SpringBootTest(properties = {"carddemo.seed.enabled=true",
+        "spring.datasource.url=jdbc:h2:mem:batch;DB_CLOSE_DELAY=-1;MODE=PostgreSQL",
+        "carddemo.batch.output-dir=target/test-output"})
+class BatchJobsIntegrationTest {
+
+    @Autowired BatchJobService batch;
+    @Autowired TransactionRepository transactions;
+    @Autowired DailyRejectRepository rejects;
+    @Autowired UserSecurityRepository users;
+
+    @Test
+    void nightlyCyclePostsInterestsAndCreatesStatements() throws Exception {
+        assertThat(users.count()).isEqualTo(10);
+
+        JobRunResponse post = batch.run(BatchJobsConfig.POST_TRANSACTIONS, Map.of());
+        assertThat(post.status()).isEqualTo("COMPLETED");
+        assertThat(post.exitCode()).isEqualTo("COMPLETED_WITH_REJECTS");
+        Map<String, Object> results = post.steps().get(0).results();
+        assertThat(((Number) results.get("posted")).intValue() + ((Number) results.get("rejects")).intValue())
+                .isEqualTo(300);
+        assertThat(rejects.findByJobExecutionIdOrderById(post.executionId()))
+                .hasSize(((Number) results.get("rejects")).intValue())
+                .allSatisfy(r -> assertThat(r.getReasonCode()).isIn(100, 101, 102, 103));
+
+        JobRunResponse interest = batch.run(BatchJobsConfig.INTEREST_CALCULATION, Map.of("parmDate", "2022-07-01"));
+        assertThat(interest.status()).isEqualTo("COMPLETED");
+        assertThat(transactions.findById("2022-07-01000001")).isPresent();
+
+        JobRunResponse stmt = batch.run(BatchJobsConfig.STATEMENTS, Map.of());
+        assertThat(stmt.status()).isEqualTo("COMPLETED");
+        String text = Files.readString(Path.of("target/test-output/STATEMNT.PS.txt"));
+        assertThat(text).contains("START OF STATEMENT").contains("TRANSACTION SUMMARY").contains("Total EXP:");
+
+        JobRunResponse report = batch.run(BatchJobsConfig.TRANSACTION_REPORT,
+                Map.of("startDate", "2000-01-01", "endDate", "2099-12-31"));
+        assertThat(report.status()).isEqualTo("COMPLETED");
+        assertThat(Files.readString(Path.of("target/test-output/TRANREPT.txt"))).contains("Grand Total");
+
+        JobRunResponse export = batch.run(BatchJobsConfig.EXPORT, Map.of("file", "target/test-output/export.jsonl"));
+        assertThat(export.status()).isEqualTo("COMPLETED");
+        JobRunResponse imp = batch.run(BatchJobsConfig.IMPORT, Map.of("file", "target/test-output/export.jsonl"));
+        assertThat(imp.status()).isEqualTo("COMPLETED");
+    }
+}
