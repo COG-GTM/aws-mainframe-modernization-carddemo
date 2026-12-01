@@ -5,7 +5,7 @@ usage: run.py <set-dir> <out-dir> [--parm 2022071800] [--clock "2022/07/18 00:00
 
 <set-dir> holds acctdata.txt, cardxref.txt, discgrp.txt, tcatbal.txt (the app/data/ASCII
 line-sequential shape). Each is loaded into a GnuCOBOL indexed file (the VSAM KSDS, with the
-CARDXREF alternate key on the account id), CBACT04C runs through RUNCB04 with the JCL PARM and a
+CARDXREF non-unique alternate key on the account id), CBACT04C runs through RUNCB04 with the JCL PARM and a
 frozen CURRENT-DATE (COB_CURRENT_DATE), and <out-dir> receives:
   SYSTRAN       350-byte fixed records, the TRANSACT DD (AWS.M2.CARDDEMO.SYSTRAN(+1))
   ACCTDATA      300-byte fixed records, the ACCTFILE KSDS after the run, in key order
@@ -57,7 +57,7 @@ IDXUTIL = """\
                  READ SEQ-FILE AT END MOVE 'Y' TO WS-EOF
                  NOT AT END
                     WRITE IDX-REC FROM SEQ-REC
-                    IF WS-IDX-STAT NOT = '00'
+                    IF WS-IDX-STAT NOT = '00' AND NOT = '02'
                        DISPLAY 'LOAD STATUS ' WS-IDX-STAT ' ' IDX-KEY
                        MOVE 12 TO RETURN-CODE
                     END-IF
@@ -86,7 +86,8 @@ def idxutil(name, lrecl, key, alts):
         pos = off + length
     if lrecl > pos:
         lines.append(f"           05  FILLER              PIC X({lrecl - pos}).")
-    alt = "".join(f"\n               ALTERNATE RECORD KEY IS IDX-ALT{i}" for i in range(1, len(alts) + 1))
+    alt = "".join(f"\n               ALTERNATE RECORD KEY IS IDX-ALT{i} WITH DUPLICATES"
+                  for i in range(1, len(alts) + 1))
     return IDXUTIL.format(prog=f"IDX{name[:5]}", alt=alt, lrecl=lrecl, fields="\n".join(lines))
 
 
