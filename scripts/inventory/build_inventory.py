@@ -1296,6 +1296,10 @@ def check(inv):
             if st.get("program") and st["program"] not in UTILITIES and \
                     st["program"] not in {p_["name"] for p_ in inv["programs"]}:
                 errs.append("%s.%s runs %s, which is neither a core program nor a known utility" % (j["name"], st["step"], st["program"]))
+            for dd in st["dd"]:
+                # relative generations need a GDG base (COMBTRAN SYSTRAN(0))
+                if dd.get("generation") and dd["dsn"] not in {g["base"] for g in inv["datasets"]["gdg"]}:
+                    errs.append("%s.%s DD %s -> %s(%s) has no GDG base" % (j["name"], st["step"], dd["dd"], dd["dsn"], dd["generation"]))
             if not st.get("program") and not st.get("proc"):
                 errs.append("%s.%s has no program" % (j["name"], st["step"]))
             if st.get("proc") and st["proc"] not in {p_["name"] for p_ in inv["procs"]}:
