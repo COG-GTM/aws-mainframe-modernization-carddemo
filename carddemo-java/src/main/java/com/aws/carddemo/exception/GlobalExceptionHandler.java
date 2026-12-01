@@ -19,10 +19,16 @@ public class GlobalExceptionHandler {
         return body(e.getStatus(), e.getMessage());
     }
 
-    /** VSAM DUPREC on WRITE (e.g. two transactions given the same TRAN-ID concurrently). */
+    /** Duplicate key = VSAM DUPREC on WRITE (409); any other constraint, e.g. a value too long, is a 400. */
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<Map<String, Object>> handle(DataIntegrityViolationException e) {
-        return body(HttpStatus.CONFLICT, "Tran ID already exist...");
+        Throwable cause = e.getCause();
+        if (cause instanceof jakarta.persistence.EntityExistsException
+                || (cause instanceof org.hibernate.exception.ConstraintViolationException cv
+                        && cv.getKind() == org.hibernate.exception.ConstraintViolationException.ConstraintKind.UNIQUE)) {
+            return body(HttpStatus.CONFLICT, "Record already exists...");
+        }
+        return body(HttpStatus.BAD_REQUEST, "Invalid data: a value exceeds its field length or format");
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
