@@ -41,13 +41,15 @@ def statements(text):
 
 def pic_size(pic, usage):
     """Storage bytes for one PIC clause under the given USAGE (IBM Enterprise COBOL rules)."""
-    p = re.sub(r"(.)\((\d+)\)", lambda m: m.group(1) * int(m.group(2)), pic.upper())
-    digits = sum(p.count(c) for c in "9")
+    # count symbols without expanding X(n)/9(n), so an oversized repeat cannot exhaust memory
+    toks = [(c, int(r) if r else 1) for c, r in re.findall(r"(.)(?:\((\d+)\))?", pic.upper())]
+    p = "".join(c for c, _ in toks)
+    digits = sum(r for c, r in toks if c == "9")
     if usage in ("COMP-3", "COMPUTATIONAL-3", "PACKED-DECIMAL"):
         return digits // 2 + 1
     if usage in ("COMP", "COMPUTATIONAL", "COMP-4", "COMP-5", "BINARY"):
         return 2 if digits <= 4 else 4 if digits <= 9 else 8
-    n = len(re.sub(r"[SVP]", "", p))
+    n = sum(r for c, r in toks if c not in "SVP")
     n += p.count("CR") * 0 + p.count("DB") * 0
     return n
 
