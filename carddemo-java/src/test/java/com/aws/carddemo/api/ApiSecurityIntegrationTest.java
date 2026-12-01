@@ -10,7 +10,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.aws.carddemo.TestFixtures;
 import com.aws.carddemo.domain.CardXref;
 import com.aws.carddemo.domain.UserSecurity;
+import com.aws.carddemo.domain.Card;
 import com.aws.carddemo.repository.AccountRepository;
+import com.aws.carddemo.repository.CardRepository;
 import com.aws.carddemo.repository.CardXrefRepository;
 import com.aws.carddemo.repository.UserSecurityRepository;
 import java.util.UUID;
@@ -37,6 +39,7 @@ class ApiSecurityIntegrationTest {
     @Autowired AccountRepository accounts;
     @Autowired CardXrefRepository xrefs;
     @Autowired PasswordEncoder encoder;
+    @Autowired CardRepository cards;
 
     @BeforeEach
     void setUp() {
@@ -44,6 +47,13 @@ class ApiSecurityIntegrationTest {
         users.save(new UserSecurity("TUSER001", "Test", "User", encoder.encode(USER_PWD), "U"));
         accounts.save(TestFixtures.account(5, "250.00", "1000.00", "2030-01-01"));
         xrefs.save(new CardXref("4000000000000005", 50L, 5L));
+        Card card = new Card();
+        card.setCardNumber("4000000000000005");
+        card.setAccountId(5L);
+        card.setEmbossedName("Test User");
+        card.setExpirationDate("2030-01-01");
+        card.setActiveStatus("Y");
+        cards.save(card);
     }
 
     private String signon(String id, String pwd) {
@@ -110,5 +120,13 @@ class ApiSecurityIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.amountPaid").value(250.00))
                 .andExpect(jsonPath("$.currentBalance").value(0.00));
+    }
+
+    @Test
+    void exactCardSearchReturnsTheMatchOnlyOnTheFirstPage() throws Exception {
+        mvc.perform(get("/api/cards?cardNumber=4000000000000005").with(httpBasic("TUSER001", USER_PWD)))
+                .andExpect(jsonPath("$.items.length()").value(1)).andExpect(jsonPath("$.totalElements").value(1));
+        mvc.perform(get("/api/cards?cardNumber=4000000000000005&page=1").with(httpBasic("TUSER001", USER_PWD)))
+                .andExpect(jsonPath("$.items.length()").value(0)).andExpect(jsonPath("$.totalElements").value(1));
     }
 }

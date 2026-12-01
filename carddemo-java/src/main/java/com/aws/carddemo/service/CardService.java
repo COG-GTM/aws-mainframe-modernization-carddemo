@@ -39,8 +39,9 @@ public class CardService {
         Page<Card> result;
         if (card != null) {
             Card c = cards.findById(card).filter(x -> acct == null || acct.equals(x.getAccountId())).orElse(null);
-            result = new org.springframework.data.domain.PageImpl<>(c == null ? java.util.List.of()
-                    : java.util.List.of(c), pr, c == null ? 0 : 1);
+            boolean onPage = c != null && pr.getOffset() == 0;
+            result = new org.springframework.data.domain.PageImpl<>(onPage ? java.util.List.of(c)
+                    : java.util.List.of(), pr, c == null ? 0 : 1);
         } else if (acct != null) {
             result = cards.findByAccountId(acct, pr);
         } else {

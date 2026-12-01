@@ -19,10 +19,11 @@ mvn spring-boot:run                              # or: java -jar target/carddemo
 ```
 
 Run it from `carddemo-java/`: on first start it loads the VSAM sample data from `../app/data/ASCII`
-and the users from `../app/data/EBCDIC/AWS.M2.CARDDEMO.USRSEC.PS`. The legacy clear-text passwords in
-the unload are not used. If you don't set the two variables, seeded users get random passwords and you
-need to sign in with a user created through the admin API. H2 console: `http://localhost:8080/h2-console`
-(JDBC URL `jdbc:h2:mem:carddemo`).
+into empty tables, and the users from `../app/data/EBCDIC/AWS.M2.CARDDEMO.USRSEC.PS` into an empty user
+table. The legacy clear-text passwords in the unload are not used: users are only seeded when both
+variables are set (otherwise set them and restart). The H2 SQL console has no application login, so it
+is off by default; on a trusted machine add `--spring.h2.console.enabled=true` and open
+`http://localhost:8080/h2-console` (JDBC URL `jdbc:h2:mem:carddemo`).
 
 ## Run (PostgreSQL, production)
 
@@ -32,6 +33,8 @@ java -jar target/carddemo-java-1.0.0-SNAPSHOT.jar --spring.profiles.active=postg
 ```
 
 Set `carddemo.seed.enabled=false` after the first load, or point `carddemo.seed.location` at a different data set.
+HTTP Basic sends credentials with every request: serve the API over HTTPS only (TLS at the load balancer /
+ingress, or `server.ssl.*`).
 
 ## Sample data (VSAM -> relational)
 
@@ -95,9 +98,14 @@ curl -u ADMIN001:$CARDDEMO_SEED_ADMIN_PASSWORD -X POST -H 'Content-Type: applica
      -d '{"parmDate":"2022-07-01"}' localhost:8080/api/batch/jobs/interestCalculationJob
 ```
 
-Files go to `carddemo.batch.output-dir` (default `./output`). Rejected daily transactions are stored
-in `daily_reject` and the job ends with exit code `COMPLETED_WITH_REJECTS` (CBTRN02C return code 4).
-Set `carddemo.scheduler.enabled=true` to run POSTTRAN -> INTCALC -> CREASTMT on `carddemo.scheduler.cron`.
+Files go to `carddemo.batch.output-dir` (default `./output`) with owner-only permissions; export/import
+`file` names are resolved inside that directory. Each transaction report run writes a new file
+(`TRANREPT.G0001V00.txt`, ... like the GDG). Rejected daily transactions are stored in `daily_reject` and
+the job ends with exit code `COMPLETED_WITH_REJECTS` (CBTRN02C return code 4). Transactions are insert-only,
+so re-running POSTTRAN on the same file, or INTCALC with the same `parmDate`, fails (VSAM DUPREC) instead of
+posting twice. Import only inserts records that do not exist yet.
+Set `carddemo.scheduler.enabled=true` to run POSTTRAN daily on `carddemo.scheduler.cron` and INTCALC ->
+CREASTMT monthly on `carddemo.scheduler.monthly-cron` (default: last day of the month, 23:00).
 
 ## Not migrated
 

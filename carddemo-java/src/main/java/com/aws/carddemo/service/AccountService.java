@@ -127,8 +127,13 @@ public class AccountService {
             throw CardDemoException.invalid("State: is not a valid state code");
         }
         required(r.zip(), "Zip");
-        if (!CobolText.isNumeric(r.zip().trim()) || r.zip().trim().length() != 5) {
+        // 1245-EDIT-NUM-REQD with length 5: only the first 5 bytes of the X(10) ZIP must be numeric (ZIP+4 is kept).
+        String zip = r.zip().trim();
+        if (zip.length() < 5 || zip.length() > 10 || !CobolText.isNumeric(zip.substring(0, 5))) {
             throw CardDemoException.invalid("Zip must be a 5 digit number.");
+        }
+        if (!UsStateZipCodes.isValidCombo(r.stateCode(), zip)) {
+            throw CardDemoException.invalid("Invalid zip code for state");
         }
         alpha(r.city(), "City", true);
         alpha(r.countryCode(), "Country", true);
