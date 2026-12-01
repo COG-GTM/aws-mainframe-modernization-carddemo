@@ -54,6 +54,9 @@ FOLLOW_UPS = [
     ("GDG-base regression test uses a dataset absent from the inventory",
      "Point the test at an inventoried non-GDG dataset so only the GDG-base guard can fail it."),
     ("REPROC's REPRO command lives in control card REPROCT, not in-stream", "Parse IDCAMS SYSIN members from app/ctl so the REPRO direction shows in the job table."),
+    ("PARM values and in-stream parameter cards are not recorded (WAITSTEP delay, TRANREPT date filters)",
+     "Record step PARM and parameter-card text so a value edit makes `--check` fail."),
+    ("LegacyLens `fileIndex` does not list the inventory files", "Regenerate the LegacyLens index if it should serve docs/migration and scripts/inventory."),
 ]
 
 
@@ -450,7 +453,7 @@ def parse_jcl(path, procs_known):
                     cur.setdefault("tso_datasets", []).append({"dsn": d_, "role": "input" if io == "IN" else "output"})
             if instream and name == "SYSIN" and cur.get("program") == "FTP":
                 # local datasets moved by FTP (FTPJCL: PUT 'AWS.M2.CARDEMO.FTP.TEST' welcome.txt)
-                for io, a, b in re.findall(r"^\s*(PUT|GET)\s+(\S+)\s*(\S*)", "\n".join(instream).upper(), re.M):
+                for io, a, b in re.findall(r"^[ \t]*(PUT|GET)[ \t]+(\S+)[ \t]*(\S*)", "\n".join(instream).upper(), re.M):
                     d_ = (a if io == "PUT" else b).strip("'")
                     if d_:
                         cur.setdefault("tso_datasets", []).append(
