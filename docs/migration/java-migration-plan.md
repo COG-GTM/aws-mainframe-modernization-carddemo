@@ -11,8 +11,8 @@ untouched and remains the behavioral reference until the last phase.
 
 | Area | Count | Where |
 |---|---|---|
-| CICS online programs | 17 (about 12,800 lines; `COACTUPC` alone is 4,236) | `app/cbl/CO*.cbl` |
-| Batch programs and utilities | 14 (about 5,200 lines, incl. subprograms `CBSTM03B`, `CSUTLDTC`) | `app/cbl/CB*.cbl`, `COBSWAIT`, `CSUTLDTC` |
+| CICS online programs | 17 (about 12,800 non-comment lines; `COACTUPC` file alone is 4,236) | `app/cbl/CO*.cbl` |
+| Batch programs and utilities | 14 (about 5,200 non-comment lines, incl. subprograms `CBSTM03B`, `CSUTLDTC`) | `app/cbl/CB*.cbl`, `COBSWAIT`, `CSUTLDTC` |
 | Copybooks / BMS mapsets | 30 / 17 | `app/cpy`, `app/bms`, `app/cpy-bms` |
 | JCL members / procs | 38 / 2 | `app/jcl`, `app/proc` |
 | VSAM files | 10 KSDS, 3 AIX | defined in `app/jcl/*FILE.jcl`, sample data in `app/data` |
