@@ -425,6 +425,10 @@ def parse_jcl(path, procs_known):
                 # operator commands closing/opening CICS files around batch (CLOSEFIL, OPENFIL, CARDFILE ...)
                 for f_, op in re.findall(r"CEMT\s+SET\s+FIL\((\w+)\s*\)\s+(OPE|CLO)", "\n".join(instream).upper()):
                     cur.setdefault("cics_file_ops", []).append({"file": f_, "op": "open" if op == "OPE" else "close"})
+            if instream and name == "SYSTSIN":
+                # quoted datasets in TSO commands (TXT2PDF1: %TXT2PDF ... OUT 'AWS.M2.CARDDEMO.STATEMNT.PS.PDF')
+                for io, d_ in re.findall(r"\b(IN|OUT)\s+'([A-Z0-9.#@$]+)'", "\n".join(instream).upper()):
+                    cur.setdefault("tso_datasets", []).append({"dsn": d_, "role": "input" if io == "IN" else "output"})
             if instream and (cur.get("program") == "IDCAMS" or (cur.get("proc") is None and name == "SYSIN")):
                 cmds = parse_idcams(instream)
                 if cmds and cur.get("program") == "IDCAMS":
@@ -661,6 +665,10 @@ def build():
                     ref = "%s.%s.%s=" % (j["name"], s["step"], k)
                     if ref not in dsn_users[d2]:
                         dsn_users[d2].append(ref)
+            for t_ in s.get("tso_datasets", []):
+                ref = "%s.%s.SYSTSIN-%s" % (j["name"], s["step"], "OUT" if t_["role"] == "output" else "IN")
+                if ref not in dsn_users[t_["dsn"]]:
+                    dsn_users[t_["dsn"]].append(ref)
             for op in s.get("cics_file_ops", []):
                 d2 = csd_files.get(op["file"], {}).get("attrs", {}).get("DSNAME")
                 ref = "%s.%s.CEMT-%s" % (j["name"], s["step"], op["op"].upper())
@@ -918,6 +926,8 @@ def build():
                 E(jid, "dataset:" + (csd_dsn.get(op["file"]) or op["file"]), "cics-" + op["op"], "%s CEMT FIL(%s)" % (s["step"], op["file"]))
             for m in s.get("submits", []):
                 E(jid, "job:" + m, "submits", s["step"] + " INTRDR")
+            for t_ in s.get("tso_datasets", []):
+                E(jid, "dataset:" + t_["dsn"], "tso-" + t_["role"], s["step"] + " SYSTSIN")
             for c in s.get("idcams", []):
                 for d in c["datasets"]:
                     d2, _, _ = norm_dsn(d, {})
@@ -1163,6 +1173,7 @@ def render_md(inv):
             idc = [" ".join([c["verb"]] + c["datasets"] + ["RELATE:" + d for d in c.get("relates", [])]
                             + ["DD:" + d for d in c.get("dd_refs", [])]) for c in s_.get("idcams", [])]
             idc += ["CEMT %s %s" % (o_["op"], o_["file"]) for o_ in s_.get("cics_file_ops", [])]
+            idc += ["TSO %s %s" % (t_["role"], t_["dsn"]) for t_ in s_.get("tso_datasets", [])]
             idc += ["submits %s via INTRDR" % m for m in s_.get("submits", [])]
             rows.append([j["name"] if k == 0 else "", ", ".join(j.get("scheduled_in", [])) if k == 0 else "", s_["step"],
                          s_.get("program") or ("PROC " + s_["proc"] if s_.get("proc") else None), "; ".join(dds), "; ".join(idc)])

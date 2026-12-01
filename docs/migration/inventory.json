@@ -20,9 +20,9 @@
   "vsam_paths": 3,
   "vsam_jcl_only": 5,
   "gdg_bases": 10,
-  "other_datasets": 49,
+  "other_datasets": 50,
   "cics_transactions": 18,
-  "edges": 797
+  "edges": 798
  },
  "platform": {
   "os": {
@@ -8032,6 +8032,12 @@
        "line": 37,
        "instream": 2
       }
+     ],
+     "tso_datasets": [
+      {
+       "dsn": "AWS.M2.CARDDEMO.STATEMNT.PS.PDF",
+       "role": "output"
+      }
      ]
     }
    ],
@@ -9537,6 +9543,15 @@
      "CREASTMT.STEP030.STMTFILE",
      "CREASTMT.STEP040.STMTFILE",
      "TXT2PDF1.TXT2PDF.INDD"
+    ]
+   },
+   {
+    "dsn": "AWS.M2.CARDDEMO.STATEMNT.PS.PDF",
+    "kind": "sequential",
+    "source": "JCL",
+    "sample_data": null,
+    "jcl_refs": [
+     "TXT2PDF1.TXT2PDF.SYSTSIN-OUT"
     ]
    },
    {
@@ -13973,6 +13988,12 @@
    "to": "dataset:AWS.M2.CARDDEMO.STATEMNT.PS",
    "kind": "dd",
    "via": "TXT2PDF.INDD"
+  },
+  {
+   "from": "job:TXT2PDF1",
+   "to": "dataset:AWS.M2.CARDDEMO.STATEMNT.PS.PDF",
+   "kind": "tso-output",
+   "via": "TXT2PDF SYSTSIN"
   },
   {
    "from": "job:WAITSTEP",
