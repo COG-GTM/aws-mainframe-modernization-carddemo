@@ -22,7 +22,7 @@
   "gdg_bases": 10,
   "other_datasets": 49,
   "cics_transactions": 18,
-  "edges": 794
+  "edges": 797
  },
  "platform": {
   "os": {
@@ -9424,7 +9424,11 @@
     "kind": "library",
     "source": "LISTCAT",
     "sample_data": null,
-    "jcl_refs": []
+    "jcl_refs": [
+     "PRTCATBL.JCLLIB",
+     "TRANBKP.JCLLIB",
+     "TRANREPT.JCLLIB"
+    ]
    },
    {
     "dsn": "AWS.M2.CARDDEMO.REXX.UTIL",
@@ -13175,6 +13179,11 @@
   },
   {
    "from": "job:PRTCATBL",
+   "to": "dataset:AWS.M2.CARDDEMO.PROC",
+   "kind": "jcllib"
+  },
+  {
+   "from": "job:PRTCATBL",
    "to": "utility:IEFBR14",
    "kind": "runs",
    "via": "DELDEF"
@@ -13412,6 +13421,11 @@
    "to": "dataset:AWS.M2.CARDDEMO.TCATBALF.VSAM.KSDS",
    "kind": "dd",
    "via": "STEP15.TCATBALV"
+  },
+  {
+   "from": "job:TRANBKP",
+   "to": "dataset:AWS.M2.CARDDEMO.PROC",
+   "kind": "jcllib"
   },
   {
    "from": "job:TRANBKP",
@@ -13700,6 +13714,11 @@
    "to": "dataset:AWS.M2.CARDDEMO.TRANSACT.VSAM.AIX",
    "kind": "idcams-bldindex",
    "via": "STEP30"
+  },
+  {
+   "from": "job:TRANREPT",
+   "to": "dataset:AWS.M2.CARDDEMO.PROC",
+   "kind": "jcllib"
   },
   {
    "from": "job:TRANREPT",

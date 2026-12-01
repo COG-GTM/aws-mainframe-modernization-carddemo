@@ -635,6 +635,10 @@ def build():
                     idcams_defs.setdefault(c["datasets"][0], {**c, "job": j["name"]})
     dsn_users = collections.defaultdict(list)
     for j in jobs + procs:
+        for lib in j.get("jcllib", []):
+            d2, _, _ = norm_dsn(lib)
+            if d2 and "%s.JCLLIB" % j["name"] not in dsn_users[d2]:
+                dsn_users[d2].append("%s.JCLLIB" % j["name"])
         for s in j["steps"]:
             for dd in s["dd"]:
                 if dd.get("dsn") and not dd.get("temporary_or_symbolic"):
@@ -854,6 +858,10 @@ def build():
             E("mapset:" + m["name"], "mapcopybook:" + m["name"], "generates")
     for j in jobs + procs:
         jid = ("job:" if j in jobs else "proc:") + j["name"]
+        for lib in j.get("jcllib", []):
+            d2, _, _ = norm_dsn(lib)
+            if d2:
+                E(jid, "dataset:" + d2, "jcllib")
         for s in j["steps"]:
             tgt = s.get("program")
             if tgt:
