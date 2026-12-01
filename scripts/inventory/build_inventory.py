@@ -632,7 +632,10 @@ def build():
         for s in j["steps"]:
             for c in s.get("idcams", []):
                 if c["verb"] == "DEFINE" and c["datasets"]:
-                    idcams_defs.setdefault(c["datasets"][0], {**c, "job": j["name"]})
+                    # every defining job (TRANFILE and TRANIDX both define TRANSACT.VSAM.AIX)
+                    d = idcams_defs.setdefault(c["datasets"][0], {**c, "job": j["name"]})
+                    if j["name"] not in d["job"].split(", "):
+                        d["job"] += ", " + j["name"]
     dsn_users = collections.defaultdict(list)
     for j in jobs + procs:
         for lib in j.get("jcllib", []):

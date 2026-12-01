@@ -8846,7 +8846,7 @@
     "cics_files": [
      "TRANSACT"
     ],
-    "defined_by": "TRANBKP",
+    "defined_by": "TRANBKP, TRANFILE",
     "jcl_refs": [
      "CBEXPORT.STEP02.TRANSACT",
      "COMBTRAN.STEP10.TRANVSAM",
@@ -8874,7 +8874,7 @@
       "unique": false,
       "path": "AWS.M2.CARDDEMO.TRANSACT.VSAM.AIX.PATH",
       "cics_files": [],
-      "defined_by": "TRANFILE",
+      "defined_by": "TRANFILE, TRANIDX",
       "jcl_refs": [
        "TRANBKP.STEP05.IDCAMS-DELETE",
        "TRANFILE.STEP05.IDCAMS-DELETE",
@@ -9098,7 +9098,7 @@
    {
     "base": "AWS.M2.CARDDEMO.TRANREPT",
     "generations_in_listcat": 5,
-    "defined_by": "DEFGDGB",
+    "defined_by": "DEFGDGB, REPTFILE",
     "jcl_refs": [
      "DEFGDGB.STEP05.IDCAMS-DEFINE",
      "REPTFILE.STEP05.IDCAMS-DEFINE",
