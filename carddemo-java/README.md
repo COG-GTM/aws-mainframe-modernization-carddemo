@@ -93,7 +93,8 @@ Errors return `{"status","message"}` with the original screen message, e.g. `You
 | READACCT/READCARD/READXREF/READCUST | `masterFileListingJob` | - |
 
 ```bash
-curl -u ADMIN001:$CARDDEMO_SEED_ADMIN_PASSWORD -X POST localhost:8080/api/batch/jobs/postTransactionsJob
+curl -u ADMIN001:$CARDDEMO_SEED_ADMIN_PASSWORD -X POST -H 'Content-Type: application/json' -d '{}' \
+     localhost:8080/api/batch/jobs/postTransactionsJob   # JSON body required ({} = defaults)
 curl -u ADMIN001:$CARDDEMO_SEED_ADMIN_PASSWORD -X POST -H 'Content-Type: application/json' \
      -d '{"parmDate":"2022-07-01"}' localhost:8080/api/batch/jobs/interestCalculationJob
 ```

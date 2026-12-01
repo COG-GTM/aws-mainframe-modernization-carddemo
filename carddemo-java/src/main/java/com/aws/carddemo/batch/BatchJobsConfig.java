@@ -32,7 +32,7 @@ import org.springframework.batch.repeat.RepeatStatus;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.core.io.ResourceLoader;
+import org.springframework.core.io.FileSystemResource;
 import org.springframework.transaction.PlatformTransactionManager;
 
 /** JCL job streams re-expressed as Spring Batch jobs. */
@@ -66,17 +66,17 @@ public class BatchJobsConfig {
     @Bean
     @StepScope
     public ListItemReader<Transaction> dailyTransactionReader(
-            ResourceLoader resourceLoader,
             @Value("#{jobParameters['inputFile']}") String inputFile,
             @Value("#{jobParameters['format']}") String format) throws IOException {
         String location = inputFile == null || inputFile.isBlank() ? props.dailyTransactionFile() : inputFile;
-        if (location.matches("^[A-Za-z][A-Za-z0-9+.-]+:.*") && !location.startsWith("file:")
-                && !location.startsWith("classpath:")) {
+        // Only local paths: a file: URL with a host could otherwise be fetched remotely.
+        String path = location.startsWith("file:") ? location.substring("file:".length()) : location;
+        if (path.startsWith("//") || path.matches("^[A-Za-z][A-Za-z0-9+.-]+:.*")) {
             throw new IllegalArgumentException("inputFile must be a local file path: " + location);
         }
         RecordFormat fmt = format == null || format.isBlank() ? RecordFormat.ASCII
                 : RecordFormat.valueOf(format.toUpperCase());
-        List<Transaction> records = RecordFileReader.read(resourceLoader.getResource(location), fmt,
+        List<Transaction> records = RecordFileReader.read(new FileSystemResource(path), fmt,
                 CopybookParsers.TRAN_LEN).stream().map(CopybookParsers::transaction).toList();
         return new ListItemReader<>(records);
     }

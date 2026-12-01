@@ -42,6 +42,16 @@ public final class PrivateFiles {
         if (!resolved.startsWith(base) || resolved.equals(base)) {
             throw new IllegalArgumentException("File must be inside " + base + ": " + name);
         }
+        try {
+            // Symbolic links must not lead outside the base directory either.
+            Files.createDirectories(resolved.getParent());
+            Path realBase = base.toRealPath();
+            if (!resolved.getParent().toRealPath().startsWith(realBase) || Files.isSymbolicLink(resolved)) {
+                throw new IllegalArgumentException("File must be inside " + base + ": " + name);
+            }
+        } catch (IOException e) {
+            throw new IllegalArgumentException("Invalid file: " + name, e);
+        }
         return resolved;
     }
 }
