@@ -600,6 +600,7 @@
                WHEN DFHRESP(NOTFND)
                    MOVE 'Y'     TO WS-ERR-FLG
                    SET USER-SEC-EOF TO TRUE
+                   SET NEXT-PAGE-NO TO TRUE
                    MOVE 'You are at the top of the page...' TO
                                    WS-MESSAGE
                    MOVE -1       TO USRIDINL OF COUSR0AI
