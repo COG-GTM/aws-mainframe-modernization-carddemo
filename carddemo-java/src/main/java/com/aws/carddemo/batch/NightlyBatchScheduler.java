@@ -35,6 +35,13 @@ public class NightlyBatchScheduler {
 
     @Scheduled(cron = "${carddemo.scheduler.monthly-cron}")
     public void runMonthlyCycle() throws Exception {
+        // Control-M: the month-end close waits for a successful POSTTRAN.
+        String posting = batch.lastStatus(BatchJobsConfig.POST_TRANSACTIONS);
+        if (posting != null && !"COMPLETED".equals(posting)) {
+            log.warn("Skipping month-end interest/statements: last {} ended {}", BatchJobsConfig.POST_TRANSACTIONS,
+                    posting);
+            return;
+        }
         JobRunResponse interest = batch.run(BatchJobsConfig.INTEREST_CALCULATION,
                 Map.of("parmDate", LocalDate.now(clock).toString()));
         log.info("{} finished: {}", interest.jobName(), interest.exitCode());

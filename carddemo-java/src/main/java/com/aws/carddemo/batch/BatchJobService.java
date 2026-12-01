@@ -62,4 +62,11 @@ public class BatchJobService {
         }
         return JobRunResponse.of(e);
     }
+
+    /** Status of the most recent execution of a job, or null if it never ran. */
+    public String lastStatus(String jobName) {
+        var instance = jobExplorer.getLastJobInstance(jobName);
+        JobExecution last = instance == null ? null : jobExplorer.getLastJobExecution(instance);
+        return last == null ? null : last.getStatus().name();
+    }
 }
