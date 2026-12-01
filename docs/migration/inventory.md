@@ -354,25 +354,25 @@ Each step lists `DD=dataset(DISP)`; SYSOUT, in-stream and STEPLIB DDs are omitte
 
 ### CA-7 (`app/scheduler/CardDemo.ca7`)
 
-| Job | Triggers | Class |
-|---|---|---|
-| CLOSEFIL | CBPAUP0J (SCHID 030), TRANTYPE (SCHID 030), READACCT (SCHID 030), CREASTMT (SCHID 030), PRTCATBL (SCHID 031) | core |
-| CBPAUP0J | POSTTRAN (SCHID 030) | extension:app-authorization-ims-db2-mq |
-| POSTTRAN | WAITSTEP (SCHID 030) | core |
-| WAITSTEP | OPENFIL (SCHID 030), CLOSEFIL1 (SCHID 031), CLOSEFIL2 (SCHID 032), CLOSEFIL (SCHID 030), OPENFIL (SCHID 031) | core |
-| OPENFIL | CLOSEFIL (SCHID 031) | core |
-| TRANTYPE | WAITSTEP (SCHID 030) | core |
-| CLOSEFIL1 | TRANCATG (SCHID 031) | not in repo |
-| CLOSEFIL2 | TCATBALF (SCHID 032) | not in repo |
-| TRANCATG | WAITSTEP (SCHID 031) | core |
-| TCATBALF | WAITSTEP (SCHID 032) | core |
-| READACCT | READCARD (SCHID 030) | core |
-| READCARD | READCUST (SCHID 030) | core |
-| READCUST | READXREF (SCHID 030) | core |
-| READXREF | WAITSTEP (SCHID 030) | core |
-| CREASTMT | TXT2PDF1 (SCHID 030) | core |
-| TXT2PDF1 | WAITSTEP (SCHID 030) | core |
-| PRTCATBL | WAITSTEP (SCHID 031) | core |
+| Job | Member | Triggers | Class |
+|---|---|---|---|
+| CLOSEFIL | CLOSEFIL | CBPAUP0J (SCHID 030), TRANTYPE (SCHID 030), READACCT (SCHID 030), CREASTMT (SCHID 030), PRTCATBL (SCHID 031) | core |
+| CBPAUP0J | CBPAUP0J | POSTTRAN (SCHID 030) | extension:app-authorization-ims-db2-mq |
+| POSTTRAN | POSTTRAN | WAITSTEP (SCHID 030) | core |
+| WAITSTEP | WAITSTEP | OPENFIL (SCHID 030), CLOSEFIL1 (SCHID 031), CLOSEFIL2 (SCHID 032), CLOSEFIL (SCHID 030), OPENFIL (SCHID 031) | core |
+| OPENFIL | OPENFIL | CLOSEFIL (SCHID 031) | core |
+| TRANTYPE | TRANTYPE | WAITSTEP (SCHID 030) | core |
+| CLOSEFIL1 | CLOSEFIL | TRANCATG (SCHID 031) | core |
+| CLOSEFIL2 | CLOSEFIL | TCATBALF (SCHID 032) | core |
+| TRANCATG | TRANCATG | WAITSTEP (SCHID 031) | core |
+| TCATBALF | TCATBALF | WAITSTEP (SCHID 032) | core |
+| READACCT | READACCT | READCARD (SCHID 030) | core |
+| READCARD | READCARD | READCUST (SCHID 030) | core |
+| READCUST | READCUST | READXREF (SCHID 030) | core |
+| READXREF | READXREF | WAITSTEP (SCHID 030) | core |
+| CREASTMT | CREASTMT | TXT2PDF1 (SCHID 030) | core |
+| TXT2PDF1 | TXT2PDF1 | WAITSTEP (SCHID 030) | core |
+| PRTCATBL | PRTCATBL | WAITSTEP (SCHID 031) | core |
 
 ### Control-M (`app/scheduler/CardDemo.controlm`)
 
@@ -442,8 +442,6 @@ Each step lists `DD=dataset(DISP)`; SYSOUT, in-stream and STEPLIB DDs are omitte
 | jcl-vsam-layout-mismatch | AWS.M2.CARDDEMO.EXPORT.DATA | JCL DEFINE (CBEXPORT) KEYS(4 28) RECORDSIZE 500: no copybook field at that key position in CVEXPORT |
 | unused-copybook | UNUSED1Y | no COPY statement in app/cbl |
 | scheduled-job-outside-core | CA-7 CBPAUP0J | extension:app-authorization-ims-db2-mq |
-| scheduled-job-outside-core | CA-7 CLOSEFIL1 | not in repo |
-| scheduled-job-outside-core | CA-7 CLOSEFIL2 | not in repo |
 | scheduled-job-outside-core | Control-M MNTTRDB2 | extension:app-transaction-type-db2 |
 | scheduled-job-outside-core | Control-M TRANEXTR | extension:app-transaction-type-db2 |
 | unscheduled-job | ACCTFILE | not in CA-7 or Control-M (run on demand) |

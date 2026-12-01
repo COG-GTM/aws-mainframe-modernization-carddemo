@@ -414,8 +414,13 @@ def parse_jcl(path, procs_known):
 # ---------------------------------------------------------------- schedulers
 def parse_ca7(path):
     text = read(path)
-    jobs, triggers, cur, in_trig = [], [], None, False
+    jobs, triggers, members, cur, in_trig = [], [], {}, None, False
     for line in text.splitlines():
+        # LJOB detail row: JOB NAME, JCL ID, JCL MEMBER, SYSTEM ... (CLOSEFIL1/CLOSEFIL2 run member CLOSEFIL)
+        m = re.match(r"\s(\w+)\s+\d{3}\s+(\w+)\s+\w+\s+\d{3}\s", line)
+        if m and cur and m.group(1) == cur:
+            members.setdefault(cur, m.group(2))
+            continue
         m = re.search(r"LJOB,JOB=(\w+)", line)
         if m:
             cur, in_trig = m.group(1), False
@@ -432,7 +437,7 @@ def parse_ca7(path):
             t = {"from": cur, "to": m.group(1), "schid": m.group(2)}
             if t not in triggers:
                 triggers.append(t)
-    return {"file": rel(path), "jobs": jobs, "triggers": triggers}
+    return {"file": rel(path), "jobs": jobs, "members": {j: members.get(j, j) for j in jobs}, "triggers": triggers}
 
 
 def parse_controlm(path):
@@ -711,10 +716,10 @@ def build():
 
     def job_class(n):
         return "core" if n in job_names else ("extension:" + ext_jobs[n]) if n in ext_jobs else "not in repo"
-    ca7["job_classes"] = {n: job_class(n) for n in ca7["jobs"]}
+    ca7["job_classes"] = {n: job_class(ca7["members"][n]) for n in ca7["jobs"]}
     ctm["job_classes"] = {j["job"]: job_class(j["member"]) for f in ctm["folders"] for j in f["jobs"]}
     for j in jobs:
-        j["scheduled_in"] = sorted(({"CA-7"} if j["name"] in ca7["jobs"] else set()) |
+        j["scheduled_in"] = sorted(({"CA-7"} if j["name"] in ca7["members"].values() else set()) |
                                    ({"Control-M"} if j["name"] in ctm["job_classes"] else set()))
     ctl = [{"name": stem(p), "file": rel(p), "loc": loc(read(p)),
             "used_by": sorted({"%s.%s" % (j["name"], s["step"]) for j in procs + jobs for s in j["steps"]
@@ -862,7 +867,8 @@ def build():
         if v["record_copybook"]:
             E("dataset:" + v["dsn"], "copybook:" + v["record_copybook"], "record-layout")
     for t in ca7["triggers"]:
-        E("job:" + t["from"], "job:" + t["to"], "ca7-trigger", "SCHID=" + t["schid"])
+        E("job:" + ca7["members"].get(t["from"], t["from"]), "job:" + ca7["members"].get(t["to"], t["to"]),
+          "ca7-trigger", "SCHID=%s %s->%s" % (t["schid"], t["from"], t["to"]))
     for d in ctm["dependencies"]:
         E("job:" + d["from"], "job:" + d["to"], "controlm-condition", d["condition"])
     for a in asm:
@@ -1061,7 +1067,7 @@ def render_md(inv):
             rows.append([j["name"], "", "", "", "", ""])
     L.append(md_table(["Job", "Scheduled", "Step", "Program", "DD bindings", "IDCAMS"], rows))
     L += ["", "## Schedules", "", "### CA-7 (`app/scheduler/CardDemo.ca7`)", "",
-          md_table(["Job", "Triggers", "Class"], [[n, ", ".join("%s (SCHID %s)" % (t["to"], t["schid"]) for t in inv["schedulers"]["ca7"]["triggers"] if t["from"] == n),
+          md_table(["Job", "Member", "Triggers", "Class"], [[n, inv["schedulers"]["ca7"]["members"][n], ", ".join("%s (SCHID %s)" % (t["to"], t["schid"]) for t in inv["schedulers"]["ca7"]["triggers"] if t["from"] == n),
                                                    inv["schedulers"]["ca7"]["job_classes"][n]] for n in inv["schedulers"]["ca7"]["jobs"]]), "",
           "### Control-M (`app/scheduler/CardDemo.controlm`)", "",
           md_table(["Folder", "Days", "Job", "Waits for", "Class"],
