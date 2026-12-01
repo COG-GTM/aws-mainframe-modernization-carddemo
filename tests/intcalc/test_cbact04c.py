@@ -56,7 +56,9 @@ class LastAccountTest(unittest.TestCase):
     ]
 
     def run_intcalc(self, tcatbal):
-        tmp = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        workdir = tempfile.TemporaryDirectory()
+        self.addCleanup(workdir.cleanup)
+        tmp = Path(workdir.name)
         (tmp / "acctdata.txt").write_text(
             "".join(account(a, *v) + "\n" for a, v in self.ACCOUNTS.items()))
         (tmp / "cardxref.txt").write_text(
