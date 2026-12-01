@@ -87,6 +87,21 @@ class Inventory(unittest.TestCase):
         self.assertEqual(v["AWS.M2.CARDDEMO.CARDXREF.VSAM.KSDS"]["alternate_indexes"][0]["key_field"], "XREF-ACCT-ID")
         self.assertEqual(v["AWS.M2.CARDDEMO.TRANSACT.VSAM.KSDS"]["alternate_indexes"][0]["key_field"], "TRAN-PROC-TS")
 
+    def test_unknown_system_copybook_fails_check(self):
+        import copy
+        inv = copy.deepcopy(self.inv)
+        inv["programs"][0]["copybooks_system"].append("CVGONE01Y")
+        self.assertTrue(any("CVGONE01Y" in e for e in bi.check(inv)))
+
+    def test_jcl_side_dependencies(self):
+        edges = {(e["from"], e["to"], e["kind"]) for e in self.inv["edges"]}
+        self.assertIn(("job:CLOSEFIL", "dataset:AWS.M2.CARDDEMO.ACCTDATA.VSAM.KSDS", "cics-close"), edges)
+        self.assertIn(("job:INTRDRJ1", "job:INTRDRJ2", "submits"), edges)
+        self.assertIn(("job:TRANBKP", "dataset:AWS.M2.CARDDEMO.CNTL", "proc-parm"), edges)
+        self.assertIn(("job:PRTCATBL", "dataset:AWS.M2.CARDDEMO.PROC", "jcllib"), edges)
+        f = [x for x in self.inv["findings"] if x["item"] == "INTRDRJ2"]
+        self.assertIn("internal reader", f[0]["detail"])
+
     def test_outputs_are_current(self):
         self.assertEqual(bi.read(bi.OUT_JSON).replace("\r\n", "\n"), bi.dump_json(self.inv))
         self.assertEqual(bi.read(bi.OUT_MD).replace("\r\n", "\n"), bi.render_md(self.inv))
