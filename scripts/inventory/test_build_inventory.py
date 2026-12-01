@@ -158,6 +158,7 @@ class Inventory(unittest.TestCase):
         refs = [r for k in ("other", "gdg", "vsam") for d in self.inv["datasets"][k] for r in d["jcl_refs"] if r.endswith("SORTIN")]
         self.assertIn("TRANREPT.PRC.STEP05R.SORTIN", refs)
         self.assertIn("TRANREPT.STEP05R.SORTIN", refs)
+        self.assertIn(("job:FTPJCL", "dataset:AWS.M2.CARDEMO.FTP.TEST", "ftp-input"), edges)
         inv = copy.deepcopy(self.inv)
         dd = [d for j in inv["jobs"] if j["name"] == "COMBTRAN" for s in j["steps"] for d in s["dd"] if d.get("generation") == "0"][0]
         dd["dsn"] = "AWS.M2.CARDDEMO.SYSTRNX"

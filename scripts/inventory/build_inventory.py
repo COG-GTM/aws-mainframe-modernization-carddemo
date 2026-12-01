@@ -53,6 +53,7 @@ FOLLOW_UPS = [
     ("CBADMCDJ transactions have no `starts` edge", "Link DFHCSDUP DEFINE TRANSACTION ... PROGRAM(...) like the standalone CSD (CCDM, CCT1-CCT4)."),
     ("GDG-base regression test uses a dataset absent from the inventory",
      "Point the test at an inventoried non-GDG dataset so only the GDG-base guard can fail it."),
+    ("REPROC's REPRO command lives in control card REPROCT, not in-stream", "Parse IDCAMS SYSIN members from app/ctl so the REPRO direction shows in the job table."),
 ]
 
 
@@ -447,6 +448,13 @@ def parse_jcl(path, procs_known):
                 # quoted datasets in TSO commands (TXT2PDF1: %TXT2PDF ... OUT 'AWS.M2.CARDDEMO.STATEMNT.PS.PDF')
                 for io, d_ in re.findall(r"\b(IN|OUT)\s+'([A-Z0-9.#@$]+)'", "\n".join(instream).upper()):
                     cur.setdefault("tso_datasets", []).append({"dsn": d_, "role": "input" if io == "IN" else "output"})
+            if instream and name == "SYSIN" and cur.get("program") == "FTP":
+                # local datasets moved by FTP (FTPJCL: PUT 'AWS.M2.CARDEMO.FTP.TEST' welcome.txt)
+                for io, a, b in re.findall(r"^\s*(PUT|GET)\s+(\S+)\s*(\S*)", "\n".join(instream).upper(), re.M):
+                    d_ = (a if io == "PUT" else b).strip("'")
+                    if d_:
+                        cur.setdefault("tso_datasets", []).append(
+                            {"dsn": d_, "role": "input" if io == "PUT" else "output", "via": "FTP", "dd": "SYSIN"})
             if instream and (cur.get("program") == "IDCAMS" or (cur.get("proc") is None and name == "SYSIN")):
                 cmds = parse_idcams(instream)
                 if cmds and cur.get("program") == "IDCAMS":
@@ -686,7 +694,7 @@ def build():
                     if ref not in dsn_users[d2]:
                         dsn_users[d2].append(ref)
             for t_ in s.get("tso_datasets", []):
-                ref = "%s.%s.SYSTSIN-%s" % (own, s["step"], "OUT" if t_["role"] == "output" else "IN")
+                ref = "%s.%s.%s-%s" % (own, s["step"], t_.get("dd", "SYSTSIN"), "OUT" if t_["role"] == "output" else "IN")
                 if ref not in dsn_users[t_["dsn"]]:
                     dsn_users[t_["dsn"]].append(ref)
             for op in s.get("cics_file_ops", []):
@@ -950,7 +958,7 @@ def build():
             for m in s.get("submits", []):
                 E(jid, "job:" + m, "submits", s["step"] + " INTRDR")
             for t_ in s.get("tso_datasets", []):
-                E(jid, "dataset:" + t_["dsn"], "tso-" + t_["role"], s["step"] + " SYSTSIN")
+                E(jid, "dataset:" + t_["dsn"], t_.get("via", "TSO").lower() + "-" + t_["role"], s["step"] + " " + t_.get("dd", "SYSTSIN"))
             for c_ in s.get("csd_defines", []):
                 kind = {"PROGRAM": "program", "MAPSET": "mapset", "TRANSACTION": "transaction"}.get(c_["type"], "csd-" + c_["type"].lower())
                 E(jid, "%s:%s" % (kind, c_["name"]), "csd-define", s["step"])
@@ -1225,7 +1233,7 @@ def render_md(inv):
             idc = [" ".join([c["verb"]] + c["datasets"] + ["RELATE:" + d for d in c.get("relates", [])]
                             + ["DD:" + d for d in c.get("dd_refs", [])]) for c in s_.get("idcams", [])]
             idc += ["CEMT %s %s" % (o_["op"], o_["file"]) for o_ in s_.get("cics_file_ops", [])]
-            idc += ["TSO %s %s" % (t_["role"], t_["dsn"]) for t_ in s_.get("tso_datasets", [])]
+            idc += ["%s %s %s" % (t_.get("via", "TSO"), t_["role"], t_["dsn"]) for t_ in s_.get("tso_datasets", [])]
             if s_.get("csd_defines"):
                 idc += ["CSD DEFINE " + ", ".join("%s %d" % (t, n) for t, n in sorted(collections.Counter(
                     c_["type"] for c_ in s_["csd_defines"]).items()))]

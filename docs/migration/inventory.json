@@ -22,7 +22,7 @@
   "gdg_bases": 10,
   "other_datasets": 50,
   "cics_transactions": 18,
-  "edges": 835
+  "edges": 836
  },
  "platform": {
   "os": {
@@ -6694,6 +6694,14 @@
        "line": 32,
        "instream": 9
       }
+     ],
+     "tso_datasets": [
+      {
+       "dsn": "AWS.M2.CARDEMO.FTP.TEST",
+       "role": "input",
+       "via": "FTP",
+       "dd": "SYSIN"
+      }
      ]
     }
    ],
@@ -10053,6 +10061,7 @@
     "source": "JCL",
     "sample_data": null,
     "jcl_refs": [
+     "FTPJCL.STEP1.SYSIN-IN",
      "INTRDRJ1.IDCAMS.IN"
     ]
    },
@@ -13658,6 +13667,12 @@
    "to": "utility:FTP",
    "kind": "runs",
    "via": "STEP1"
+  },
+  {
+   "from": "job:FTPJCL",
+   "to": "dataset:AWS.M2.CARDEMO.FTP.TEST",
+   "kind": "ftp-input",
+   "via": "STEP1 SYSIN"
   },
   {
    "from": "job:INTCALC",
