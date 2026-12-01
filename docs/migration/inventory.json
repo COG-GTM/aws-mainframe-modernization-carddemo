@@ -14609,6 +14609,16 @@
    "detail": "starts COCRDSEC (no source)"
   },
   {
+   "id": "cemt-file-outside-job",
+   "item": "TRANFILE CXACAIX",
+   "detail": "CLCIFIL CEMT close CXACAIX (AWS.M2.CARDDEMO.CARDXREF.VSAM.AIX.PATH) but no IDCAMS step in the job touches that dataset"
+  },
+  {
+   "id": "cemt-file-outside-job",
+   "item": "TRANFILE CXACAIX",
+   "detail": "OPCIFIL CEMT open CXACAIX (AWS.M2.CARDDEMO.CARDXREF.VSAM.AIX.PATH) but no IDCAMS step in the job touches that dataset"
+  },
+  {
    "id": "batch-program-without-job",
    "item": "CBTRN01C",
    "detail": "no JCL in app/jcl runs it"

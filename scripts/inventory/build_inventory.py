@@ -958,6 +958,18 @@ def findings(inv, csd_progs, csd_maps, prog_names, map_names):
     for t in inv["csd"]["transactions"]:
         if t["program"] not in prog_names:
             f.append({"id": "transaction-without-program", "item": t["transid"], "detail": "starts %s (no source)" % t["program"]})
+    # a job that redefines files but toggles a CICS file it does not touch (TRANFILE closes CXACAIX)
+    csd_dsn = {x["name"]: x["dsn"] for x in inv["csd"]["files"]}
+    for j in inv["jobs"]:
+        touched = {d for s in j["steps"] for c in s.get("idcams", []) for d in c["datasets"]}
+        if not touched:
+            continue
+        for s in j["steps"]:
+            for op in s.get("cics_file_ops", []):
+                if csd_dsn.get(op["file"]) not in touched:
+                    f.append({"id": "cemt-file-outside-job", "item": "%s %s" % (j["name"], op["file"]),
+                              "detail": "%s CEMT %s %s (%s) but no IDCAMS step in the job touches that dataset"
+                                        % (s["step"], op["op"], op["file"], csd_dsn.get(op["file"]))})
     for p in inv["programs"]:
         for t, c in p["target_classes"].items():
             if c.startswith("extension:") or c == "missing":
