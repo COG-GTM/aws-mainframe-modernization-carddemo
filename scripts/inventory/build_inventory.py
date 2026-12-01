@@ -564,7 +564,7 @@ def build():
         p["run_by_jobs"] = sorted(set(runs.get(p["name"], [])))
         p["called_by"] = sorted(called_by.get(p["name"], []))
         # XCTL PROGRAM(CDEMO-TO-PROGRAM) after MOVE CDEMO-FROM-PROGRAM TO CDEMO-TO-PROGRAM returns to whoever XCTLed here
-        p["returns_to"] = sorted(xctl_by.get(p["name"], set()) - set(p["xctl"])) if p["returns_to_caller"] else []
+        p["returns_to"] = sorted(xctl_by.get(p["name"], set())) if p["returns_to_caller"] else []
         p["target_classes"] = {t: classify_target(t) for t in p["calls"] + p["xctl"] + p["link"]}
         p["csd_defined"] = p["name"] in csd_progs
         p["copybooks_repo"] = [c for c in p["copybooks"] if c in cpy_files]

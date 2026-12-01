@@ -22,7 +22,7 @@
   "gdg_bases": 10,
   "other_datasets": 49,
   "cics_transactions": 18,
-  "edges": 763
+  "edges": 773
  },
  "platform": {
   "os": {
@@ -1323,7 +1323,9 @@
    "called_by": [
     "COMEN01C"
    ],
-   "returns_to": [],
+   "returns_to": [
+    "COMEN01C"
+   ],
    "target_classes": {
     "COMEN01C": "core"
    },
@@ -1458,7 +1460,9 @@
    "called_by": [
     "COMEN01C"
    ],
-   "returns_to": [],
+   "returns_to": [
+    "COMEN01C"
+   ],
    "target_classes": {
     "COMEN01C": "core"
    },
@@ -1672,7 +1676,9 @@
    "called_by": [
     "COMEN01C"
    ],
-   "returns_to": [],
+   "returns_to": [
+    "COMEN01C"
+   ],
    "target_classes": {
     "COSGN00C": "core",
     "COMEN01C": "core"
@@ -1967,7 +1973,8 @@
     "COMEN01C"
    ],
    "returns_to": [
-    "COCRDLIC"
+    "COCRDLIC",
+    "COMEN01C"
    ],
    "target_classes": {
     "COMEN01C": "core"
@@ -2107,7 +2114,8 @@
     "COMEN01C"
    ],
    "returns_to": [
-    "COCRDLIC"
+    "COCRDLIC",
+    "COMEN01C"
    ],
    "target_classes": {
     "COMEN01C": "core"
@@ -2609,7 +2617,10 @@
     "COMEN01C",
     "COTRN00C"
    ],
-   "returns_to": [],
+   "returns_to": [
+    "COMEN01C",
+    "COTRN00C"
+   ],
    "target_classes": {
     "COSGN00C": "core",
     "COMEN01C": "core",
@@ -2717,7 +2728,9 @@
    "called_by": [
     "COMEN01C"
    ],
-   "returns_to": [],
+   "returns_to": [
+    "COMEN01C"
+   ],
    "target_classes": {
     "CSUTLDTC": "core",
     "COSGN00C": "core",
@@ -3003,6 +3016,7 @@
     "COUSR00C"
    ],
    "returns_to": [
+    "COADM01C",
     "COUSR00C"
    ],
    "target_classes": {
@@ -3097,6 +3111,7 @@
     "COUSR00C"
    ],
    "returns_to": [
+    "COADM01C",
     "COUSR00C"
    ],
    "target_classes": {
@@ -10225,6 +10240,12 @@
   },
   {
    "from": "program:COACTUPC",
+   "to": "program:COMEN01C",
+   "kind": "xctl-return",
+   "via": "CDEMO-FROM-PROGRAM"
+  },
+  {
+   "from": "program:COACTUPC",
    "to": "mapset:COACTUP",
    "kind": "screen"
   },
@@ -10315,6 +10336,12 @@
    "from": "program:COACTVWC",
    "to": "program:COMEN01C",
    "kind": "xctl"
+  },
+  {
+   "from": "program:COACTVWC",
+   "to": "program:COMEN01C",
+   "kind": "xctl-return",
+   "via": "CDEMO-FROM-PROGRAM"
   },
   {
    "from": "program:COACTVWC",
@@ -10463,6 +10490,12 @@
    "from": "program:COBIL00C",
    "to": "program:COMEN01C",
    "kind": "xctl"
+  },
+  {
+   "from": "program:COBIL00C",
+   "to": "program:COMEN01C",
+   "kind": "xctl-return",
+   "via": "CDEMO-FROM-PROGRAM"
   },
   {
    "from": "program:COBIL00C",
@@ -10631,6 +10664,12 @@
   },
   {
    "from": "program:COCRDSLC",
+   "to": "program:COMEN01C",
+   "kind": "xctl-return",
+   "via": "CDEMO-FROM-PROGRAM"
+  },
+  {
+   "from": "program:COCRDSLC",
    "to": "mapset:COCRDSL",
    "kind": "screen"
   },
@@ -10709,6 +10748,12 @@
   {
    "from": "program:COCRDUPC",
    "to": "program:COCRDLIC",
+   "kind": "xctl-return",
+   "via": "CDEMO-FROM-PROGRAM"
+  },
+  {
+   "from": "program:COCRDUPC",
+   "to": "program:COMEN01C",
    "kind": "xctl-return",
    "via": "CDEMO-FROM-PROGRAM"
   },
@@ -11033,6 +11078,18 @@
   },
   {
    "from": "program:COTRN01C",
+   "to": "program:COMEN01C",
+   "kind": "xctl-return",
+   "via": "CDEMO-FROM-PROGRAM"
+  },
+  {
+   "from": "program:COTRN01C",
+   "to": "program:COTRN00C",
+   "kind": "xctl-return",
+   "via": "CDEMO-FROM-PROGRAM"
+  },
+  {
+   "from": "program:COTRN01C",
    "to": "mapset:COTRN01",
    "kind": "screen"
   },
@@ -11091,6 +11148,12 @@
    "from": "program:COTRN02C",
    "to": "program:COMEN01C",
    "kind": "xctl"
+  },
+  {
+   "from": "program:COTRN02C",
+   "to": "program:COMEN01C",
+   "kind": "xctl-return",
+   "via": "CDEMO-FROM-PROGRAM"
   },
   {
    "from": "program:COTRN02C",
@@ -11274,6 +11337,12 @@
   },
   {
    "from": "program:COUSR02C",
+   "to": "program:COADM01C",
+   "kind": "xctl-return",
+   "via": "CDEMO-FROM-PROGRAM"
+  },
+  {
+   "from": "program:COUSR02C",
    "to": "program:COUSR00C",
    "kind": "xctl-return",
    "via": "CDEMO-FROM-PROGRAM"
@@ -11328,6 +11397,12 @@
    "from": "program:COUSR03C",
    "to": "program:COADM01C",
    "kind": "xctl"
+  },
+  {
+   "from": "program:COUSR03C",
+   "to": "program:COADM01C",
+   "kind": "xctl-return",
+   "via": "CDEMO-FROM-PROGRAM"
   },
   {
    "from": "program:COUSR03C",
