@@ -46,6 +46,13 @@ public final class Fixtures {
         }
     }
 
+    @NoCobolSource(reason = "configuration")
+    public static final class UntracedProcessorFactory {
+        java.util.function.Function<String, String> postTransaction() {
+            return record -> record;
+        }
+    }
+
     @CobolSource(program = "CBACT04C")
     @CobolRecord(copybook = "CVACT01Y", record = "NOT-A-RECORD")
     public static final class UnknownRecord {

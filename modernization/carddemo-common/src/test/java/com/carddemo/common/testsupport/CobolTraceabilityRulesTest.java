@@ -55,6 +55,13 @@ class CobolTraceabilityRulesTest {
     }
 
     @Test
+    void untracedProcessorFactoryMethodFails() {
+        assertThatThrownBy(() -> CobolTraceabilityRules.processorFactoryMethodsAreTraced(List.of("java.util.function.Function"))
+                .check(of(Fixtures.UntracedProcessorFactory.class)))
+                .hasMessageContaining("UntracedProcessorFactory.postTransaction");
+    }
+
+    @Test
     void unknownCopybookRecordFails() {
         assertThatThrownBy(() -> CobolTraceabilityRules.cobolNamesExistInInventory().check(of(Fixtures.UnknownRecord.class)))
                 .hasMessageContaining("@CobolRecord CVACT01Y / NOT-A-RECORD is not in the inventory");

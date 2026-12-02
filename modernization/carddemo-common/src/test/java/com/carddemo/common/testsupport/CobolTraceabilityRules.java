@@ -35,7 +35,8 @@ public final class CobolTraceabilityRules {
     }
 
     public static List<ArchRule> rules() {
-        return List.of(everyClassIsTraced(), cobolNamesExistInInventory(), publicServiceMethodsAreTraced());
+        return List.of(everyClassIsTraced(), cobolNamesExistInInventory(), publicServiceMethodsAreTraced(),
+                processorFactoryMethodsAreTraced());
     }
 
     /** Every class carries {@code @CobolSource} or {@code @NoCobolSource(reason)}. */
@@ -76,6 +77,21 @@ public final class CobolTraceabilityRules {
                 .orShould().beAnnotatedWith(CobolSources.class)
                 .allowEmptyShould(true)
                 .because("ADR-0009: every public service/processor method has a method-level @CobolSource");
+    }
+
+    /** A method returning a reader/processor/writer/tasklet (e.g. a {@code @Bean} lambda) names its COBOL too. */
+    public static ArchRule processorFactoryMethodsAreTraced() {
+        return processorFactoryMethodsAreTraced(BATCH_PROCESSOR_TYPES);
+    }
+
+    static ArchRule processorFactoryMethodsAreTraced(List<String> processorTypes) {
+        return methods().that().areDeclaredInClassesThat().resideInAPackage("com.carddemo..")
+                .and(DescribedPredicate.describe("return one of " + processorTypes,
+                        m -> processorTypes.stream().anyMatch(m.getRawReturnType()::isAssignableTo)))
+                .should().beAnnotatedWith(CobolSource.class)
+                .orShould().beAnnotatedWith(CobolSources.class)
+                .allowEmptyShould(true)
+                .because("ADR-0009: processor logic defined as a bean method still names its paragraph");
     }
 
     private static DescribedPredicate<JavaClass> serviceOrProcessor(List<String> processorTypes) {
