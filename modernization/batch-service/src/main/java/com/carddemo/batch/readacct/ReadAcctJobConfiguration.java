@@ -106,6 +106,8 @@ public class ReadAcctJobConfiguration {
             for (String dd : OUTPUTS) {
                 outputs.put(dd, resolver.resolve(step, dd, null));
             }
+            // output directories exist before identities are taken, so no part of an output path is still unresolved
+            outputs.values().forEach(Step05::createParent);
             checkDistinct(acctfile, outputs);
             outputs.values().forEach(Step05::delete);
             List<byte[]> accounts = input.read(read(acctfile), ReadAcctRecords.ACCOUNT_LENGTH);
@@ -186,6 +188,14 @@ public class ReadAcctJobConfiguration {
                 Files.deleteIfExists(path);
             } catch (IOException ignored) {
                 // the write failure is reported; a leftover output is named by the rerun's delete
+            }
+        }
+
+        private static void createParent(Path path) {
+            try {
+                Files.createDirectories(path.toAbsolutePath().getParent());
+            } catch (IOException e) {
+                throw new UncheckedIOException("cannot create the directory of " + path, e);
             }
         }
 
