@@ -13,14 +13,17 @@ import org.springdoc.core.customizers.OpenApiCustomizer;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Condition;
+import org.springframework.context.annotation.ConditionContext;
+import org.springframework.context.annotation.Conditional;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.Ordered;
 import org.springframework.core.env.Environment;
+import org.springframework.core.type.AnnotatedTypeMetadata;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 import tools.jackson.databind.json.JsonMapper;
@@ -119,7 +122,7 @@ public class InternalAuthAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean
-    @ConditionalOnProperty(prefix = "carddemo.internal-auth", name = "client-secret")
+    @Conditional(ClientSecretConfigured.class)
     public ServiceTokenClient serviceTokenClient(InternalAuthProperties properties, Environment env) {
         String tokenUri = properties.tokenUri() != null ? properties.tokenUri() : DEFAULT_AUTH_URL + "/oauth2/token";
         String clientId = properties.clientId() != null ? properties.clientId() : serviceName(properties, env);
@@ -128,7 +131,7 @@ public class InternalAuthAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean
-    @ConditionalOnProperty(prefix = "carddemo.internal-auth", name = "client-secret")
+    @Conditional(ClientSecretConfigured.class)
     public InternalApiClients internalApiClients(ServiceTokenClient tokens, ServiceCallerIdentity identity) {
         return new InternalApiClients(tokens, identity);
     }
@@ -153,6 +156,16 @@ public class InternalAuthAutoConfiguration {
                     .generatePublic(new X509EncodedKeySpec(Base64.getDecoder().decode(base64)));
         } catch (Exception e) {
             throw new IllegalStateException("carddemo.internal-auth.public-key is not a PEM RSA public key", e);
+        }
+    }
+
+    /** An empty client secret counts as unset: jobs that never call /internal/v1 still start. */
+    @NoCobolSource(reason = "ADR-0008 / architecture §10: outgoing service tokens only with a client secret")
+    static class ClientSecretConfigured implements Condition {
+        @Override
+        public boolean matches(ConditionContext context, AnnotatedTypeMetadata metadata) {
+            String secret = context.getEnvironment().getProperty("carddemo.internal-auth.client-secret");
+            return secret != null && !secret.isBlank();
         }
     }
 }
