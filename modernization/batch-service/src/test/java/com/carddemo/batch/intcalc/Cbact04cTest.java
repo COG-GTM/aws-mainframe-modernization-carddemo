@@ -17,7 +17,10 @@ class Cbact04cTest {
 
     private static final LocalDateTime RUN = LocalDateTime.of(2022, 7, 18, 9, 5, 7, 123_456_789);
     private final List<String> applied = new ArrayList<>();
-    private final AccountInterestCycles accounts = (acct, parm, total) -> applied.add(acct + ":" + parm + ":" + total);
+    private final AccountInterestCycles accounts = (acct, parm, total) -> {
+        applied.add(acct + ":" + parm + ":" + total);
+        return total;
+    };
 
     private static byte[] ascii(String s) {
         return s.getBytes(StandardCharsets.US_ASCII);
@@ -148,6 +151,16 @@ class Cbact04cTest {
                 });
         assertThatThrownBy(() -> failing.run(List.of(tcatbal(1, "01", 1, "1.00"), tcatbal(2, "01", 1, "1.00"))))
                 .isInstanceOf(BatchAbendException.class).hasMessageContaining("1050-UPDATE-ACCOUNT");
+    }
+
+    @Test
+    void replayWhoseStoredAmountDiffersAbendsInUpdateAccount() {
+        Cbact04c replay = new Cbact04c(CodePage.ASCII, "2022071800", RUN, List.of(xref("4111000000000001", 1),
+                xref("4111000000000002", 2)), List.of(account(1, "A"), account(2, "A")),
+                List.of(disc("A", "01", 1, "15.00")), (a, p, t) -> new BigDecimal("99.99"));
+        assertThatThrownBy(() -> replay.run(List.of(tcatbal(1, "01", 1, "100.00"), tcatbal(2, "01", 1, "1.00"))))
+                .isInstanceOf(BatchAbendException.class).hasMessageContaining("1050-UPDATE-ACCOUNT")
+                .hasMessageContaining("CYCLE STORED WITH 99.99");
     }
 
     @Test
