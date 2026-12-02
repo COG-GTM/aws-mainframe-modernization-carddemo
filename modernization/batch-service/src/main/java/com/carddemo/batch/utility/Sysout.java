@@ -3,6 +3,7 @@ package com.carddemo.batch.utility;
 import com.carddemo.batch.framework.BatchCommandLine;
 import com.carddemo.common.traceability.NoCobolSource;
 import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import org.slf4j.Logger;
@@ -58,16 +59,26 @@ public final class Sysout {
         if (reference == null) {
             return null;
         }
-        Path sysout = Path.of(reference).toAbsolutePath().normalize();
+        Path sysout = canonical(reference);
         step.getJobParameters().parameters().forEach(parameter -> {
             String name = parameter.name();
             if (name.startsWith(BatchCommandLine.DD_PREFIX) && !name.equals(BatchCommandLine.DD_PREFIX + DD)
                     && parameter.value() instanceof String other && !other.contains("(")
-                    && Path.of(other).toAbsolutePath().normalize().equals(sysout)) {
+                    && canonical(other).equals(sysout)) {
                 throw new IllegalStateException("SYSOUT and " + name.substring(BatchCommandLine.DD_PREFIX.length())
                         + " name the same dataset " + sysout);
             }
         });
         return sysout;
+    }
+
+    /** The file a DD names, through any symbolic links in its directory (the file itself may not exist yet). */
+    private static Path canonical(String reference) {
+        Path path = Path.of(reference).toAbsolutePath().normalize();
+        try {
+            return path.getParent().toRealPath().resolve(path.getFileName());
+        } catch (IOException e) {
+            return path;
+        }
     }
 }
