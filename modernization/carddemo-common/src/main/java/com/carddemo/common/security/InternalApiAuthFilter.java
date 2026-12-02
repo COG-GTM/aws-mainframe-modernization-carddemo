@@ -53,8 +53,8 @@ public class InternalApiAuthFilter extends OncePerRequestFilter {
             try {
                 request.setAttribute(ServicePrincipal.REQUEST_ATTRIBUTE, verifier.verify(bearer));
             } catch (ServiceTokenException e) {
-                log.warn("Rejected service token on {} {}: {}", request.getMethod(), request.getRequestURI(),
-                        e.getCause() != null ? e.getCause().getMessage() : e.getMessage());
+                log.warn("Rejected service token on {} {}: {}", request.getMethod(), printable(request.getRequestURI()),
+                        printable(e.getCause() != null ? e.getCause().getMessage() : e.getMessage()));
                 unauthorized(response, e.getMessage());
                 return;
             }
@@ -103,5 +103,10 @@ public class InternalApiAuthFilter extends OncePerRequestFilter {
         ErrorEnvelope envelope = new ErrorEnvelope(status.value(), CicsResp.NOTAUTH.name(), message, null, null,
                 List.of(), CarddemoExceptionHandler.traceId());
         json.writeValue(response.getOutputStream(), envelope);
+    }
+
+    /** Caller-supplied text (token header fields, paths) cannot start a forged log line. */
+    static String printable(String text) {
+        return text == null ? null : text.replaceAll("\\p{Cntrl}", "?");
     }
 }
