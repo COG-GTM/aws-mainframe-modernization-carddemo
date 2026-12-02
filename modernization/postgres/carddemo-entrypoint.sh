@@ -16,7 +16,8 @@ write_secret() { # path value-or-empty
   if [ ! -s "$1" ]; then
     if [ -s "$pgdata/PG_VERSION" ]; then
       # Roles are created only when the database is initialised; a new password would not match them.
-      echo "carddemo: $1 is missing but the database already exists; run 'docker compose down -v' to reset both" >&2
+      echo "carddemo: $1 is missing but the database already exists. Restore the carddemo-secrets volume," >&2
+      echo "carddemo: or reset with 'docker compose down -v', which DELETES the database volume too." >&2
       exit 1
     fi
     mkdir -p "$(dirname "$1")"
