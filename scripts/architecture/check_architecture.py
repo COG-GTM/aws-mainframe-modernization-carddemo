@@ -164,6 +164,7 @@ def check(root=ROOT):
         summary[label] = (compare(errors, label, expected, found), len(expected))
 
     other_names = {c["name"] for c in inv["copybooks"] + inv["map_copybooks"] + inv["maps"] + inv["jobs"]}
+    anchor_cache = {}
     docs = [root / ARCH, *sorted((root / ADR_DIR).glob("*.md"))]
     refs = 0
     for doc in docs:
@@ -191,7 +192,7 @@ def check(root=ROOT):
                 errors.append(f"{rel}: broken link {target}")
             elif (fragment and dest.suffix == ".md" and dest.is_file() and not dest.is_symlink()
                   and dest.stat().st_size <= MAX_LINK_TARGET_BYTES
-                  and fragment not in anchors(dest.read_text())):
+                  and fragment not in anchor_cache.setdefault(dest, anchors(dest.read_text()))):
                 errors.append(f"{rel}: broken link {target}#{fragment} (no such heading)")
     summary["paragraph references"] = (refs, refs)
 

@@ -17,6 +17,10 @@ class CheckArchitectureTest(unittest.TestCase):
         for tree in ("docs", "app", "scripts", ".github"):
             shutil.copytree(ca.ROOT / tree, self.tmp / tree, dirs_exist_ok=True, symlinks=True,
                             ignore=shutil.ignore_patterns("__pycache__"))
+        # Drop symlinks from the fixture so test writes can never leave the temporary tree.
+        for path in list(self.tmp.rglob("*")):
+            if path.is_symlink():
+                path.unlink()
 
     def tearDown(self):
         shutil.rmtree(self.tmp)
