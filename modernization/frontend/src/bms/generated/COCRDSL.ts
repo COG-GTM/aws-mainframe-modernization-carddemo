@@ -173,7 +173,7 @@ export const CCRDSLA = {
       "bright": false,
       "dark": false,
       "initialCursor": false,
-      "label": "/"
+      "label": "Expiry Date"
     },
     "INFOMSG": {
       "name": "INFOMSG",

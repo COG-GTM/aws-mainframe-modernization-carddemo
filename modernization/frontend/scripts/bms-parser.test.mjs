@@ -31,4 +31,10 @@ describe('parseBms', () => {
     const numeric = load('CORPT00.bms').maps[0].fields.filter((f) => f.numeric);
     expect(numeric.length).toBeGreaterThan(0);
   });
+
+  it('never uses a separator constant as a caption', () => {
+    for (const f of ['COACTUP.bms', 'CORPT00.bms', 'COCRDUP.bms']) {
+      for (const fld of load(f).maps[0].fields) if (fld.label) expect(fld.label).toMatch(/[A-Za-z]/);
+    }
+  });
 });

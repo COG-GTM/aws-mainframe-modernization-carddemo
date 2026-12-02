@@ -155,7 +155,8 @@ export function parseBms(source) {
 function nearestLabel(texts, field) {
   let best = null;
   for (const t of texts) {
-    if (t.row !== field.row || t.col >= field.col) continue;
+    // Skip separators between split fields (date '/', SSN '-'): a caption has a letter in it.
+    if (t.row !== field.row || t.col >= field.col || !/[A-Za-z]/.test(t.text)) continue;
     if (!best || t.col > best.col) best = t;
   }
   if (!best) return null;

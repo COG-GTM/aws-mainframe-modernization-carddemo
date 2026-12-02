@@ -151,7 +151,7 @@ export const CACTUPA = {
       "justify": [
         "RIGHT"
       ],
-      "label": "-"
+      "label": "Opened"
     },
     "OPNDAY": {
       "name": "OPNDAY",
@@ -167,7 +167,7 @@ export const CACTUPA = {
       "justify": [
         "RIGHT"
       ],
-      "label": "-"
+      "label": "Opened"
     },
     "ACRDLIM": {
       "name": "ACRDLIM",
@@ -212,7 +212,7 @@ export const CACTUPA = {
       "justify": [
         "RIGHT"
       ],
-      "label": "-"
+      "label": "Expiry"
     },
     "EXPDAY": {
       "name": "EXPDAY",
@@ -228,7 +228,7 @@ export const CACTUPA = {
       "justify": [
         "RIGHT"
       ],
-      "label": "-"
+      "label": "Expiry"
     },
     "ACSHLIM": {
       "name": "ACSHLIM",
@@ -273,7 +273,7 @@ export const CACTUPA = {
       "justify": [
         "RIGHT"
       ],
-      "label": "-"
+      "label": "Reissue"
     },
     "RISDAY": {
       "name": "RISDAY",
@@ -289,7 +289,7 @@ export const CACTUPA = {
       "justify": [
         "RIGHT"
       ],
-      "label": "-"
+      "label": "Reissue"
     },
     "ACURBAL": {
       "name": "ACURBAL",
@@ -382,7 +382,7 @@ export const CACTUPA = {
       "dark": false,
       "initialCursor": false,
       "initial": "99",
-      "label": "-"
+      "label": "SSN"
     },
     "ACTSSN3": {
       "name": "ACTSSN3",
@@ -396,7 +396,7 @@ export const CACTUPA = {
       "dark": false,
       "initialCursor": false,
       "initial": "9999",
-      "label": "-"
+      "label": "SSN"
     },
     "DOBYEAR": {
       "name": "DOBYEAR",
@@ -428,7 +428,7 @@ export const CACTUPA = {
       "justify": [
         "RIGHT"
       ],
-      "label": "-"
+      "label": "Date of birth"
     },
     "DOBDAY": {
       "name": "DOBDAY",
@@ -444,7 +444,7 @@ export const CACTUPA = {
       "justify": [
         "RIGHT"
       ],
-      "label": "-"
+      "label": "Date of birth"
     },
     "ACSTFCO": {
       "name": "ACSTFCO",

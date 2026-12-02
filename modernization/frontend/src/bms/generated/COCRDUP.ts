@@ -179,7 +179,7 @@ export const CCRDUPA = {
       "justify": [
         "RIGHT"
       ],
-      "label": "/"
+      "label": "Expiry Date"
     },
     "EXPDAY": {
       "name": "EXPDAY",
@@ -195,7 +195,7 @@ export const CCRDUPA = {
       "justify": [
         "RIGHT"
       ],
-      "label": "/"
+      "label": "Expiry Date"
     },
     "INFOMSG": {
       "name": "INFOMSG",

@@ -165,7 +165,7 @@ export const CORPT0A = {
       "initialCursor": false,
       "color": "GREEN",
       "initial": "  ",
-      "label": "/"
+      "label": "Start Date"
     },
     "SDTYYYY": {
       "name": "SDTYYYY",
@@ -180,7 +180,7 @@ export const CORPT0A = {
       "initialCursor": false,
       "color": "GREEN",
       "initial": "    ",
-      "label": "/"
+      "label": "Start Date"
     },
     "EDTMM": {
       "name": "EDTMM",
@@ -210,7 +210,7 @@ export const CORPT0A = {
       "initialCursor": false,
       "color": "GREEN",
       "initial": "  ",
-      "label": "/"
+      "label": "End Date"
     },
     "EDTYYYY": {
       "name": "EDTYYYY",
@@ -225,7 +225,7 @@ export const CORPT0A = {
       "initialCursor": false,
       "color": "GREEN",
       "initial": "    ",
-      "label": "/"
+      "label": "End Date"
     },
     "CONFIRM": {
       "name": "CONFIRM",
