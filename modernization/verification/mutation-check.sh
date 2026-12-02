@@ -21,7 +21,8 @@ restore_evidence() {
     mv "$t/golden-baseline" "$t/golden"
   fi
 }
-trap 'restore_evidence; restore' EXIT
+# the patch is reverted first, and an evidence move that fails cannot stop it
+trap 'restore; restore_evidence || echo "g-harness: could not restore golden/ from golden-baseline/" >&2' EXIT
 cd modernization
 mvn -B -q install -DskipTests -pl batch-service
 # keep the passing run's evidence; only this run's report may prove the failure
