@@ -133,8 +133,8 @@ public class TransactionPostingService {
 
     private static void validate(Posting p) {
         String error = null;
-        if (p.tranId() == null || p.tranId().isEmpty() || p.tranId().length() > 16) {
-            error = "tranId must be 1-16 characters (TRAN-ID X(16))";
+        if (p.tranId() == null || !p.tranId().matches("[\\x20-\\x7E]{1,16}")) {
+            error = "tranId must be 1-16 printable characters (TRAN-ID X(16))";
         } else if (p.typeCd() == null || p.typeCd().length() > 2) {
             error = "typeCd must be at most 2 characters";
         } else if (p.catCd() < 0 || p.catCd() > 9999) {

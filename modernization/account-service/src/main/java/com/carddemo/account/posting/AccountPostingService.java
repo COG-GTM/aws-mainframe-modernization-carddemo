@@ -64,8 +64,7 @@ public class AccountPostingService {
                 return new Applied(stored, false);
             }
             throw new CicsRespException(CicsResp.DUPREC, HttpStatus.CONFLICT, "TRAN-ID " + tranId
-                    + " was already posted to account " + String.format("%011d", stored.getAcctId()) + " for "
-                    + stored.getAmt().toPlainString(), PROGRAM, PARAGRAPH, List.of());
+                    + " was already posted with other content", PROGRAM, PARAGRAPH, List.of());
         }
         if (account == null) {
             throw new CicsRespException(CicsResp.NOTFND, "ACCOUNT NOT FOUND: " + String.format("%011d", acctId),
@@ -79,8 +78,11 @@ public class AccountPostingService {
             account.setCurrCycDebit(add(account.getCurrCycDebit(), amt));
         }
         accounts.saveAndFlush(account);
-        AccountPosting posting = postings.saveAndFlush(new AccountPosting(tranId, acctId, amt.setScale(2), before,
-                account.getCurrBal(), account.getCurrCycCredit(), account.getCurrCycDebit()));
+        // persist, not merge: a concurrent post of the same TRAN-ID fails on the primary key instead of overwriting
+        AccountPosting posting = new AccountPosting(tranId, acctId, amt.setScale(2), before, account.getCurrBal(),
+                account.getCurrCycCredit(), account.getCurrCycDebit());
+        entityManager.persist(posting);
+        entityManager.flush();
         return new Applied(posting, true);
     }
 

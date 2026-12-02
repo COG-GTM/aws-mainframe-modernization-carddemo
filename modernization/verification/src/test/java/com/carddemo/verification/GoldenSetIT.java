@@ -543,7 +543,10 @@ class GoldenSetIT {
                 List<String> replay = new ArrayList<>(batch);
                 replay.replaceAll(a -> a.equals("--param=GOLDEN=" + job.name())
                         ? "--param=GOLDEN=" + job.name() + "-REPLAY" : a);
+                byte[] restarted = Files.readAllBytes(javaOut.resolve("DALYREJS"));
                 javaRun = GnuCobol.exec(replay, batchEnv, null, work);
+                assertThat(javaOut.resolve("DALYREJS")).as("the restart's DALYREJS equals the replay's")
+                        .hasBinaryContent(restarted);
             }
         } finally {
             for (Process p : started) {

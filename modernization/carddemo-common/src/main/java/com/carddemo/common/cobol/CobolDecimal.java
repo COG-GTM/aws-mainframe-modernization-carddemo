@@ -21,6 +21,9 @@ public final class CobolDecimal {
     }
 
     public static boolean fits(BigDecimal value, int integerDigits, int scale) {
+        if (value.precision() - value.scale() > integerDigits) {
+            return false;
+        }
         BigDecimal truncated = truncate(value, scale);
         return truncated.precision() - truncated.scale() <= integerDigits;
     }

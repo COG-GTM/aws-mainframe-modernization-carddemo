@@ -64,8 +64,16 @@ public class PostTranJobConfiguration {
                     JdbcTemplate jdbc, PlatformTransactionManager transactionManager) {
         return jcl.job(JOB)
                 .validator(parameters -> {
-                    if (parameters.getString(BatchCommandLine.DD_PREFIX + "DALYREJS") == null) {
+                    String dalyrejs = parameters.getString(BatchCommandLine.DD_PREFIX + "DALYREJS");
+                    if (dalyrejs == null) {
                         throw new InvalidJobParametersException("output DD DALYREJS is not bound");
+                    }
+                    if (GdgCatalog.isRelativeReference(dalyrejs) && !dalyrejs.endsWith("(+1)")) {
+                        throw new InvalidJobParametersException("DALYREJS must be a new generation (+1): " + dalyrejs);
+                    }
+                    if (parameters.getString(BatchCommandLine.DD_PREFIX + "DALYTRAN") != null) {
+                        throw new InvalidJobParametersException("DALYTRAN is read from batch.dalytran_input: stage it "
+                                + "with data-loader and pass " + DALYTRAN_INSTANCE + " instead of DD DALYTRAN");
                     }
                     try {
                         codePage(parameters);
@@ -178,7 +186,13 @@ public class PostTranJobConfiguration {
         private long stagingInstance(JobParameters parameters) {
             String given = parameters.getString(DALYTRAN_INSTANCE);
             if (given != null) {
-                return Long.parseLong(given);
+                long id = Long.parseLong(given);
+                Integer known = jdbc.queryForObject("select count(*) from batch.batch_job_instance where "
+                        + "job_instance_id = ?", Integer.class, id);
+                if (known == null || known == 0) {
+                    throw new IllegalStateException(DALYTRAN_INSTANCE + " " + id + " is not a job instance");
+                }
+                return id;
             }
             List<Long> found = jdbc.queryForList("select job_instance_id from batch.batch_job_instance "
                     + "where job_name = ? and job_key = ?", Long.class, JOB, STAGING_JOB_KEY);

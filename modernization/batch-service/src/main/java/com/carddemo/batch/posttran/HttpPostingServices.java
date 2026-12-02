@@ -11,6 +11,8 @@ import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
+import org.springframework.web.client.RestClientResponseException;
 import tools.jackson.databind.JsonNode;
 
 /**
@@ -90,6 +92,8 @@ public class HttpPostingServices implements PostingServices {
             return client.get().uri(uri, id).retrieve().body(JsonNode.class);
         } catch (HttpClientErrorException.NotFound e) {
             return null;
+        } catch (RestClientException e) {
+            throw failed("GET " + uri, e);
         }
     }
 
@@ -101,7 +105,16 @@ public class HttpPostingServices implements PostingServices {
             if (e.getStatusCode().isSameCodeAs(HttpStatus.CONFLICT)) {
                 throw new PostingConflictException(tranId, e.getResponseBodyAsString());
             }
-            throw e;
+            throw failed("POST /internal/v1/postings", e);
+        } catch (RestClientException e) {
+            throw failed("POST /internal/v1/postings", e);
         }
+    }
+
+    /** The URI template and status only: the expanded path and the body can carry a card number. */
+    private static IllegalStateException failed(String request, RestClientException e) {
+        String status = e instanceof RestClientResponseException r ? "HTTP " + r.getStatusCode().value()
+                : e.getClass().getSimpleName();
+        return new IllegalStateException(request + " failed: " + status);
     }
 }

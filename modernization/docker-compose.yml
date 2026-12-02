@@ -158,6 +158,7 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/carddemo
       CARDDEMO_BATCH_DATASETS_ROOT: /var/lib/carddemo/datasets
       CARDDEMO_BATCH_ACCOUNTSERVICEURL: http://account-service:8082
+      CARDDEMO_BATCH_TRANSACTIONSERVICEURL: http://transaction-service:8084
     volumes:
       - type: volume
         source: carddemo-secrets
