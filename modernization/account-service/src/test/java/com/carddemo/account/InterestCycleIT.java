@@ -129,6 +129,14 @@ class InterestCycleIT {
         assertThat(accounts.findById(1L).orElseThrow().getCurrBal()).isEqualByComparingTo("194.00");
     }
 
+    @Test
+    void openApiSpecDeclaresTheServiceToken() {
+        JsonNode spec = RestClient.create("http://localhost:" + port).get().uri("/v3/api-docs")
+                .exchange((request, response) -> JsonMapper.builder().build().readTree(response.getBody()));
+        assertThat(spec.at("/paths/~1internal~1v1~1interest-cycles/post/security/0").has("serviceToken")).isTrue();
+        assertThat(spec.at("/components/securitySchemes/serviceToken/scheme").asString()).isEqualTo("bearer");
+    }
+
     private Reply post(long acctId, String parmDate, String totalInterest) {
         return post(ServiceTokenFixture.valid("account-service", "BATCH"), acctId, parmDate, totalInterest);
     }

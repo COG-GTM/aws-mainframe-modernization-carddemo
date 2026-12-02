@@ -6,7 +6,12 @@ import java.security.interfaces.RSAPublicKey;
 import java.security.spec.X509EncodedKeySpec;
 import java.util.Base64;
 import org.springframework.beans.factory.ObjectProvider;
+import io.swagger.v3.oas.models.Components;
+import io.swagger.v3.oas.models.security.SecurityRequirement;
+import io.swagger.v3.oas.models.security.SecurityScheme;
+import org.springdoc.core.customizers.OpenApiCustomizer;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
@@ -67,6 +72,40 @@ public class InternalAuthAutoConfiguration {
                 @Override
                 public void addInterceptors(InterceptorRegistry registry) {
                     registry.addInterceptor(interceptor).order(Ordered.HIGHEST_PRECEDENCE);
+                }
+            };
+        }
+    }
+
+    /** The published OpenAPI spec says what the filter enforces: every {@code /internal/v1} operation needs it. */
+    @Configuration(proxyBeanMethods = false)
+    @ConditionalOnClass(name = "org.springdoc.core.customizers.OpenApiCustomizer")
+    @NoCobolSource(reason = "ADR-0008 / architecture §10: service token documented on /internal/v1")
+    static class OpenApiConfiguration {
+
+        static final String SCHEME = "serviceToken";
+
+        @Bean
+        public OpenApiCustomizer internalApiServiceToken() {
+            return openApi -> {
+                if (openApi.getPaths() == null) {
+                    return;
+                }
+                boolean internal = false;
+                for (var path : openApi.getPaths().entrySet()) {
+                    if (ServiceTokens.isInternalPath(path.getKey())) {
+                        internal = true;
+                        path.getValue().readOperations()
+                                .forEach(op -> op.addSecurityItem(new SecurityRequirement().addList(SCHEME)));
+                    }
+                }
+                if (internal) {
+                    if (openApi.getComponents() == null) {
+                        openApi.setComponents(new Components());
+                    }
+                    openApi.getComponents().addSecuritySchemes(SCHEME, new SecurityScheme()
+                            .type(SecurityScheme.Type.HTTP).scheme("bearer").bearerFormat(ServiceTokens.TYPE)
+                            .description("Service JWT from auth-service POST /oauth2/token (client credentials)"));
                 }
             };
         }
