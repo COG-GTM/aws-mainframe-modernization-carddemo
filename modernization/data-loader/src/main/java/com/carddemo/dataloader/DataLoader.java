@@ -395,6 +395,7 @@ public final class DataLoader {
 
     private void write(List<Prepared> prepared) throws SQLException {
         Map<String, Connection> open = new LinkedHashMap<>();
+        Exception failure = null;
         try {
             for (String schema : schemas(prepared)) {
                 Connection connection = connections.open(schema);
@@ -425,6 +426,7 @@ public final class DataLoader {
                 committed.add(entry.getKey());
             }
         } catch (SQLException | RuntimeException e) {
+            failure = e;
             for (Connection connection : open.values()) {
                 try {
                     connection.rollback();
@@ -434,8 +436,15 @@ public final class DataLoader {
             }
             throw e;
         } finally {
+            // A close failure after the commits must not replace the outcome (committed or not) being reported.
             for (Connection connection : open.values()) {
-                connection.close();
+                try {
+                    connection.close();
+                } catch (SQLException close) {
+                    if (failure != null) {
+                        failure.addSuppressed(close);
+                    }
+                }
             }
         }
     }
