@@ -4,6 +4,7 @@ Batch transaction detail report (TRANREPT job). Reads the transaction file in fi
 `TRAN-PROC-DT` between `PARM-START-DATE` `2022-01-01` and `PARM-END-DATE` `2022-07-06`, `app/jcl/TRANREPT.jcl:43-48`),
 filters again on the DATEPARM window, enriches each row from XREF, TRANTYPE and TRANCATG, and writes a 133-byte report with
 page, account and grand totals (layout `app/cpy/CVTRA07Y.cpy`).
+Online reports from CORPT00C run the cataloged procedure instead (`app/proc/TRANREPT.prc:19-46`, REPROC step `STEP01R`). CORPT00C writes the start and end dates it computed into both the SORT symbols and DATEPARM (`app/cbl/CORPT00C.cbl:94-120`), so the hard-coded JCL window applies only to the standalone job.
 
 ## Business rules
 

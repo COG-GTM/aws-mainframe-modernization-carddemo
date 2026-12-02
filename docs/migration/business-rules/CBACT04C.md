@@ -52,7 +52,7 @@ to its balance while resetting the cycle totals.
 | 1300-B-WRITE-TX, Z-GET-DB2-FORMAT-TIMESTAMP | TRAN-ORIG-TS and TRAN-PROC-TS | Both the current timestamp `YYYY-MM-DD-HH.MM.SS.hh0000` | L496-498, L613-626 |
 | 1300-B-WRITE-TX | WRITE | Status not `00` displays `ERROR WRITING TRANSACTION RECORD` and abends. | L500-516 |
 
-- **Assumption:** XREF's account-id alternate key allows duplicates; when an account has several cards the READ returns the first one in the alternate index, so all interest transactions of that account carry that card number.
+- The XREF account-id alternate index is NONUNIQUEKEY (`app/jcl/XREFFILE.jcl:72-75`). For an account with several cards the keyed READ returns status `02`, which 1110-GET-XREF-DATA treats as an error and abends (`app/cbl/CBACT04C.cbl:393-411`). Interest works only for accounts with one card.
 
 ### Abend and return code
 

@@ -2,6 +2,7 @@
 
 Batch import: reads the multi-record export file written by CBEXPORT and splits it into customer, account, xref,
 transaction and card outputs, with unknown record types sent to an error file.
+**Source defect:** `app/jcl/CBIMPORT.jcl:22-60` has no `CARDOUT` DD, so the `OPEN OUTPUT CARD-OUTPUT` in 1100-OPEN-FILES fails and the program abends before any export record is read (`app/cbl/CBIMPORT.cbl:233-238`).
 
 ## Business rules
 
