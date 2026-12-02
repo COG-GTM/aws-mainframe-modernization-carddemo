@@ -187,9 +187,9 @@ public class IntCalcJobConfiguration {
 
         private static void check(CodePage codePage, byte[] r) {
             String rec = codePage.decode(r, 0, 28);
-            if (!rec.substring(0, 11).chars().allMatch(c -> c >= '0' && c <= '9')) {
+            if (!digits(rec.substring(0, 11)) || !digits(rec.substring(13, 17))) {
                 throw new BatchAbendException(999, Cbact04c.PROGRAM, "1000-TCATBALF-GET-NEXT",
-                        "NON-NUMERIC KEY: " + rec.substring(0, 11), null);
+                        "NON-NUMERIC KEY: " + rec.substring(0, 17), null);
             }
             try {
                 ZonedDecimal.decode(rec.substring(17, 28), 2, true);
@@ -197,6 +197,10 @@ public class IntCalcJobConfiguration {
                 throw new BatchAbendException(999, Cbact04c.PROGRAM, "1000-TCATBALF-GET-NEXT",
                         "INVALID TRAN-CAT-BAL FOR KEY " + rec.substring(0, 17) + ": " + e.getMessage(), e);
             }
+        }
+
+        private static boolean digits(String field) {
+            return field.chars().allMatch(c -> c >= '0' && c <= '9');
         }
     }
 
