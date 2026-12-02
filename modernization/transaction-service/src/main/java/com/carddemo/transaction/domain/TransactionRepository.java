@@ -15,7 +15,7 @@ import java.util.List;
 public interface TransactionRepository extends JpaRepository<Transaction, String> {
 
     /** Transactions whose full {@code TRAN-PROC-TS} lies in {@code [from, to]}, in alternate-index order (TRANIDX). */
-    @CobolSource(program = "CBTRN03C", paragraph = "1000-TRANFILE-GET-NEXT", note = "AIX on TRAN-PROC-TS")
+    @CobolSource(program = "TRANIDX", note = "TRANSACT alternate index on TRAN-PROC-TS; no program reads through it")
     @Query("select t from Transaction t where t.procTs >= :from and t.procTs <= :to order by t.procTs, t.insertSeq")
     List<Transaction> findAllByProcTsBetween(String from, String to);
 
