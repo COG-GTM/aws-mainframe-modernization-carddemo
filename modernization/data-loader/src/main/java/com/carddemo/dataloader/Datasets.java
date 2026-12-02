@@ -143,7 +143,7 @@ public final class Datasets {
                     Kind.NOT_DATA, TRANSACTIONS, null),
             table(E + "USRSEC.PS", null, "CSUSR01Y", "SEC-USER-DATA", "DUSRSECJ", USERS),
             new Dataset(E + "DALYTRAN.PS", E + "DALYTRAN.PS", "dailytran.txt", "CVTRA06Y", "DALYTRAN-RECORD",
-                    "POSTTRAN", Kind.WORK, null, DALYTRAN_WORK),
+                    "POSTTRAN", Kind.STAGING, null, DALYTRAN_WORK),
             new Dataset(E + "EXPORT.DATA.PS", E + "EXPORT.DATA.PS", null, "CVEXPORT", "EXPORT-RECORD", "CBEXPORT",
                     Kind.WORK, null, EXPORT_WORK));
 

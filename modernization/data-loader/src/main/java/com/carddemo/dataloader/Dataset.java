@@ -31,6 +31,8 @@ public record Dataset(String name, String ebcdicFile, String asciiFile, String c
         ALIAS,
         /** Sequential dataset kept as raw records in {@code batch.work_dataset_record}. */
         WORK,
+        /** POSTTRAN input staged in {@code batch.dalytran_input} (s3.1 V5) under its own Spring Batch job instance. */
+        STAGING,
         /** Placeholder file that holds no records (all LOW-VALUES), e.g. the TRANFILE seed {@code DALYTRAN.PS.INIT}. */
         NOT_DATA
     }

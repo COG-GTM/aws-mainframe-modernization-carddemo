@@ -87,7 +87,7 @@ class DataLoaderIT {
             assertThat(result.out()).contains("EBCDIC/AWS.M2.CARDDEMO." + file + " ");
         }
         assertThat(rowCounts()).containsAllEntriesOf(EBCDIC_COUNTS);
-        assertThat(workCount("DALYTRAN.PS")).isEqualTo(300);
+        assertThat(stagedCount()).isEqualTo(300);
         assertThat(workCount("EXPORT.DATA")).isEqualTo(500);
         assertThat(result.out()).contains("EXP-CARD-CVV-CD zeroed in 50 records");
     }
@@ -163,7 +163,8 @@ class DataLoaderIT {
         assertThat(load("--source=EBCDIC", "--replace", "--sample-users", "--data-dir=" + DATA).exitCode()).isZero();
 
         assertThat(rowCounts()).isEqualTo(first);
-        assertThat(workCount("DALYTRAN.PS")).isEqualTo(300);
+        assertThat(stagedCount()).isEqualTo(300);
+        assertThat(workCount("DALYTRAN.PS")).isZero();
         try (Connection c = connect("card"); Statement s = c.createStatement();
              ResultSet rs = s.executeQuery("SELECT min(insert_seq), max(insert_seq) FROM card.cards")) {
             rs.next();
@@ -281,6 +282,15 @@ class DataLoaderIT {
         try (Connection c = connect("batch"); Statement s = c.createStatement();
              ResultSet rs = s.executeQuery("SELECT count(*) FROM batch.work_dataset_record WHERE dataset = '"
                      + dataset + "'")) {
+            rs.next();
+            return rs.getInt(1);
+        }
+    }
+
+    private static int stagedCount() throws SQLException {
+        try (Connection c = connect("batch"); Statement s = c.createStatement();
+             ResultSet rs = s.executeQuery("SELECT count(*) FROM batch.dalytran_input i JOIN batch.batch_job_instance j"
+                     + " USING (job_instance_id) WHERE j.job_name = 'POSTTRAN' AND j.job_key = 'data-loader:DALYTRAN.PS'")) {
             rs.next();
             return rs.getInt(1);
         }

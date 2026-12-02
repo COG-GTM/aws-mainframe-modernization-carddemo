@@ -1,10 +1,12 @@
 package com.carddemo.dataloader;
 
 import com.carddemo.common.cobol.record.CopybookParser;
+import com.carddemo.common.cobol.record.DecodeMode;
 import com.carddemo.common.cobol.record.DecodedRecord;
 import com.carddemo.common.cobol.record.FieldLayout;
 import com.carddemo.common.cobol.record.FixedLengthFile;
 import com.carddemo.common.cobol.record.LineSequentialFile;
+import com.carddemo.common.cobol.record.RawBytes;
 import com.carddemo.common.cobol.record.RecordCodec;
 import com.carddemo.common.cobol.record.RecordLayout;
 import com.carddemo.common.cobol.record.ViewSelector;
@@ -66,6 +68,13 @@ public final class DataLoader {
 
     static final String WORK_TABLE = "batch.work_dataset_record";
     static final String VIEW_FIELD = "EXPORT-REC-TYPE";
+    static final String STAGING_TABLE = "batch.dalytran_input";
+    /** The job instance the staged DALYTRAN rows belong to; POSTTRAN (s4.3) reads them by this name and key. */
+    static final String STAGING_JOB_NAME = "POSTTRAN";
+    static final String STAGING_JOB_KEY = "data-loader:DALYTRAN.PS";
+    private static final List<String> STAGING_TEXT = List.of("DALYTRAN-ID", "DALYTRAN-TYPE-CD", "DALYTRAN-SOURCE",
+            "DALYTRAN-DESC", "DALYTRAN-MERCHANT-NAME", "DALYTRAN-MERCHANT-CITY", "DALYTRAN-MERCHANT-ZIP",
+            "DALYTRAN-CARD-NUM");
 
     /** Opens a connection as the role that owns a service schema. */
     @FunctionalInterface
@@ -150,6 +159,7 @@ public final class DataLoader {
         return switch (dataset.kind()) {
             case TABLE, ALIAS -> prepareTable(dataset, file, codec, records);
             case WORK -> prepareWork(dataset, file, codec, records);
+            case STAGING -> prepareStaging(dataset, file, codec, records);
             case NOT_DATA -> prepareNotData(dataset, file, codec.layout(), records);
         };
     }
@@ -243,6 +253,49 @@ public final class DataLoader {
         }
         return new Prepared(dataset, file, stored, List.of(), new Summary(records.size(), keys, totals,
                 digest(stored)), note);
+    }
+
+    /**
+     * DALYTRAN rows for {@code batch.dalytran_input}: the 350 bytes as read plus typed columns. Numeric fields whose
+     * bytes are not numeric stage as NULL (copybook-to-schema, CVTRA06Y) so CBTRN02C can still reject the record.
+     */
+    @CobolSource(program = "CBTRN02C", paragraph = "1000-DALYTRAN-GET-NEXT")
+    private Prepared prepareStaging(Dataset dataset, String file, RecordCodec codec, List<byte[]> records) {
+        Set<String> keys = new LinkedHashSet<>();
+        Map<String, BigDecimal> totals = zeroTotals(dataset.work());
+        List<Object[]> rows = new ArrayList<>(records.size());
+        for (int i = 0; i < records.size(); i++) {
+            try {
+                DecodedRecord decoded = codec.decode(records.get(i), DecodeMode.LENIENT);
+                keys.add((i + 1) + "|" + String.valueOf(decoded.get("DALYTRAN-ID")).stripTrailing());
+                Object amt = decoded.get("DALYTRAN-AMT") instanceof RawBytes ? null : FieldRules.money(decoded, "DALYTRAN-AMT");
+                if (amt != null) {
+                    totals.merge("dalytran_amt", (BigDecimal) amt, BigDecimal::add);
+                }
+                List<Object> row = new ArrayList<>(List.of(i + 1, records.get(i)));
+                for (String field : STAGING_TEXT.subList(0, 2)) {
+                    row.add(FieldRules.text(decoded.getString(field), field));
+                }
+                row.add(decoded.get("DALYTRAN-CAT-CD") instanceof RawBytes ? null : FieldRules.number(decoded, "DALYTRAN-CAT-CD"));
+                for (String field : STAGING_TEXT.subList(2, 4)) {
+                    row.add(FieldRules.text(decoded.getString(field), field));
+                }
+                row.add(amt);
+                row.add(decoded.get("DALYTRAN-MERCHANT-ID") instanceof RawBytes ? null
+                        : FieldRules.number(decoded, "DALYTRAN-MERCHANT-ID"));
+                for (String field : STAGING_TEXT.subList(4, 8)) {
+                    row.add(FieldRules.text(decoded.getString(field), field));
+                }
+                row.add(decoded.getString("DALYTRAN-ORIG-TS"));
+                row.add(decoded.getString("DALYTRAN-PROC-TS"));
+                rows.add(row.toArray());
+            } catch (RuntimeException e) {
+                throw rejected(dataset, i + 1, e);
+            }
+        }
+        String note = "raw " + options.format() + " records + typed columns, job instance " + STAGING_JOB_NAME + "/"
+                + STAGING_JOB_KEY + " (POSTTRAN input, s4.3)";
+        return new Prepared(dataset, file, records, rows, new Summary(records.size(), keys, totals, digest(records)), note);
     }
 
     /** L32: every field but FILLER is LOW-VALUES; REPRO of such a record would load a TRAN-ID of x'00's. */
@@ -349,6 +402,7 @@ public final class DataLoader {
                 switch (p.dataset().kind()) {
                     case TABLE -> insertRows(open.get(p.dataset().table().schema()), p);
                     case WORK -> insertWork(open.get("batch"), p);
+                    case STAGING -> insertStaging(open.get("batch"), p);
                     case ALIAS, NOT_DATA -> {
                     }
                 }
@@ -385,7 +439,7 @@ public final class DataLoader {
     private static Set<String> schemas(List<Prepared> prepared) {
         Set<String> schemas = new LinkedHashSet<>();
         for (Prepared p : prepared) {
-            schemas.add(p.dataset().kind() == Kind.WORK ? "batch" : p.dataset().table().schema());
+            schemas.add(p.dataset().table() == null ? "batch" : p.dataset().table().schema());
         }
         return schemas;
     }
@@ -398,6 +452,7 @@ public final class DataLoader {
             switch (p.dataset().kind()) {
                 case TABLE, NOT_DATA -> tables.add(p.dataset().table());
                 case WORK -> workDatasets.add(p.dataset().work().dataset());
+                case STAGING -> clearOrCheckStaging(open.get("batch"));
                 case ALIAS -> {
                 }
             }
@@ -431,6 +486,62 @@ public final class DataLoader {
             } else if (count(connection, "SELECT count(*) FROM " + table.qualified(), null) > 0) {
                 throw notEmpty(table.qualified());
             }
+        }
+    }
+
+    /** Deleting the staged input also deletes its {@code batch.dalytran_rejects} rows (FK ON DELETE CASCADE). */
+    private void clearOrCheckStaging(Connection connection) throws SQLException {
+        long job = stagingJob(connection);
+        if (options.replace()) {
+            try (PreparedStatement delete = connection.prepareStatement(
+                    "DELETE FROM " + STAGING_TABLE + " WHERE job_instance_id = ?")) {
+                delete.setLong(1, job);
+                delete.executeUpdate();
+            }
+        } else if (count(connection, "SELECT count(*) FROM " + STAGING_TABLE + " WHERE job_instance_id = "
+                + job, null) > 0) {
+            throw notEmpty(STAGING_TABLE + " job instance " + job);
+        }
+    }
+
+    /** Finds or creates the POSTTRAN job instance that owns the staged DALYTRAN rows. */
+    static long stagingJob(Connection connection) throws SQLException {
+        String find = "SELECT job_instance_id FROM batch.batch_job_instance WHERE job_name = ? AND job_key = ?";
+        try (PreparedStatement select = connection.prepareStatement(find)) {
+            select.setString(1, STAGING_JOB_NAME);
+            select.setString(2, STAGING_JOB_KEY);
+            try (ResultSet rs = select.executeQuery()) {
+                if (rs.next()) {
+                    return rs.getLong(1);
+                }
+            }
+        }
+        try (PreparedStatement insert = connection.prepareStatement("INSERT INTO batch.batch_job_instance "
+                + "(job_instance_id, version, job_name, job_key) VALUES (nextval('batch.batch_job_instance_seq'), 0, ?, ?) "
+                + "RETURNING job_instance_id")) {
+            insert.setString(1, STAGING_JOB_NAME);
+            insert.setString(2, STAGING_JOB_KEY);
+            try (ResultSet rs = insert.executeQuery()) {
+                rs.next();
+                return rs.getLong(1);
+            }
+        }
+    }
+
+    private static void insertStaging(Connection connection, Prepared p) throws SQLException {
+        long job = stagingJob(connection);
+        try (PreparedStatement insert = connection.prepareStatement("INSERT INTO " + STAGING_TABLE
+                + " (job_instance_id, record_seq, raw_record, dalytran_id, type_cd, cat_cd, source, description, amt,"
+                + " merchant_id, merchant_name, merchant_city, merchant_zip, card_num, orig_ts, proc_ts)"
+                + " VALUES (" + String.join(", ", Collections.nCopies(16, "?")) + ")")) {
+            for (Object[] row : p.rows()) {
+                insert.setLong(1, job);
+                for (int c = 0; c < row.length; c++) {
+                    insert.setObject(c + 2, row[c]);
+                }
+                insert.addBatch();
+            }
+            insert.executeBatch();
         }
     }
 
@@ -476,6 +587,12 @@ public final class DataLoader {
             try (Connection connection = connections.open("batch")) {
                 return new DatasetReport(dataset.name(), p.file(), WORK_TABLE + " " + dataset.work().dataset(),
                         dataset.kind(), p.source(), readWork(connection, dataset), 0, p.note());
+            }
+        }
+        if (dataset.kind() == Kind.STAGING) {
+            try (Connection connection = connections.open("batch")) {
+                return new DatasetReport(dataset.name(), p.file(), STAGING_TABLE, dataset.kind(), p.source(),
+                        readStaging(connection), 0, p.note());
             }
         }
         Table table = dataset.table();
@@ -537,6 +654,28 @@ public final class DataLoader {
             accumulate(dataset.work(), i + 1, codec.decode(records.get(i)), keys, totals);
         }
         return new Summary(records.size(), keys, totals, digest(records));
+    }
+
+    /** Reads the staged rows back with SQL: count, (record_seq, DALYTRAN-ID) keys, sum(amt) and the raw bytes. */
+    private static Summary readStaging(Connection connection) throws SQLException {
+        long job = stagingJob(connection);
+        Set<String> keys = new LinkedHashSet<>();
+        List<byte[]> records = new ArrayList<>();
+        BigDecimal amt = BigDecimal.ZERO.setScale(2);
+        try (PreparedStatement select = connection.prepareStatement("SELECT record_seq, coalesce(dalytran_id, ''), amt,"
+                + " raw_record FROM " + STAGING_TABLE + " WHERE job_instance_id = ? ORDER BY record_seq")) {
+            select.setLong(1, job);
+            try (ResultSet rs = select.executeQuery()) {
+                while (rs.next()) {
+                    keys.add(rs.getInt(1) + "|" + rs.getString(2));
+                    if (rs.getBigDecimal(3) != null) {
+                        amt = amt.add(rs.getBigDecimal(3));
+                    }
+                    records.add(rs.getBytes(4));
+                }
+            }
+        }
+        return new Summary(records.size(), keys, new TreeMap<>(Map.of("dalytran_amt", amt)), digest(records));
     }
 
     private static long count(Connection connection, String sql, String parameter) throws SQLException {
