@@ -9,7 +9,7 @@ type, nullability and any loss. The DDL is in each owning service's Flyway scrip
 | `account` | [`V2__account_vsam_tables.sql`](../../modernization/account-service/src/main/resources/db/migration/V2__account_vsam_tables.sql) | `accounts`, `customers`, `card_xref` |
 | `card` | [`V2__card_vsam_tables.sql`](../../modernization/card-service/src/main/resources/db/migration/V2__card_vsam_tables.sql) | `cards` |
 | `transaction` | [`V2__transaction_vsam_tables.sql`](../../modernization/transaction-service/src/main/resources/db/migration/V2__transaction_vsam_tables.sql) | `transactions`, `tran_cat_balances`, `disclosure_groups`, `tran_types`, `tran_categories` |
-| `batch` | [`V3__batch_dalytran_staging.sql`](../../modernization/batch-service/src/main/resources/db/migration/V3__batch_dalytran_staging.sql) | `dalytran_input`, `dalytran_rejects` |
+| `batch` | [`V5__batch_dalytran_staging.sql`](../../modernization/batch-service/src/main/resources/db/migration/V5__batch_dalytran_staging.sql) | `dalytran_input`, `dalytran_rejects` |
 
 `scripts/schema/check_copybook_schema.py` (CI workflow `schema`) fails when a PIC field of a listed record is missing
 here, a row's type or nullability differs from the DDL, a table column is undocumented, or a type breaks the rules
