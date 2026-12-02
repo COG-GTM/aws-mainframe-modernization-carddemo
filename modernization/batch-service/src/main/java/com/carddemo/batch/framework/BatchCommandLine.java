@@ -112,6 +112,10 @@ public record BatchCommandLine(String job, String parm, Map<String, String> para
         String sysin = null;
         if (sysinPath != null) {
             try {
+                // A UTF-8 character is at most 4 bytes: anything larger is over the limit, so it is never loaded.
+                if (Files.size(Path.of(sysinPath)) > 4L * PARAMETER_VALUE_MAX) {
+                    throw new IllegalArgumentException("--sysin is longer than " + PARAMETER_VALUE_MAX + " characters");
+                }
                 sysin = Files.readString(Path.of(sysinPath), StandardCharsets.UTF_8);
             } catch (IOException e) {
                 throw new IllegalArgumentException("--sysin " + sysinPath + " cannot be read: " + e.getMessage(), e);

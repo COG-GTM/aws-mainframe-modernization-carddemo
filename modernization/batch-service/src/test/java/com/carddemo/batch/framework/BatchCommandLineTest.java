@@ -1,5 +1,6 @@
 package com.carddemo.batch.framework;
 
+import java.io.IOException;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -32,7 +33,7 @@ class BatchCommandLineTest {
     }
 
     @Test
-    void invalidArgumentsAreRejectedBeforeAnythingRuns() {
+    void invalidArgumentsAreRejectedBeforeAnythingRuns(@TempDir Path dir) throws IOException {
         assertThatThrownBy(() -> parse("--job=posttran")).hasMessageContaining("JCL member name");
         assertThatThrownBy(() -> parse("--job=TOOLONGNAME")).hasMessageContaining("JCL member name");
         assertThatThrownBy(() -> parse("--parm=x")).hasMessageContaining("--job");
@@ -41,6 +42,8 @@ class BatchCommandLineTest {
         assertThatThrownBy(() -> parse("--job=POSTTRAN", "--param=PARM=1")).hasMessageContaining("--param name");
         assertThatThrownBy(() -> parse("--job=POSTTRAN", "--parm=" + "9".repeat(101))).hasMessageContaining("JCL limit");
         assertThatThrownBy(() -> parse("--job=POSTTRAN", "--sysin=/no/such/file")).hasMessageContaining("cannot be read");
+        Path huge = Files.write(dir.resolve("huge"), new byte[10_001]);
+        assertThatThrownBy(() -> parse("--job=POSTTRAN", "--sysin=" + huge)).hasMessageContaining("longer than 2500");
         assertThatThrownBy(() -> parse("--job=POSTTRAN", "--dds=X=1")).hasMessageContaining("unknown option --dds");
         assertThatThrownBy(() -> parse("--job=POSTTRAN", "--sysin", "/tmp/sysin"))
                 .hasMessageContaining("unexpected argument /tmp/sysin");
