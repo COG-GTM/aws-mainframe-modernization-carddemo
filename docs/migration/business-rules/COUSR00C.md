@@ -1,8 +1,34 @@
 # COUSR00C business rules
 
+List users (transaction `CU00`, program `COUSR00C`, L36-37; mapset `COUSR00` map `COUSR0A`). Browses USRSEC (`USRSEC  `, L39)
+in key order, 10 users per page, with a selection column (`U` update, `D` delete) and an optional start user id.
+
 ## Business rules
 
-_Not written yet._
+| Paragraph | Rule | Message | Source |
+|---|---|---|---|
+| MAIN-PARA | No commarea: XCTL to `COSGN00C`. First entry: show page 1 from the lowest key. ENTER processes; PF3 XCTL to `COADM01C`; PF7 previous page; PF8 next page; other keys: | `Invalid key pressed. Please see below...` (app/cpy/CSMSG01Y.cpy:20-21) | L110-137 |
+| MAIN-PARA | `RETURN TRANSID('CU00')` with the commarea. | - | L141-145 |
+| PROCESS-ENTER-KEY | First non-blank selection of rows 1-10 wins; its flag and user id are kept. | - | L151-185 |
+| PROCESS-ENTER-KEY | `U`/`u`: XCTL `COUSR02C`; `D`/`d`: XCTL `COUSR03C` (from-tranid/program set, context 0, selected id passed). Other flag: | `Invalid selection. Valid values are U and D` | L187-216 |
+| PROCESS-ENTER-KEY | Start key = typed user id, or LOW-VALUES if blank; page number reset to 0; page forward; search field cleared after success. | - | L218-232 |
+| PROCESS-PF7-KEY | Start key = first id on the page (LOW-VALUES if none); page > 1: page backward, else: | `You are already at the top of the page...` | L237-256 |
+| PROCESS-PF8-KEY | Start key = last id on the page (HIGH-VALUES if none); next page exists: page forward, else: | `You are already at the bottom of the page...` | L260-278 |
+| PROCESS-PAGE-FORWARD | STARTBR at the key (GTEQ); except on ENTER/PF7/PF3 skip one record (the last id already shown). Clear 10 rows, READNEXT up to 10; page + 1; read one more to set NEXT-PAGE flag; ENDBR; send. | - | L282-332 |
+| PROCESS-PAGE-BACKWARD | STARTBR; except on ENTER/PF8 skip one with READPREV. Fill rows 10 down to 1 with READPREV; one more READPREV decides page - 1 (or page = 1); ENDBR; send. | - | L336-380 |
+| POPULATE-USER-DATA | Row n = user id, first name, last name, type; row 1 id saved as first, row 10 (or last filled) as last. Password is never shown. | - | L384-444 |
+| INITIALIZE-USER-DATA | Row n fields to spaces. | - | L446-504 |
+| STARTBR-USER-SEC-FILE | `EXEC CICS STARTBR DATASET('USRSEC') RIDFLD(SEC-USR-ID)` (key `X(8)`). NOTFND / other (other DISPLAYs RESP/REAS): | `You are at the top of the page...` / `Unable to lookup User...` | L586-617 |
+| READNEXT-USER-SEC-FILE | READNEXT; ENDFILE / other: | `You have reached the bottom of the page...` / `Unable to lookup User...` | L619-651 |
+| READPREV-USER-SEC-FILE | READPREV; ENDFILE / other: | `You have reached the top of the page...` / `Unable to lookup User...` | L653-685 |
+| ENDBR-USER-SEC-FILE | ENDBR. | - | L687-693 |
+| RETURN-TO-PREV-SCREEN | XCTL to CDEMO-TO-PROGRAM (default `COSGN00C`). | - | L506-520 |
+| SEND-USRLST-SCREEN | SEND MAP, ERASE unless SEND-ERASE-NO (PF7/PF8 boundary messages keep the screen). | - | L522-547 |
+| RECEIVE-USRLST-SCREEN | RECEIVE MAP. | - | L549-560 |
+| POPULATE-HEADER-INFO | Titles, tran/program, date, page number, time. | - | L562-584 |
+
+- Read-only: no READ UPDATE, WRITE or DELETE here.
+- **Assumption:** the port pages with a keyset cursor on user id in byte order (`COLLATE "C"`, prior-work-lessons L11 and L19).
 
 <!-- BEGIN GENERATED SOURCE FACTS: do not edit below this line -->
 
