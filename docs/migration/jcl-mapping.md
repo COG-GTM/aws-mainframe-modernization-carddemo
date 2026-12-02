@@ -13,6 +13,13 @@ java -jar batch-service.jar --job=<JCL member> [--parm=<EXEC PARM>] [--param=NAM
                             [--dd=<DDNAME>=<path>|<GDG base>(0|-n|+1)]... [--sysin=<file>]
 ```
 
+Jobs that call another service's `/internal/v1` endpoint (INTCALC → account-service) need a service token
+(ADR-0008 / [architecture.md §10](architecture.md)). Give the CLI the batch-service client secret and auth-service's token
+endpoint through env, e.g. `CARDDEMO_INTERNALAUTH_TOKENURI=http://localhost:8081/oauth2/token` (Compose publishes auth-service there) and
+`CARDDEMO_INTERNALAUTH_CLIENTSECRET` (the value auth-service has as `CARDDEMO_AUTH_CLIENTS_BATCH_SECRET`; in Compose
+it is in the `carddemo-secrets` volume at `batch/carddemo.internal-auth.client-secret`). Without them the job abends on
+its first internal call.
+
 | JCL | Framework | Job parameter | Identifies the instance |
 |---|---|---|---|
 | `//JOBNAME JOB`, member name | `--job=NAME` → the `Job` bean named after the member (`JclJobs.job`) | — | — |
