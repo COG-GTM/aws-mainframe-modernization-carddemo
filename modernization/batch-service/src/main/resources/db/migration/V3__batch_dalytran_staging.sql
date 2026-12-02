@@ -5,18 +5,20 @@
 
 -- DALYTRAN (POSTTRAN.jcl DD DALYTRAN, AWS.M2.CARDDEMO.DALYTRAN.PS, LRECL 350), record CVTRA06Y DALYTRAN-RECORD.
 -- Read sequentially by CBTRN02C. raw_record keeps the 350 input bytes as read (either code page) so that
--- CBTRN02C `2500-WRITE-REJECT-REC` can copy them unchanged; the typed columns are decoded from it.
+-- CBTRN02C `2500-WRITE-REJECT-REC` can copy them unchanged; the typed columns are decoded from it. Numeric columns
+-- are NULL when their bytes are not numeric, so the record still reaches CBTRN02C `1500-VALIDATE-TRAN` (which
+-- checks the card and account first) and can be rejected with its original bytes.
 CREATE TABLE dalytran_input (
     job_instance_id      BIGINT        NOT NULL,
     record_seq           INTEGER       NOT NULL,
     raw_record           BYTEA         NOT NULL,
     dalytran_id          VARCHAR(16)   COLLATE "C",
     type_cd              VARCHAR(2)    COLLATE "C",
-    cat_cd               SMALLINT      NOT NULL,
+    cat_cd               SMALLINT     ,
     source               VARCHAR(10),
     description          VARCHAR(100),
-    amt                  NUMERIC(11,2) NOT NULL,
-    merchant_id          BIGINT        NOT NULL,
+    amt                  NUMERIC(11,2),
+    merchant_id          BIGINT       ,
     merchant_name        VARCHAR(50),
     merchant_city        VARCHAR(50),
     merchant_zip         VARCHAR(10),
