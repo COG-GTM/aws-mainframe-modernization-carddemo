@@ -1,5 +1,6 @@
 package com.carddemo.batch.readacct;
 
+import com.carddemo.batch.framework.BatchAbendException;
 import com.carddemo.batch.framework.BatchCommandLine;
 import com.carddemo.batch.framework.DatasetResolver;
 import com.carddemo.batch.framework.GdgCatalog;
@@ -19,7 +20,6 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.PosixFilePermissions;
-import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -110,7 +110,9 @@ public class ReadAcctJobConfiguration {
             outputs.values().forEach(Step05::createParent);
             checkDistinct(acctfile, outputs);
             outputs.values().forEach(Step05::delete);
-            List<byte[]> accounts = input.read(read(acctfile), ReadAcctRecords.ACCOUNT_LENGTH);
+            byte[] acctdata = abendOnFailure("0000-ACCTFILE-OPEN", () -> read(acctfile));
+            List<byte[]> accounts = abendOnFailure("1000-ACCTFILE-GET-NEXT",
+                    () -> input.read(acctdata, ReadAcctRecords.ACCOUNT_LENGTH));
             ReadAcctRecords cbact01c = new ReadAcctRecords(codePage);
             Map<String, ByteArrayOutputStream> data = new LinkedHashMap<>();
             OUTPUTS.forEach(dd -> data.put(dd, new ByteArrayOutputStream()));
@@ -125,7 +127,10 @@ public class ReadAcctJobConfiguration {
                 contribution.incrementWriteCount(4);
             }
             try {
-                outputs.forEach((dd, path) -> write(path, data.get(dd).toByteArray()));
+                outputs.forEach((dd, path) -> abendOnFailure(WRITE_PARAGRAPHS.get(dd), () -> {
+                    write(path, data.get(dd).toByteArray());
+                    return null;
+                }));
             } catch (RuntimeException e) {
                 outputs.values().forEach(Step05::deleteQuietly);
                 throw e;
@@ -133,15 +138,37 @@ public class ReadAcctJobConfiguration {
             return RepeatStatus.FINISHED;
         }
 
-        /** DISP=NEW: an output may not name the file of ACCTFILE or of another output (symlinks and .. resolved). */
+        private static final Map<String, String> WRITE_PARAGRAPHS = Map.of("OUTFILE", "1350-WRITE-ACCT-RECORD",
+                "ARRYFILE", "1450-WRITE-ARRY-RECORD", "VBRCFILE", "1550-WRITE-VB1-RECORD");
+
+        /** A failed file operation PERFORMs 9999-ABEND-PROGRAM: MOVE 999 TO ABCODE, CALL 'CEE3ABD'. */
+        @CobolSource(program = "CBACT01C", paragraph = "9999-ABEND-PROGRAM")
+        private static <T> T abendOnFailure(String paragraph, java.util.function.Supplier<T> operation) {
+            try {
+                return operation.get();
+            } catch (BatchAbendException e) {
+                throw e;
+            } catch (RuntimeException e) {
+                throw new BatchAbendException(999, "CBACT01C", paragraph, e.getMessage(), e);
+            }
+        }
+
+        /**
+         * DISP=NEW: an output may not name the file of ACCTFILE or of another output, nor a directory holding one
+         * (symlinks and .. resolved), so deleting it cannot remove another bound dataset.
+         */
         private static void checkDistinct(Path acctfile, Map<String, Path> outputs) {
-            Map<Path, String> seen = new HashMap<>();
+            Map<Path, String> seen = new LinkedHashMap<>();
             seen.put(identity(acctfile), "ACCTFILE");
             outputs.forEach((dd, path) -> {
-                String other = seen.putIfAbsent(identity(path), dd);
-                if (other != null) {
-                    throw new IllegalStateException("DD " + dd + " names the same dataset as DD " + other + ": " + path);
-                }
+                Path id = identity(path);
+                seen.forEach((other, otherDd) -> {
+                    if (other.startsWith(id) || id.startsWith(other)) {
+                        throw new IllegalStateException("DD " + dd + " names the same dataset as DD " + otherDd
+                                + " or a directory holding it: " + path);
+                    }
+                });
+                seen.put(id, dd);
             });
         }
 
