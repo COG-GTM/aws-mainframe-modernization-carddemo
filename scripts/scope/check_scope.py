@@ -36,16 +36,33 @@ TABLE_FOR = {"program": "Program", "mapset": "Mapset", "job": "Job", "proc": "Pr
              "vsam": "Cluster", "assembler": "Routine"}
 
 
+FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
+SCOPE_HEADING = re.compile(r"^## 1\. Scope(?:[ \t]+#+)?[ \t]*$")
+
+
 def section_one(text):
-    """The body of "## 1. Scope", up to the next level-2 heading, without fenced code blocks."""
-    m = re.search(r"^## 1\. Scope(?:[ \t]+#+)?[ \t]*$(.*?)(?=^## |\Z)", text, re.M | re.S)
-    if not m:
-        return ""
-    body = m.group(1)
-    for ch in "`~":
-        c = re.escape(ch)
-        body = re.sub(rf"^({c}{{3,}})[^\n]*\n.*?^\1{c}*[ \t]*$", "", body, flags=re.M | re.S)
-    return body
+    """The lines of "## 1. Scope", up to the next level-2 heading, outside fenced code blocks.
+
+    A fence closes only on a line of the same character, at least as long, with nothing after it;
+    an unclosed fence runs to the end of the document, as in CommonMark.
+    """
+    body, fence, inside = [], None, False
+    for line in text.splitlines():
+        if fence:
+            stripped = line.strip()
+            if stripped.startswith(fence) and set(stripped) == {fence[0]} and len(line) - len(line.lstrip(" ")) < 4:
+                fence = None
+            continue
+        m = FENCE.match(line)
+        if m and not (m.group(1)[0] == "`" and "`" in line[m.end():]):
+            fence = m.group(1)
+            continue
+        if line.startswith("## "):
+            inside = bool(SCOPE_HEADING.match(line))
+            continue
+        if inside:
+            body.append(line)
+    return "\n".join(body)
 
 
 def is_separator(line, width):

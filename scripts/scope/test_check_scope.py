@@ -91,9 +91,32 @@ class CheckScope(unittest.TestCase):
     def test_scope_notes_heading_is_not_section_one(self):
         self.assertEqual(cs.check(INV, "## 1. Scope notes\n\ntext\n\n" + GOOD)[0], [])
 
+    def assert_only_jobs_missing(self, text):
+        errors, _ = cs.check(INV, text)
+        self.assertIn("job POSTTRAN from the inventory is missing from the Job table", errors)
+        self.assertTrue(all(e.startswith("job ") for e in errors), errors)
+
+    def job_table(self):
+        return GOOD[GOOD.index("| Job |"):GOOD.index("| Proc |")]
+
     def test_shorter_fence_inside_longer_fence_does_not_close_it(self):
-        job_table = GOOD[GOOD.index("| Job |"):GOOD.index("| Proc |")]
-        errors, _ = cs.check(INV, GOOD.replace(job_table, "````\n```\n" + job_table + "````\n"))
+        self.assert_only_jobs_missing(GOOD.replace(self.job_table(), "````\n```\n" + self.job_table() + "````\n"))
+
+    def test_backtick_fence_inside_tilde_fence_does_not_close_it(self):
+        self.assert_only_jobs_missing(GOOD.replace(self.job_table(), "~~~\n```\n" + self.job_table() + "~~~\n"))
+
+    def test_fence_with_trailing_text_does_not_close_it(self):
+        self.assert_only_jobs_missing(GOOD.replace(self.job_table(), "```\n" + self.job_table() + "``` x\n```\n"))
+
+    def test_unclosed_fence_hides_the_rest(self):
+        errors, _ = cs.check(INV, GOOD.replace(self.job_table(), "```\n" + self.job_table()))
+        self.assertIn("job POSTTRAN from the inventory is missing from the Job table", errors)
+
+    def test_heading_inside_fence_does_not_end_section_one(self):
+        self.assertEqual(cs.check(INV, GOOD.replace(self.job_table(), "```\n## 2. Example\n```\n\n" + self.job_table()))[0], [])
+
+    def test_scope_heading_inside_fence_is_not_section_one(self):
+        errors, _ = cs.check(INV, GOOD.replace("## 1. Scope", "```\n## 1. Scope\n```\n## 1b. Other"))
         self.assertTrue(errors)
 
     def test_tables_in_code_fences_do_not_count(self):
