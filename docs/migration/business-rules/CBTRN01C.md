@@ -1,8 +1,34 @@
 # CBTRN01C business rules
 
+Batch daily-transaction verification: reads DALYTRAN in file order and, for each record, looks up the card in XREF and the
+account in ACCOUNT, DISPLAYing the result. Nothing is written or updated (CUSTOMER, CARD and TRANSACT are opened but never read).
+
 ## Business rules
 
-_Not written yet._
+| Paragraph | Rule | Source |
+|---|---|---|
+| MAIN-PARA | DISPLAY `START OF EXECUTION OF PROGRAM CBTRN01C`; open DALYTRAN, CUSTOMER, XREF, CARD, ACCOUNT, TRANSACT (all INPUT). | L155-162 |
+| MAIN-PARA | Per record: DISPLAY it; XREF lookup by card number; found = ACCOUNT read by XREF-ACCT-ID, not found DISPLAY `ACCOUNT ` id ` NOT FOUND`; card not in XREF: DISPLAY `CARD NUMBER ` card + skip. No reject file, no RC change. | L164-186 |
+| MAIN-PARA | Close all six, DISPLAY `END OF EXECUTION OF PROGRAM CBTRN01C`, GOBACK (RC 0). | L188-197 |
+| 1000-DALYTRAN-GET-NEXT | Sequential READ; `10` = EOF; other status `ERROR READING DAILY TRANSACTION FILE`, abend. | L202-225 |
+| 2000-LOOKUP-XREF | Random `READ XREF-FILE` by card number. INVALID KEY: `INVALID CARD NUMBER FOR XREF`, status 4. Else DISPLAY `SUCCESSFUL READ OF XREF` with card, account and customer id. | L227-239 |
+| 3000-READ-ACCOUNT | Random `READ ACCOUNT-FILE` by account id. INVALID KEY: `INVALID ACCOUNT NUMBER FOUND`, status 4; else `SUCCESSFUL READ OF ACCOUNT FILE`. | L241-250 |
+| 0000-DALYTRAN-OPEN | OPEN INPUT; error `ERROR OPENING DAILY TRANSACTION FILE`, abend. | L252-269 |
+| 0100-CUSTFILE-OPEN | error `ERROR OPENING CUSTOMER FILE`, abend. | L271-287 |
+| 0200-XREFFILE-OPEN | error `ERROR OPENING CROSS REF FILE`, abend. | L289-305 |
+| 0300-CARDFILE-OPEN | error `ERROR OPENING CARD FILE`, abend. | L307-323 |
+| 0400-ACCTFILE-OPEN | error `ERROR OPENING ACCOUNT FILE`, abend. | L325-341 |
+| 0500-TRANFILE-OPEN | error `ERROR OPENING TRANSACTION FILE`, abend. | L343-359 |
+| 9000-DALYTRAN-CLOSE | CLOSE DALYTRAN; error text is `ERROR CLOSING CUSTOMER FILE` (source copy/paste; keep). | L361-377 |
+| 9100-CUSTFILE-CLOSE | error `ERROR CLOSING CUSTOMER FILE`, abend. | L379-395 |
+| 9200-XREFFILE-CLOSE | error `ERROR CLOSING CROSS REF FILE`, abend. | L397-413 |
+| 9300-CARDFILE-CLOSE | error `ERROR CLOSING CARD FILE`, abend. | L415-431 |
+| 9400-ACCTFILE-CLOSE | error `ERROR CLOSING ACCOUNT FILE`, abend. | L433-449 |
+| 9500-TRANFILE-CLOSE | error `ERROR CLOSING TRANSACTION FILE`, abend. | L451-467 |
+| Z-ABEND-PROGRAM | `ABENDING PROGRAM`, `CEE3ABD` ABCODE 999 TIMING 0. | L469-473 |
+| Z-DISPLAY-IO-STATUS | `FILE STATUS IS: NNNN`. | L476-489 |
+
+- Posting and rejects are done by CBTRN02C; this program is a read-only pre-check whose only output is SYSOUT.
 
 <!-- BEGIN GENERATED SOURCE FACTS: do not edit below this line -->
 
