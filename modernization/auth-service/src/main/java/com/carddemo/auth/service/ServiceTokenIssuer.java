@@ -43,6 +43,9 @@ public class ServiceTokenIssuer {
     private final Map<String, byte[]> secretDigests = new HashMap<>();
     private final NimbusJwtEncoder encoder;
     private final String keyId;
+    /** Callers refresh 30 seconds before expiry, so shorter tokens would be fetched again on every call. */
+    static final Duration MIN_TTL = Duration.ofMinutes(1);
+
     private final Duration ttl;
     private final Clock clock;
 
@@ -65,8 +68,8 @@ public class ServiceTokenIssuer {
             secretDigests.put(clientId, sha256(client.secret()));
         });
         this.ttl = properties.serviceTokenTtl() == null ? ServiceTokens.MAX_TTL : properties.serviceTokenTtl();
-        if (ttl.isNegative() || ttl.isZero() || ttl.compareTo(ServiceTokens.MAX_TTL) > 0) {
-            throw new IllegalStateException("carddemo.auth.service-token-ttl must be between 0 and 5 minutes");
+        if (ttl.compareTo(MIN_TTL) < 0 || ttl.compareTo(ServiceTokens.MAX_TTL) > 0) {
+            throw new IllegalStateException("carddemo.auth.service-token-ttl must be between 1 and 5 minutes");
         }
         this.encoder = new NimbusJwtEncoder(new ImmutableJWKSet<>(new JWKSet(key.rsaKey())));
         this.keyId = key.rsaKey().getKeyID();
