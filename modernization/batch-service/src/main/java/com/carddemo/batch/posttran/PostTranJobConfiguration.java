@@ -276,6 +276,13 @@ public class PostTranJobConfiguration {
             if (Files.isDirectory(Path.of(reference))) {
                 throw new IllegalStateException("DALYREJS " + reference + " is a directory, not a data set");
             }
+            Path ancestor = Path.of(reference).toAbsolutePath().getParent();
+            while (ancestor != null && !Files.exists(ancestor)) {
+                ancestor = ancestor.getParent();
+            }
+            if (ancestor != null && !Files.isDirectory(ancestor)) {
+                throw new IllegalStateException("DALYREJS " + reference + " cannot be created under " + ancestor);
+            }
             return null;
         }
 
