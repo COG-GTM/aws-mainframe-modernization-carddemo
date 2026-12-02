@@ -24,6 +24,11 @@ spring:
     default-schema: batch
     create-schemas: false
 
+carddemo:
+  batch:
+    # ADR-0010: datasets and GDG generations (files), cataloged in batch.dataset_generation.
+    datasets-root: ${CARDDEMO_BATCH_DATASETS_ROOT:${java.io.tmpdir}/carddemo/datasets}
+
 server:
   port: 8085
 

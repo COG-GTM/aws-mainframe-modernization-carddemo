@@ -303,6 +303,8 @@ as `message`; all field errors found up to that point are in `fieldErrors`.
 the JCL step. Business-day parameters (`PARM-DATE`, report window) are resolved once per execution and passed to
 every step (L15). Datasets and GDGs live on the `datasets` volume with a catalog in `batch.dataset_generation`;
 each DD has an explicit record format (L24).
+The batch framework (CLI, return codes, restart, GDG catalog, IDCAMS steps) and the mapping of every IDCAMS
+step are in [jcl-mapping.md](jcl-mapping.md).
 
 Flows (from `app/scheduler/CardDemo.controlm` and `CardDemo.ca7`):
 

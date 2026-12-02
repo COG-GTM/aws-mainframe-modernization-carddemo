@@ -1,0 +1,54 @@
+package com.carddemo.batch.framework;
+
+import com.carddemo.common.traceability.NoCobolSource;
+import org.springframework.batch.core.job.builder.JobBuilder;
+import org.springframework.batch.core.listener.StepExecutionListener;
+import org.springframework.batch.core.repository.JobRepository;
+import org.springframework.batch.core.step.builder.ChunkOrientedStepBuilder;
+import org.springframework.batch.core.step.builder.StepBuilder;
+import org.springframework.batch.core.step.builder.TaskletStepBuilder;
+import org.springframework.batch.core.step.tasklet.Tasklet;
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.PlatformTransactionManager;
+
+/**
+ * Builders every batch port uses so that jobs carry the JCL member name, steps the JCL step name (ADR-0010), and both
+ * get {@link JclJobListener} (return codes, MAXCC, abends, frozen run timestamp).
+ */
+@Component
+@NoCobolSource(reason = "Job/step builders shared by every JCL port")
+public class JclJobs {
+
+    private final JobRepository jobRepository;
+    private final PlatformTransactionManager transactionManager;
+    private final JclJobListener listener;
+
+    public JclJobs(JobRepository jobRepository, PlatformTransactionManager transactionManager, JclJobListener listener) {
+        this.jobRepository = jobRepository;
+        this.transactionManager = transactionManager;
+        this.listener = listener;
+    }
+
+    /** A job named after its JCL member, e.g. {@code POSTTRAN}. */
+    public JobBuilder job(String jclMember) {
+        return new JobBuilder(jclMember, jobRepository).listener(listener);
+    }
+
+    /** A chunk step named after its JCL step, e.g. {@code STEP15}; restartable from the last committed chunk. */
+    public <I, O> ChunkOrientedStepBuilder<I, O> chunk(String jclStep, int chunkSize) {
+        return new ChunkOrientedStepBuilder<I, O>(jclStep, jobRepository, chunkSize)
+                .transactionManager(transactionManager)
+                .listener((StepExecutionListener) listener);
+    }
+
+    /** A single-call step named after its JCL step. */
+    public TaskletStepBuilder tasklet(String jclStep, Tasklet tasklet) {
+        return new StepBuilder(jclStep, jobRepository)
+                .listener((StepExecutionListener) listener)
+                .tasklet(tasklet, transactionManager);
+    }
+
+    public JobRepository jobRepository() {
+        return jobRepository;
+    }
+}
