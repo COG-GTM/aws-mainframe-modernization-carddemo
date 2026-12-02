@@ -177,6 +177,20 @@ VERBS = {
 ARITH = {"COMPUTE", "ADD", "SUBTRACT", "MULTIPLY", "DIVIDE"}
 
 
+_CALLED = None
+
+
+def called_programs():
+    """Names of programs CALLed by literal from another in-scope program (subprograms, as in the inventory)."""
+    global _CALLED
+    if _CALLED is None:
+        _CALLED = set()
+        for _, path in programs():
+            for l in read_lines(path):
+                _CALLED.update(m.upper() for m in re.findall(r"\bCALL\s+'([\w-]+)'", code(l) or "", re.I))
+    return _CALLED
+
+
 class Program:
     def __init__(self, name, path):
         self.name, self.path = name, path
@@ -185,6 +199,7 @@ class Program:
         self.n = len(self.lines)
         self.proc_line = next((i for i, l in enumerate(self.lines, 1)
                                if (code(l) or "").strip().upper().startswith("PROCEDURE DIVISION")), self.n + 1)
+        self.is_called = name.upper() in called_programs()
         self.is_cics = any("EXEC CICS" in (code(l) or "").upper() for l in self.lines)
         dd = next((i for i, l in enumerate(self.lines, 1) if "DATA DIVISION" in (code(l) or "").upper()), 1)
         self.items = parse_items(data_entries(path, self.lines, dd, self.proc_line - 1))
@@ -299,7 +314,7 @@ class Program:
 # --------------------------------------------------------------------------- extraction
 
 def extract(prog):
-    f = {"program": prog.name, "file": prog.rel, "lines": prog.n, "kind": "online (CICS)" if prog.is_cics else "batch",
+    f = {"program": prog.name, "file": prog.rel, "lines": prog.n, "kind": "online (CICS)" if prog.is_cics else "subprogram" if prog.is_called else "batch",
          "copybooks": prog.copybooks}
     p = prog
 

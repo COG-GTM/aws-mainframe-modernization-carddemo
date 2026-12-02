@@ -20,7 +20,7 @@ Citation format: `Lnnn` or `Lnnn-mmm` is a line range of the program's own sourc
 | [CBEXPORT](CBEXPORT.md) | batch | `app/cbl/CBEXPORT.cbl` | 582 | 21 | 37 | 22 | 15 | curated |
 | [CBIMPORT](CBIMPORT.md) | batch | `app/cbl/CBIMPORT.cbl` | 487 | 16 | 31 | 21 | 8 | curated |
 | [CBSTM03A](CBSTM03A.md) | batch | `app/cbl/CBSTM03A.CBL` | 924 | 26 | 33 | 99 | 7 | curated |
-| [CBSTM03B](CBSTM03B.md) | batch | `app/cbl/CBSTM03B.CBL` | 230 | 14 | 0 | 12 | 0 | curated |
+| [CBSTM03B](CBSTM03B.md) | subprogram | `app/cbl/CBSTM03B.CBL` | 230 | 14 | 0 | 12 | 0 | curated |
 | [CBTRN01C](CBTRN01C.md) | batch | `app/cbl/CBTRN01C.cbl` | 494 | 18 | 28 | 15 | 6 | curated |
 | [CBTRN02C](CBTRN02C.md) | batch | `app/cbl/CBTRN02C.cbl` | 731 | 27 | 31 | 21 | 8 | curated |
 | [CBTRN03C](CBTRN03C.md) | batch | `app/cbl/CBTRN03C.cbl` | 649 | 27 | 27 | 18 | 18 | curated |
@@ -42,7 +42,7 @@ Citation format: `Lnnn` or `Lnnn-mmm` is a line range of the program's own sourc
 | [COUSR01C](COUSR01C.md) | online (CICS) | `app/cbl/COUSR01C.cbl` | 299 | 9 | 11 | 1 | 0 | curated |
 | [COUSR02C](COUSR02C.md) | online (CICS) | `app/cbl/COUSR02C.cbl` | 414 | 11 | 18 | 2 | 0 | curated |
 | [COUSR03C](COUSR03C.md) | online (CICS) | `app/cbl/COUSR03C.cbl` | 359 | 11 | 13 | 2 | 0 | curated |
-| [CSUTLDTC](CSUTLDTC.md) | batch | `app/cbl/CSUTLDTC.cbl` | 157 | 3 | 0 | 0 | 0 | curated |
+| [CSUTLDTC](CSUTLDTC.md) | subprogram | `app/cbl/CSUTLDTC.cbl` | 157 | 3 | 0 | 0 | 0 | curated |
 
 Procedure copybooks (paragraphs COPYed into programs; each including program links its file):
 
