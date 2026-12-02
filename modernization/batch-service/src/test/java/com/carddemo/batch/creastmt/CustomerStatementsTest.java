@@ -48,21 +48,43 @@ class CustomerStatementsTest {
                 .hasSize(CustomerStatements.MAX_CARDS);
     }
 
-    @Test
-    void escapesHtmlAndTruncatesOnWholeEntitiesKeepingTheClosingTag() {
+    private static CustomerStatements htmlSpecials() {
         String customer = String.format("%-500s", "000000001" + "%-25s".formatted("A&B") + "%-25s".formatted("M")
                 + "%-25s".formatted("<C>") + "&".repeat(50));
         String account = String.format("%-300s", "00000000001Y00000001940{");
         String xref = CARD + "000000001" + "00000000001";
-
-        CustomerStatements out = new CustomerStatements().run(List.of(trnx("9999999999999999", 1)), List.of(xref),
+        return new CustomerStatements().run(List.of(trnx("9999999999999999", 1)), List.of(xref),
                 Map.of("000000001", customer), Map.of("00000000001", account));
+    }
+
+    @Test
+    void escapesHtmlAndTruncatesOnWholeEntitiesKeepingTheClosingTag() {
+        CustomerStatements out = htmlSpecials();
 
         assertThat(out.htmlStatements()).allSatisfy(l -> assertThat(l).hasSize(CustomerStatements.HTML_LRECL));
         assertThat(out.htmlStatements()).anySatisfy(l -> assertThat(l).contains("A&amp;B M &lt;C&gt;"));
         String address = out.htmlStatements().stream().filter(l -> l.contains("&amp;&amp;")).findFirst().orElseThrow();
         assertThat(address.stripTrailing()).endsWith("</p>").doesNotContainPattern("&(?!amp;|lt;|gt;)");
         assertThat(out.statements()).allSatisfy(l -> assertThat(l).hasSize(CustomerStatements.STMT_LRECL));
+    }
+
+    /**
+     * Deviation L26 (prior-work-lessons 6): CBSTM03A writes {@code & < >} raw, Java escapes them, so this fixture
+     * cannot match the COBOL reference. Its HTML is compared byte for byte with the reviewed expected output.
+     */
+    @Test
+    void htmlSpecialsMatchTheReviewedL26ExpectedBytes() throws Exception {
+        byte[] expected;
+        try (var in = getClass().getResourceAsStream("L26-html-specials.expected.txt")) {
+            expected = in.readAllBytes();
+        }
+        String actual = String.join("\n", htmlSpecials().htmlStatements()) + "\n";
+        if (Boolean.getBoolean("l26.write")) {
+            java.nio.file.Files.writeString(java.nio.file.Path.of("target/L26-html-specials.actual.txt"), actual,
+                    java.nio.charset.StandardCharsets.ISO_8859_1);
+        }
+
+        assertThat(actual.getBytes(java.nio.charset.StandardCharsets.ISO_8859_1)).isEqualTo(expected);
     }
 
     @Test
