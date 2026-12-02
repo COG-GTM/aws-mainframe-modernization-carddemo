@@ -58,7 +58,7 @@ class GoldenSetCheckTest {
         Path spec = spec("VB\tVBRCFILE\tVB\t84\t" + CBACT01C + "\tVBRC-REC1,VBRC-REC2");
 
         assertThat(check(spec)).isEqualTo(DataLoaderCli.OK);
-        assertThat(report).contains("bytes identical (record data; GnuCOBOL vs RDW framing)");
+        assertThat(report).contains("bytes identical except record descriptors (GnuCOBOL length vs RDW length+4; record data identical)");
 
         write("actual/VBRCFILE", concat(new byte[] {0, 16, 0, 0}, "00000000001N".getBytes(StandardCharsets.ISO_8859_1)));
         assertThat(check(spec)).isEqualTo(DataLoaderCli.MISMATCH);

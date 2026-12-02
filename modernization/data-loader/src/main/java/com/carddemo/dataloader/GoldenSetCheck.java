@@ -33,7 +33,9 @@ import java.util.Set;
  * directories), RECFM ({@code FB}, {@code LS} or {@code VB}), LRECL, COBOL source with the record layouts (relative to
  * the repository root above SPEC, else to SPEC's directory) and the 01 record names. A {@code VB} dataset lists one record per length; the reference is
  * framed as GnuCOBOL writes it (2-byte big-endian data length, 2 NULs), the Java output with a z/OS RDW (length
- * includes the 4-byte descriptor), and the record data must match byte for byte.
+ * includes the 4-byte descriptor). That framing is the only difference allowed: every record's data must match byte
+ * for byte and the record counts must agree, so the two files differ only in descriptor length bytes (n vs n+4).
+ * Any other differing byte is a mismatch.
  */
 @NoCobolSource(reason = "golden-set comparison of GnuCOBOL and Java batch outputs (ADR-0013)")
 public final class GoldenSetCheck {
@@ -169,7 +171,7 @@ public final class GoldenSetCheck {
         for (int i = 0; i < Math.min(expected.size(), got.size()) && differences.size() < MAX_DIFFERENCES; i++) {
             compareRecord(output, codecs, i + 1, expected.get(i), got.get(i), masked, differences);
         }
-        // VB: the framing differs by design (GnuCOBOL / RDW), so identity is of the record data
+        // VB: only the descriptor framing (GnuCOBOL n + 2 NULs vs RDW n+4) may differ; record data must be identical
         boolean identical = output.recfm().equals("VB")
                 ? expected.size() == got.size() && java.util.stream.IntStream.range(0, got.size())
                         .allMatch(i -> Arrays.equals(expected.get(i), got.get(i)))
@@ -283,7 +285,7 @@ public final class GoldenSetCheck {
         for (Result r : results) {
             out.printf("%-8s %-40s %5d records  bytes %s%s%s%n", r.ok() ? "OK" : "MISMATCH", r.output().dataset(),
                     r.records(), r.byteIdentical() ? "identical" : "differ",
-                    r.output().recfm().equals("VB") ? " (record data; GnuCOBOL vs RDW framing)" : "",
+                    r.output().recfm().equals("VB") ? " except record descriptors (GnuCOBOL length vs RDW length+4; record data identical)" : "",
                     r.masked().isEmpty() ? "" : "  masked (reviewed): " + r.masked());
             r.differences().forEach(d -> out.println("    " + r.output().dataset() + " " + d));
         }

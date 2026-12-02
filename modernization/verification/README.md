@@ -16,8 +16,10 @@ ADR-0013. Each batch program runs twice on the same input and every output datas
    (`GoldenSetCheck`). It compares bytes first, then decodes the records with the layout read from the COBOL
    source, so a failure names the record, field, byte range and (for numbers) both values. The only masks come
    from `ReviewedException.all()` (`data-loader/.../reviewed-byte-exceptions.tsv`). To accept a difference on
-   purpose, add a row there with its decision and reason. `VB` outputs compare record data: GnuCOBOL frames records
-   with a 2-byte data length and 2 NULs, while the Java jobs write a z/OS RDW (L24).
+   purpose, add a row there with its decision and reason. `VB` outputs differ only in framing: GnuCOBOL prefixes each
+   record with a 2-byte data length and 2 NULs, while the Java jobs write a z/OS RDW (L24) whose length includes
+   the 4-byte descriptor. The check is not looser: record counts must agree and every record's data must match byte
+   for byte, so only the descriptor length bytes (n vs n+4) may differ.
 
 ```bash
 cd modernization
