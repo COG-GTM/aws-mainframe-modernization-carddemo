@@ -37,6 +37,15 @@ public final class Fixtures {
         }
     }
 
+    /** Stands in for a Spring Batch ItemProcessor (common has no Spring Batch dependency). */
+    @CobolSource(program = "CBTRN02C")
+    public static final class UntracedProcessor implements java.util.function.Function<String, String> {
+        @Override
+        public String apply(String record) {
+            return record;
+        }
+    }
+
     @CobolSource(program = "CBACT04C")
     @CobolRecord(copybook = "CVACT01Y", record = "NOT-A-RECORD")
     public static final class UnknownRecord {

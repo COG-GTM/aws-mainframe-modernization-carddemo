@@ -7,6 +7,7 @@ import com.carddemo.common.traceability.CobolRecord;
 import com.carddemo.common.traceability.CobolSource;
 import com.carddemo.common.traceability.CobolSources;
 import com.carddemo.common.traceability.NoCobolSource;
+import com.tngtech.archunit.base.DescribedPredicate;
 import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.domain.JavaMethod;
@@ -56,14 +57,30 @@ public final class CobolTraceabilityRules {
                 .allowEmptyShould(true);
     }
 
-    /** Every public method of a {@code @Service} names its program and paragraph. */
+    /** Spring Batch types whose implementations are COBOL processing logic (Spring Batch 6 package names). */
+    public static final List<String> BATCH_PROCESSOR_TYPES = List.of(
+            "org.springframework.batch.infrastructure.item.ItemReader",
+            "org.springframework.batch.infrastructure.item.ItemProcessor",
+            "org.springframework.batch.infrastructure.item.ItemWriter",
+            "org.springframework.batch.core.step.tasklet.Tasklet");
+
+    /** Every public method of a {@code @Service} or a batch reader/processor/writer/tasklet names its program and paragraph. */
     public static ArchRule publicServiceMethodsAreTraced() {
+        return publicMethodsAreTraced(BATCH_PROCESSOR_TYPES);
+    }
+
+    static ArchRule publicMethodsAreTraced(List<String> processorTypes) {
         return methods().that().arePublic()
-                .and().areDeclaredInClassesThat().areAnnotatedWith(Service.class)
+                .and().areDeclaredInClassesThat(serviceOrProcessor(processorTypes))
                 .should().beAnnotatedWith(CobolSource.class)
                 .orShould().beAnnotatedWith(CobolSources.class)
                 .allowEmptyShould(true)
-                .because("ADR-0009: every public service method has a method-level @CobolSource");
+                .because("ADR-0009: every public service/processor method has a method-level @CobolSource");
+    }
+
+    private static DescribedPredicate<JavaClass> serviceOrProcessor(List<String> processorTypes) {
+        return DescribedPredicate.describe("are @Service classes or implement one of " + processorTypes,
+                c -> c.isAnnotatedWith(Service.class) || processorTypes.stream().anyMatch(c::isAssignableTo));
     }
 
     private static final class InventoryCondition extends ArchCondition<JavaClass> {

@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.carddemo.common.testsupport.fixtures.Fixtures;
 import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 
 class CobolTraceabilityRulesTest {
@@ -44,6 +45,13 @@ class CobolTraceabilityRulesTest {
         assertThatThrownBy(() -> CobolTraceabilityRules.cobolNamesExistInInventory()
                 .check(of(Fixtures.UnknownMethodParagraph.class)))
                 .hasMessageContaining("paragraph COSGN00C NOT-THERE is not in the inventory");
+    }
+
+    @Test
+    void untracedProcessorMethodFails() {
+        assertThatThrownBy(() -> CobolTraceabilityRules.publicMethodsAreTraced(List.of("java.util.function.Function"))
+                .check(of(Fixtures.UntracedProcessor.class)))
+                .hasMessageContaining("UntracedProcessor.apply");
     }
 
     @Test
