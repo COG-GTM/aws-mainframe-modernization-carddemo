@@ -11,15 +11,15 @@ server {
     # Mask 11-19 digit runs (account and card numbers) in the access log (architecture.md section 7).
     access_log /var/log/nginx/access.log masked;
 
-    location /api/v1/auth/          { set $up http://auth-service:8081;        proxy_pass $up; }
-    location /api/v1/menus/         { set $up http://auth-service:8081;        proxy_pass $up; }
-    location /api/v1/users          { set $up http://auth-service:8081;        proxy_pass $up; }
-    location /api/v1/accounts       { set $up http://account-service:8082;     proxy_pass $up; }
-    location /api/v1/cards          { set $up http://card-service:8083;        proxy_pass $up; }
-    location /api/v1/transactions   { set $up http://transaction-service:8084; proxy_pass $up; }
-    location /api/v1/bill-payments  { set $up http://transaction-service:8084; proxy_pass $up; }
-    location /api/v1/reports        { set $up http://batch-service:8085;       proxy_pass $up; }
-    location /api/v1/batch          { set $up http://batch-service:8085;       proxy_pass $up; }
+    location ~ ^/api/v1/auth(/|$)          { set $up http://auth-service:8081;        proxy_pass $up; }
+    location ~ ^/api/v1/menus(/|$)         { set $up http://auth-service:8081;        proxy_pass $up; }
+    location ~ ^/api/v1/users(/|$)         { set $up http://auth-service:8081;        proxy_pass $up; }
+    location ~ ^/api/v1/accounts(/|$)      { set $up http://account-service:8082;     proxy_pass $up; }
+    location ~ ^/api/v1/cards(/|$)         { set $up http://card-service:8083;        proxy_pass $up; }
+    location ~ ^/api/v1/transactions(/|$)  { set $up http://transaction-service:8084; proxy_pass $up; }
+    location ~ ^/api/v1/bill-payments(/|$) { set $up http://transaction-service:8084; proxy_pass $up; }
+    location ~ ^/api/v1/reports(/|$)       { set $up http://batch-service:8085;       proxy_pass $up; }
+    location ~ ^/api/v1/batch(/|$)         { set $up http://batch-service:8085;       proxy_pass $up; }
 
     location /api/ {
         default_type application/problem+json;

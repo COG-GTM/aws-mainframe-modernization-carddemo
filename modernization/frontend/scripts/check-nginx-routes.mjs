@@ -8,7 +8,7 @@ const { routes } = JSON.parse(readFileSync(resolve(here, '../api-routes.json'), 
 const conf = readFileSync(resolve(here, '../nginx/default.conf.template'), 'utf8');
 
 const nginx = new Map(
-  [...conf.matchAll(/location\s+(\/api\/v1\/[\w-]+)\/?\s*\{\s*set \$up http:\/\/([\w-]+):(\d+);/g)].map((m) => [
+  [...conf.matchAll(/location\s+~\s+\^(\/api\/v1\/[\w-]+)\(\/\|\$\)\s*\{\s*set \$up http:\/\/([\w-]+):(\d+);/g)].map((m) => [
     m[1],
     `${m[2]}:${m[3]}`,
   ]),

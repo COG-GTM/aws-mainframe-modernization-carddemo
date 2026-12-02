@@ -11,7 +11,8 @@ function devProxy() {
   };
   return Object.fromEntries(
     apiRoutes.routes.map((r) => [
-      r.prefix,
+      // Same boundary as nginx: `/api/v1/auth` and `/api/v1/auth/...`, not `/api/v1/auth-extra`.
+      `^${r.prefix}(/|$)`,
       { target: `http://${host}:${portOverride[r.service] ?? r.port}`, changeOrigin: true },
     ]),
   );

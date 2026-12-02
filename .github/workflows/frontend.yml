@@ -51,6 +51,7 @@ jobs:
           # proxy_pass (502, no upstream yet) rather than the SPA, and unknown API paths get the 404 envelope.
           test "$(curl -s -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1:8080/api/v1/auth/signon)" = 502
           curl -s http://127.0.0.1:8080/api/v1/nope | grep -q '"code":"NOTFND"'
+          curl -s http://127.0.0.1:8080/api/v1/auth-extra | grep -q '"code":"NOTFND"'
           curl -s -o /dev/null 'http://127.0.0.1:8080/x/41000000001?card=4100000000000001'
           docker compose -f compose.web.yml logs web | grep -F '"GET /x/****?card=****"'
       - name: Playwright smoke against Compose
