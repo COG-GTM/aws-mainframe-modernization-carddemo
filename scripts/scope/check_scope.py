@@ -28,7 +28,10 @@ def inventory_items(inv):
 
 
 def cells(line):
-    return [c.strip() for c in line.strip().strip("|").split("|")]
+    line = line.strip()
+    line = line[1:] if line.startswith("|") else line
+    line = line[:-1] if line.endswith("|") else line
+    return [c.strip() for c in line.split("|")]
 
 
 SEPARATOR_CELL = re.compile(r"^:?-+:?$")

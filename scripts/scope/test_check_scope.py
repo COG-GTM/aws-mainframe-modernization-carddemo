@@ -135,6 +135,10 @@ class CheckScope(unittest.TestCase):
     def test_heading_with_leading_spaces_ends_section_one(self):
         self.assert_only_jobs_missing(GOOD.replace(self.job_table(), "") + "\n ## 2. Other\n\n" + self.job_table())
 
+    def test_blank_first_cell_does_not_shift_the_row(self):
+        errors, _ = cs.check(INV, GOOD.replace("| POSTTRAN | Port |", "|| POSTTRAN | Port |"))
+        self.assertIn("job POSTTRAN from the inventory is missing from the Job table", errors)
+
     def test_tables_in_code_fences_do_not_count(self):
         job_table = "| Job | Disposition |\n|---|---|\n| POSTTRAN | Port |\n"
         errors, _ = cs.check(INV, GOOD.replace(job_table, "```\n" + job_table + "```\n"))
