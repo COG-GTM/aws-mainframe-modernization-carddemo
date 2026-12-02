@@ -9,11 +9,13 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.stream.Collectors;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.BeforeAll;
@@ -106,7 +108,7 @@ class GoldenSetIT {
         deleteTree(root);
         Path work = Files.createDirectories(root.resolve("work"));
         Path reference = Files.createDirectories(root.resolve("reference"));
-        Path java = Files.createDirectories(root.resolve("java"));
+        Path javaOut = Files.createDirectories(root.resolve("java"));
 
         // GnuCOBOL reference: KSDS loaded from app/data/ASCII, program run, KSDS state unloaded
         Path exe = GnuCobol.compile(work, job.job(), job.sources());
@@ -138,7 +140,7 @@ class GoldenSetIT {
                 batch.add("--dd=" + k.dd() + "=" + input.resolve("ASCII").resolve(k.asciiFile()));
             }
         }
-        job.outputs().forEach(dd -> batch.add("--dd=" + dd + "=" + java.resolve(dd)));
+        job.outputs().forEach(dd -> batch.add("--dd=" + dd + "=" + javaOut.resolve(dd)));
         batch.addAll(job.javaArgs());
         Map<String, String> batchEnv = Map.of(
                 "SPRING_DATASOURCE_URL", ENV.get("CARDDEMO_DB_URL"),
@@ -148,14 +150,14 @@ class GoldenSetIT {
         GnuCobol.Run javaRun = GnuCobol.exec(batch, batchEnv, null, work);
         Files.writeString(root.resolve("java.log"), javaRun.output(), StandardCharsets.UTF_8);
         assertThat(javaRun.exitCode()).as("Java " + job.job() + " RC:\n" + tail(javaRun.output())).isZero();
-        dataLoader(8, "--source=ASCII", "--data-dir=" + DATA, "--unload=" + java);
-        dataLoader("--source=ASCII", "--data-dir=" + DATA, "--unload=" + java, "--unload-outputs");
+        dataLoader(8, "--source=ASCII", "--data-dir=" + DATA, "--unload=" + javaOut);
+        dataLoader("--source=ASCII", "--data-dir=" + DATA, "--unload=" + javaOut, "--unload-outputs");
 
         GnuCobol.Run check = GnuCobol.exec(List.of(JAVA, "-jar", jar("data-loader").toString(),
-                "--golden=" + GOLDEN.resolve(job.job() + ".tsv"), "--reference=" + reference, "--actual=" + java),
+                "--golden=" + GOLDEN.resolve(job.job() + ".tsv"), "--reference=" + reference, "--actual=" + javaOut),
                 Map.of(), null, work);
         String report = check.output().lines().filter(l -> !l.startsWith("NOTE: Picked up JDK_JAVA_OPTIONS"))
-                .collect(java.util.stream.Collectors.joining("\n", "", "\n"));
+                .collect(Collectors.joining("\n", "", "\n"));
         Files.writeString(TARGET.resolve(job.job() + ".txt"), report, StandardCharsets.UTF_8);
         System.out.println("golden set " + job.job() + ":\n" + report);
         assertThat(check.exitCode()).as("g-harness " + job.job() + ":\n" + report).isZero();
@@ -194,7 +196,7 @@ class GoldenSetIT {
     private static void deleteTree(Path root) throws IOException {
         if (Files.exists(root)) {
             try (var paths = Files.walk(root)) {
-                for (Path p : paths.sorted(java.util.Comparator.reverseOrder()).toList()) {
+                for (Path p : paths.sorted(Comparator.reverseOrder()).toList()) {
                     Files.delete(p);
                 }
             }
