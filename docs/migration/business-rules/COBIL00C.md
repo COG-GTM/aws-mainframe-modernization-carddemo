@@ -31,6 +31,7 @@ Card number comes from the account-id alternate index CXACAIX (`CXACAIX `, L42).
 | ENDBR-TRANSACT-FILE | ENDBR. | - | L501-508 |
 | WRITE-TRANSACT-FILE | `EXEC CICS WRITE DATASET('TRANSACT') RIDFLD(TRAN-ID)`. NORMAL: fields cleared, green `Payment successful. ` + ` Your Transaction ID is ` + id + `.`. | ` Your Transaction ID is ` | L510-532 |
 | WRITE-TRANSACT-FILE | DUPKEY/DUPREC / other: | `Tran ID already exist...` / `Unable to Add Bill pay Transaction...` | L533-547 |
+| WRITE-TRANSACT-FILE | **Source defect:** after a failed WRITE the paragraph only sends the error screen (SEND-BILLPAY-SCREEN has no RETURN, L289-301) and returns. PROCESS-ENTER-KEY then still subtracts the amount and REWRITEs the account (L234-235), so the balance drops to 0.00 with no transaction written. Keep this for parity. | - | L533-547 |
 | CLEAR-CURRENT-SCREEN | Clear and resend. | - | L552-555 |
 | INITIALIZE-ALL-FIELDS | Account id, balance, confirm and message to spaces. | - | L560-566 |
 

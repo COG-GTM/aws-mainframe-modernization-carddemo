@@ -113,7 +113,7 @@ Edit paragraphs:
 | Paragraph | Rule | Message | Source |
 |---|---|---|---|
 | 9000-READ-ACCT | Read xref, then account, then customer; stop at the first not found. | - | L3608-3644 |
-| 9200-GETCARDXREF-BYACCT | `EXEC CICS READ DATASET(LIT-CARDXREFNAME-ACCT-PATH)` (alternate path by account id, L581). Gives customer id and card number. NOTFND: `Account:` + id + ` not found in` + ` Cross ref file. Resp:` + RESP + ` Reas:` + RESP2. | ` Cross ref file. Resp:` | L3650-3697 |
+| 9200-GETCARDXREF-BYACCT | `EXEC CICS READ DATASET(LIT-CARDXREFNAME-ACCT-PATH)` (alternate path by account id, L581). Gives customer id and card number. NOTFND: `Account:` + id + ` not found in` + ` Cross ref file.  Resp:` + RESP + ` Reas:` + RESP2. | ` Cross ref file.  Resp:` | L3650-3697 |
 | 9300-GETACCTDATA-BYACCT | `READ DATASET(ACCTDAT)` by account id. NOTFND: `Account:` id ` not found in` ` Acct Master file.Resp:` ... | ` Acct Master file.Resp:` | L3701-3747 |
 | 9400-GETCUSTDATA-BYCUST | `READ DATASET(CUSTDAT)` by customer id from the xref. NOTFND: `CustId:` id ` not found` ` in customer master.Resp: ` ... ` REAS:` ... | ` in customer master.Resp: ` | L3752-3796 |
 | 9500-STORE-FETCHED-DATA | Account, customer, names, status and card number into CARDDEMO-COMMAREA; every field into ACUP-OLD-DETAILS (DOB stored as `YYYYMMDD`, L746). | - | L3801-3884 |

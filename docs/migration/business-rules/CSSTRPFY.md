@@ -1,7 +1,8 @@
 # CSSTRPFY business rules
 
 Shared paragraph that maps the CICS attention identifier (EIBAID) to the CCARD-AID flags (`app/cpy/CVCRD01Y.cpy`). COPYed into
-the PROCEDURE DIVISION of COACTUPC, COACTVWC, COCRDLIC, COCRDSLC and COCRDUPC, each of which PERFORMs it first thing in 0000-MAIN.
+the PROCEDURE DIVISION of COACTUPC, COACTVWC, COCRDLIC, COCRDSLC and COCRDUPC, each of which PERFORMs it in 0000-MAIN after the commarea is initialized or restored from DFHCOMMAREA
+(e.g. `app/cbl/COACTUPC.cbl:880-899`), so the mapped key is not overwritten by the restore.
 
 ## Business rules
 

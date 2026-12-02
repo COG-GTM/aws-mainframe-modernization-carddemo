@@ -22,9 +22,9 @@ by account (CXACAIX, L192-193), the account master (`ACCTDAT `, L184-185) and th
 | 2000-PROCESS-INPUTS | Receive, edit, message into commarea. | - | L596-607 |
 | 2100-RECEIVE-MAP | RECEIVE MAP. | - | L610-619 |
 | 2200-EDIT-MAP-INPUTS | `*` or spaces = LOW-VALUES; edit account; blank: | `No input received` | L622-645 |
-| 2210-EDIT-ACCOUNT | Blank: `Account number not provided`. Not numeric **or zero**: | `Account Filter must be a non-zero 11 digit number` | L649-683 |
+| 2210-EDIT-ACCOUNT | Blank: `Account number not provided`. Not numeric **or zero**: | `Account Filter must  be a non-zero 11 digit number` | L649-683 |
 | 9000-READ-ACCT | Xref by account, then account master, then customer master by XREF-CUST-ID; stop at first failure. | - | L687-720 |
-| 9200-GETCARDXREF-BYACCT | `READ DATASET('CXACAIX ') RIDFLD(account id X(11))` (no UPDATE). NOTFND: `Account:` + id + ` not found in` + ` Cross ref file. Resp:` + resp + ` Reas:` + resp2. Other: `File Error: ` message. | ` Cross ref file. Resp:` | L723-771 |
+| 9200-GETCARDXREF-BYACCT | `READ DATASET('CXACAIX ') RIDFLD(account id X(11))` (no UPDATE). NOTFND: `Account:` + id + ` not found in` + ` Cross ref file.  Resp:` + resp + ` Reas:` + resp2. Other: `File Error: ` message. | ` Cross ref file.  Resp:` | L723-771 |
 | 9300-GETACCTDATA-BYACCT | READ account master by account id. NOTFND: `Account:` + id + ` not found in` + ` Acct Master file.Resp:` ... Other: file-error message. | ` Acct Master file.Resp:` | L774-821 |
 | 9400-GETCUSTDATA-BYCUST | READ customer master (`CUSTDAT `, L188-189) by customer id `X(9)`. NOTFND: `CustId:` + id + ` not found` + ` in customer master.Resp: ` ... Other: file-error message. | ` in customer master.Resp: ` | L825-870 |
 | SEND-PLAIN-TEXT | SEND TEXT WS-RETURN-MSG, plain RETURN. | - | L877-888 |

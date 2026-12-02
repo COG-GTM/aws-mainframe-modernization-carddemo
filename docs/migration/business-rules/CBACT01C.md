@@ -26,7 +26,7 @@ outputs: a fixed record (OUTFILE), an array record (ARRYFILE) and two variable-l
 | 9910-DISPLAY-IO-STATUS | `FILE STATUS IS: NNNN`. | L413-426 |
 | 9999-ABEND-PROGRAM | `ABENDING PROGRAM`, `CEE3ABD` ABCODE 999 TIMING 0. | L406-410 |
 
-- COBDATFT (`app/asm/COBDATFT.asm`) is called with CODATECN-TYPE `2` and CODATECN-OUTTYPE `2` (L223-230). Its VALIDIN2 branch (`app/asm/COBDATFT.asm:46-54`) copies `YYYY-MM-DD` input to `YYYYMMDD` (hyphens removed) in CODATECN-0UT-DATE; OUTTYPE `1` would be `INVALID INPUT`. L233 moves it to OUT-ACCT-REISSUE-DATE `X(10)`, so the fixed output holds `YYYYMMDD` followed by two spaces. VBRCFILE record-length handling follows prior-work-lessons L24.
+- COBDATFT (`app/asm/COBDATFT.asm`) is called with CODATECN-TYPE `2` and CODATECN-OUTTYPE `2` (L223-230). Its VALIDIN2 branch (`app/asm/COBDATFT.asm:46-54`) copies `YYYY-MM-DD` input to `YYYYMMDD` (hyphens removed) in CODATECN-0UT-DATE; OUTTYPE `1` would be `INVALID INPUT`. L233 moves the first 10 bytes of the `X(20)` CODATECN-0UT-DATE to OUT-ACCT-REISSUE-DATE `X(10)`: `YYYYMMDD` plus bytes 9-10, which COBDATFT does not write and the program never sets (CODATECN-REC, `app/cpy/CODATECN.cpy:17`, has no VALUE clause and is not INITIALIZEd). **Assumption:** those two bytes are the initial WORKING-STORAGE content (spaces under GnuCOBOL); confirm them against the golden output. VBRCFILE record-length handling follows prior-work-lessons L24.
 
 <!-- BEGIN GENERATED SOURCE FACTS: do not edit below this line -->
 

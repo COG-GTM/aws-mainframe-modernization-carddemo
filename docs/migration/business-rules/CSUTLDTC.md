@@ -13,6 +13,7 @@ shared copybook `app/cpy/CSUTLDPY.cpy:293`. Wraps the Language Environment servi
 | A000-MAIN | Result text by feedback token (L62-70): all-zero token `Date is valid`; `Insufficient`; `Datevalue error`; `Invalid Era    `; `Unsupp. Range  `; `Invalid month  `; `Bad Pic String `; `Nonnumeric data`; `YearInEra is 0 `; any other `Date is invalid`. | L128-148 |
 
 - Callers decide validity from the first 4 characters (severity) of LS-RESULT / RETURN-CODE: `0000` = valid. The 88-level for a valid date is named FC-INVALID-DATE (L62) but tests the all-zero (success) token.
+- The online callers COTRN02C and CORPT00C accept a date when the severity is `0000` **or** the message number is `2513`; any other result is rejected (`app/cbl/COTRN02C.cbl:393-426`, `app/cbl/CORPT00C.cbl:392-425`). CSUTLDPY (EDIT-DATE-LE) has no such exception.
 - **Assumption:** CEEDAYS with mask `YYYY-MM-DD` rejects impossible dates (e.g. 2023-02-30) with a non-zero severity; the Java port should use strict `ResolverStyle.STRICT` parsing over the Lilian range (1582-10-15 to 9999-12-31) and return the same 80-byte text.
 
 <!-- BEGIN GENERATED SOURCE FACTS: do not edit below this line -->

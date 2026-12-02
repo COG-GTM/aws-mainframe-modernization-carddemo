@@ -26,7 +26,7 @@ means valid, `0` not ok, `B` blank. WS-EDIT-DATE-IS-VALID means all three are LO
 | EDIT-DAY-MONTH-YEAR | February 29: the divisor is 400 when YY = `00`, else 4. `DIVIDE CCYY BY divisor GIVING ... REMAINDER`; a non-zero remainder means not a leap year, so day, month and year are not ok. | `:Not a leap year.Cannot have 29 days in this month.` | L243-270 |
 | EDIT-DAY-MONTH-YEAR | If any earlier edit failed (flags not all LOW-VALUES), GO TO EDIT-DATE-CCYYMMDD-EXIT, which skips the LE check. | - | L274-278 |
 | EDIT-DATE-LE | `CALL 'CSUTLDTC' USING date, 'YYYYMMDD', result` ([CSUTLDTC](CSUTLDTC.md)). Severity not 0: day, month and year not ok; message = label + ` validation error Sev code: ` + severity + ` Message code: ` + message number. Otherwise, with no INPUT-ERROR, FLG-DAY-ISVALID. | ` validation error Sev code: ` | L284-321 |
-| EDIT-DATE-LE-EXIT | After the EXIT, the fall-through sets WS-EDIT-DATE-IS-VALID (all edits passed). | - | L326-327 |
+| EDIT-DATE-LE-EXIT | Execution falls through the EXIT to L327, which sets WS-EDIT-DATE-IS-VALID (all three flags LOW-VALUES) on every path that reaches EDIT-DATE-LE, **including a CSUTLDTC failure** (GO TO EDIT-DATE-LE-EXIT, L315). INPUT-ERROR and WS-RETURN-MSG stay set, so a caller that tests INPUT-ERROR still rejects the date, but the field flags read as valid. | - | L323-327 |
 | EDIT-DATE-OF-BIRTH | Separate PERFORM after a valid date. `INTEGER-OF-DATE(today) > INTEGER-OF-DATE(date)` passes, so today and future dates fail: day, month and year not ok. | `:cannot be in the future` | L341-367 |
 
 - Unlike CSUTLDTC (2513 accepted by its online callers), this copybook treats any non-zero severity as an error (L298).
