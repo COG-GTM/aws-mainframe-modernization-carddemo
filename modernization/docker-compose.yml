@@ -34,7 +34,9 @@ services:
       - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
     healthcheck:
       # TCP, not the socket: the init phase listens on the socket only, so this turns healthy after init.
-      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d carddemo"]
+      # Healthy only once all five service schemas exist, so a volume left by an interrupted first init never
+      # reports healthy (the image skips init scripts when PG_VERSION exists).
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d carddemo && [ \"$$(psql -U postgres -d carddemo -tAc \"select count(*) from pg_namespace where nspname in ('auth','account','card','transaction','batch')\")\" = 5 ]"]
       interval: 5s
       timeout: 5s
       retries: 30
