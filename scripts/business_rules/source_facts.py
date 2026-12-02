@@ -405,6 +405,15 @@ def extract(prog):
                 if m2:
                     rec_to_file[m2.group(1).upper()] = fd
                     break
+                m3 = re.match(r"\s*COPY\s+'?([\w-]+)'?", code(l2) or "", re.I)
+                cb = find_copybook(m3.group(1)) if m3 else None
+                if cb:
+                    for l3 in read_lines(cb):
+                        m4 = re.match(r"\s*01\s+([\w-]+)", code(l3) or "", re.I)
+                        if m4:
+                            rec_to_file[m4.group(1).upper()] = fd
+                            break
+                    break
 
     # file I/O statements
     io = []
