@@ -1,8 +1,28 @@
 # COTRN01C business rules
 
+View one transaction (transaction `CT01`, program `COTRN01C`, L36-37; mapset `COTRN01` map `COTRN1A`). Reads TRANSACT
+(`TRANSACT`, L39) by transaction id and shows every field. Read-only screen.
+
 ## Business rules
 
-_Not written yet._
+| Paragraph | Rule | Message | Source |
+|---|---|---|---|
+| MAIN-PARA | No commarea: XCTL to `COSGN00C`. First entry: cursor on tran id; if COTRN00C passed a selected id (CDEMO-CT01-TRN-SELECTED) it is looked up at once. | - | L94-109 |
+| MAIN-PARA | ENTER looks up; PF3 returns to CDEMO-FROM-PROGRAM (default `COMEN01C`); PF4 clears; PF5 goes to the list `COTRN00C`; other keys: | `Invalid key pressed. Please see below...` (app/cpy/CSMSG01Y.cpy:20-21) | L112-131 |
+| MAIN-PARA | `RETURN TRANSID('CT01')` with the commarea. | - | L136-140 |
+| PROCESS-ENTER-KEY | Tran id blank / low-values: | `Tran ID can NOT be empty...` | L146-152 |
+| PROCESS-ENTER-KEY | Detail fields cleared, key = entered id, READ. Found: id, card, type, category, source, amount (edited via WS-TRAN-AMT), description, original and processed timestamps, merchant id/name/city/zip shown. | - | L153-191 |
+| READ-TRANSACT-FILE | `EXEC CICS READ DATASET('TRANSACT') RIDFLD(TRAN-ID) UPDATE` (key `X(16)`). The record is never rewritten; the lock is held until the task's RETURN. | - | L267-278 |
+| READ-TRANSACT-FILE | NOTFND: | `Transaction ID NOT found...` | L283-288 |
+| READ-TRANSACT-FILE | Other RESP: DISPLAY `RESP:` / `REAS:` to the CICS log and | `Unable to lookup Transaction...` | L289-295 |
+| RETURN-TO-PREV-SCREEN | XCTL to CDEMO-TO-PROGRAM (default `COSGN00C`), from-tranid/program set, context 0. | - | L197-211 |
+| SEND-TRNVIEW-SCREEN | Header, message, SEND MAP ERASE CURSOR. | - | L213-228 |
+| RECEIVE-TRNVIEW-SCREEN | RECEIVE MAP. | - | L230-241 |
+| POPULATE-HEADER-INFO | Titles, tran/program, date, time. | - | L243-265 |
+| CLEAR-CURRENT-SCREEN | PF4: clear and resend. | - | L301-304 |
+| INITIALIZE-ALL-FIELDS | All fields and message to spaces, cursor on tran id. | - | L309-326 |
+
+- **Assumption:** the READ UPDATE on a view-only screen is incidental; the port should read without locking (a lock released at task end has no visible effect except blocking concurrent updaters for the length of one task).
 
 <!-- BEGIN GENERATED SOURCE FACTS: do not edit below this line -->
 

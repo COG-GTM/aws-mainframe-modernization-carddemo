@@ -1,8 +1,31 @@
 # COUSR03C business rules
 
+Delete user (transaction `CU03`, program `COUSR03C`, L36-37; mapset `COUSR03` map `COUSR3A`). Looks up a USRSEC record
+(`USRSEC  `, L39), shows it, and deletes it on PF5.
+
 ## Business rules
 
-_Not written yet._
+| Paragraph | Rule | Message | Source |
+|---|---|---|---|
+| MAIN-PARA | No commarea: XCTL to `COSGN00C`. First entry: if COUSR00C passed a selected user (CDEMO-CU03-USR-SELECTED) it is looked up at once. | - | L90-105 |
+| MAIN-PARA | ENTER looks up; PF3 returns to CDEMO-FROM-PROGRAM (default `COADM01C`); PF4 clears; PF5 deletes; PF12 returns to `COADM01C`; other keys: | `Invalid key pressed. Please see below...` (app/cpy/CSMSG01Y.cpy:20-21) | L108-129 |
+| MAIN-PARA | `RETURN TRANSID('CU03')` with the commarea. | - | L134-138 |
+| PROCESS-ENTER-KEY | User id blank: | `User ID can NOT be empty...` | L144-150 |
+| PROCESS-ENTER-KEY | Names and type cleared, READ by the entered id; found: first name, last name, user type shown (password is not shown). | - | L151-169 |
+| DELETE-USER-INFO | PF5: user id blank gives the same message; otherwise READ (re-lock) then DELETE. | `User ID can NOT be empty...` | L174-195 |
+| READ-USER-SEC-FILE | `EXEC CICS READ DATASET('USRSEC') RIDFLD(SEC-USR-ID) UPDATE` (key `X(8)`). NORMAL: | `Press PF5 key to delete this user ...` | L267-286 |
+| READ-USER-SEC-FILE | NOTFND / other (other also DISPLAYs RESP/REAS): | `User ID NOT found...` / `Unable to lookup User...` | L287-299 |
+| DELETE-USER-SEC-FILE | `EXEC CICS DELETE DATASET('USRSEC')` with no RIDFLD: deletes the record locked by the preceding READ UPDATE. NORMAL: fields cleared, green `User ` + id + ` has been deleted ...`. | ` has been deleted ...` | L305-322 |
+| DELETE-USER-SEC-FILE | NOTFND: `User ID NOT found...`; other: DISPLAY RESP/REAS and | `Unable to Update User...` | L323-335 |
+| RETURN-TO-PREV-SCREEN | XCTL to CDEMO-TO-PROGRAM (default `COSGN00C`). | - | L197-211 |
+| SEND-USRDEL-SCREEN | Header, message, SEND MAP ERASE CURSOR. | - | L213-228 |
+| RECEIVE-USRDEL-SCREEN | RECEIVE MAP. | - | L230-241 |
+| POPULATE-HEADER-INFO | Titles, tran/program, date, time. | - | L243-265 |
+| CLEAR-CURRENT-SCREEN | PF4: clear and resend. | - | L341-344 |
+| INITIALIZE-ALL-FIELDS | Fields and message to spaces. | - | L349-357 |
+
+- The delete error text says `Unable to Update User...` (source wording; keep). A user can delete their own id; no admin-count check exists.
+- If the PF5 READ fails (e.g. NOTFND) DELETE-USER-SEC-FILE still runs (L190-191). **Assumption:** that DELETE then fails with INVREQ (no prior READ UPDATE) and shows `Unable to Update User...`, overwriting the not-found message.
 
 <!-- BEGIN GENERATED SOURCE FACTS: do not edit below this line -->
 

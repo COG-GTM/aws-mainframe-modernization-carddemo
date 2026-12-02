@@ -36,10 +36,10 @@ Citation format: `Lnnn` or `Lnnn-mmm` is a line range of the program's own sourc
 | [CORPT00C](CORPT00C.md) | online (CICS) | `app/cbl/CORPT00C.cbl` | 649 | 10 | 24 | 0 | 9 | incomplete |
 | [COSGN00C](COSGN00C.md) | online (CICS) | `app/cbl/COSGN00C.cbl` | 260 | 6 | 7 | 1 | 0 | curated |
 | [COTRN00C](COTRN00C.md) | online (CICS) | `app/cbl/COTRN00C.cbl` | 699 | 16 | 15 | 4 | 5 | incomplete |
-| [COTRN01C](COTRN01C.md) | online (CICS) | `app/cbl/COTRN01C.cbl` | 330 | 9 | 6 | 1 | 0 | incomplete |
+| [COTRN01C](COTRN01C.md) | online (CICS) | `app/cbl/COTRN01C.cbl` | 330 | 9 | 6 | 1 | 0 | curated |
 | [COTRN02C](COTRN02C.md) | online (CICS) | `app/cbl/COTRN02C.cbl` | 783 | 18 | 42 | 6 | 5 | incomplete |
 | [COUSR00C](COUSR00C.md) | online (CICS) | `app/cbl/COUSR00C.cbl` | 695 | 16 | 14 | 4 | 5 | incomplete |
 | [COUSR01C](COUSR01C.md) | online (CICS) | `app/cbl/COUSR01C.cbl` | 299 | 9 | 11 | 1 | 0 | curated |
 | [COUSR02C](COUSR02C.md) | online (CICS) | `app/cbl/COUSR02C.cbl` | 414 | 11 | 18 | 2 | 0 | incomplete |
-| [COUSR03C](COUSR03C.md) | online (CICS) | `app/cbl/COUSR03C.cbl` | 359 | 11 | 13 | 2 | 0 | incomplete |
+| [COUSR03C](COUSR03C.md) | online (CICS) | `app/cbl/COUSR03C.cbl` | 359 | 11 | 13 | 2 | 0 | curated |
 | [CSUTLDTC](CSUTLDTC.md) | batch | `app/cbl/CSUTLDTC.cbl` | 157 | 3 | 0 | 0 | 0 | curated |
