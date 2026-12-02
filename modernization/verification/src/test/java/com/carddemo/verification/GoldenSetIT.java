@@ -120,6 +120,39 @@ class GoldenSetIT {
     }));
 
     static final Path CEE3ABD = GnuCobol.SHIMS.resolve("CEE3ABD.c");
+
+    /**
+     * An output DD the Java job also REPROs into its table of record (CBIMPORT): the table, unloaded from PostgreSQL
+     * after the run, must hold the COBOL output's records in key order, one per line.
+     */
+    record TableOutput(String dd, String asciiFile, int lrecl, int keyLength) {
+        void reference(Path cobolOutput, Path unload) throws IOException {
+            byte[] bytes = Files.readAllBytes(cobolOutput);
+            List<byte[]> records = new ArrayList<>();
+            for (int at = 0; at + lrecl <= bytes.length; at += lrecl) {
+                records.add(java.util.Arrays.copyOfRange(bytes, at, at + lrecl));
+            }
+            records.sort((a, b) -> java.util.Arrays.compareUnsigned(a, 0, keyLength, b, 0, keyLength));
+            java.io.ByteArrayOutputStream lines = new java.io.ByteArrayOutputStream();
+            for (byte[] record : records) {
+                lines.writeBytes(record);
+                lines.write('\n');
+            }
+            Files.write(Files.createDirectories(unload.getParent()).resolve(unload.getFileName()), lines.toByteArray());
+        }
+    }
+
+    static final Map<String, List<TableOutput>> TABLE_OUTPUTS = Map.of("CBIMPORT", List.of(
+            new TableOutput("CUSTOUT", "custdata.txt", 500, 9),
+            new TableOutput("ACCTOUT", "acctdata.txt", 300, 11),
+            new TableOutput("XREFOUT", "cardxref.txt", 50, 16),
+            new TableOutput("CARDOUT", "carddata.txt", 150, 16),
+            new TableOutput("TRNXOUT", "transact.txt", 350, 16)));
+
+    /** CBIMPORT loads a new branch's tables: they start empty, so every imported key is inserted. */
+    static final Map<String, UnaryOperator<String>> EMPTY_IMPORT_TABLES = Map.of(
+            "custdata.txt", line -> null, "acctdata.txt", line -> null,
+            "cardxref.txt", line -> null, "carddata.txt", line -> null);
     static final List<String> FROZEN_CLOCK = List.of("--param=CURRENT-DATE=2022-07-18T00:00");
 
     /**
@@ -234,12 +267,39 @@ class GoldenSetIT {
         Path input = Files.createDirectories(TARGET.resolve("CBIMPORT-input")).resolve("EXPFILE");
         Files.write(input, records);
         Files.write(input, unknown, java.nio.file.StandardOpenOption.APPEND);
-        GoldenJob cbimport = new GoldenJob("CBIMPORT",
+        GoldenJob cbimport = new GoldenJob("CBIMPORT", "CBIMPORT",
                 List.of(GnuCobol.REPO.resolve("app/cbl/CBIMPORT.cbl"), CEE3ABD),
                 List.of(Ksds.input("EXPFILE", input, true, 500, 27, 4)),
-                List.of("CUSTOUT", "ACCTOUT", "XREFOUT", "TRNXOUT", "CARDOUT", "ERROUT", SYSOUT), FROZEN_CLOCK);
+                List.of("CUSTOUT", "ACCTOUT", "XREFOUT", "TRNXOUT", "CARDOUT", "ERROUT", SYSOUT), FROZEN_CLOCK,
+                EMPTY_IMPORT_TABLES);
 
-        assertThat(goldenSet(cbimport)).contains("g-harness OK: 7 datasets").doesNotContain("MISMATCH");
+        assertThat(goldenSet(cbimport)).contains("g-harness OK: 12 datasets").doesNotContain("MISMATCH");
+    }
+
+    /**
+     * COMBTRAN is JCL only (DFSORT, then IDCAMS REPRO into TRANSACT), so its reference is src/test/cobol/COMBTRAN.cbl.
+     * The 300 DALYTRAN samples (the TRAN-RECORD layout) are dealt alternately into TRANSACT.BKUP and SYSTRAN; the
+     * TRANSACT KSDS is compared as unloaded from PostgreSQL ({@code --unload-outputs}).
+     */
+    @Test
+    void combtranMatchesItsSortAndReproReference() throws Exception {
+        List<String> lines = Files.readAllLines(DATA.resolve("ASCII").resolve("dailytran.txt"),
+                StandardCharsets.ISO_8859_1);
+        java.io.ByteArrayOutputStream backup = new java.io.ByteArrayOutputStream();
+        java.io.ByteArrayOutputStream systran = new java.io.ByteArrayOutputStream();
+        for (int i = 0; i < lines.size(); i++) {
+            byte[] record = (lines.get(i) + " ".repeat(350)).substring(0, 350).getBytes(StandardCharsets.ISO_8859_1);
+            (i % 2 == 0 ? backup : systran).writeBytes(record);
+        }
+        Path dir = Files.createDirectories(TARGET.resolve("COMBTRAN-input"));
+        Path sortin = Files.write(dir.resolve("SORTIN"), backup.toByteArray());
+        Path sortin2 = Files.write(dir.resolve("SORTIN2"), systran.toByteArray());
+        GoldenJob combtran = new GoldenJob("COMBTRAN", List.of(GnuCobol.SHIMS.resolve("COMBTRAN.cbl")),
+                List.of(Ksds.input("SORTIN", sortin, true, 350, 0, 16), Ksds.input("SORTIN2", sortin2, true, 350, 0, 16),
+                        new Ksds("TRANFILE", "TRANSACT", null, 350, 0, 16)),
+                List.of("SORTOUT"), List.of("--dd=TRANSACT=" + TARGET.resolve("COMBTRAN").resolve("java").resolve("SORTOUT")));
+
+        assertThat(goldenSet(combtran)).contains("g-harness OK: 2 datasets").doesNotContain("MISMATCH");
     }
 
     /** COBSWAIT's CALL 'MVSWAIT' runs through the C shim: SYSIN 00000020 waits 20 hundredths of a second. */
@@ -296,6 +356,9 @@ class GoldenSetIT {
             GnuCobol.unloadKsds(work, k.dd() + "O", dds.get(k.dd()), reference.resolve(k.dd()), k.lrecl(),
                     k.keyOffset(), k.keyLength(), true);
         }
+        for (TableOutput t : TABLE_OUTPUTS.getOrDefault(job.job(), List.of())) {
+            t.reference(reference.resolve(t.dd()), reference.resolve("ASCII").resolve(t.asciiFile()));
+        }
         for (Ksds k : job.stateKsds()) {
             GnuCobol.unloadKsds(work, k.name(), dds.get(k.dd()), reference.resolve("ASCII").resolve(asciiName(k)),
                     k.lrecl(), k.keyOffset(), k.keyLength());
@@ -328,11 +391,13 @@ class GoldenSetIT {
         job.outputs().forEach(dd -> batch.add("--dd=" + dd + "=" + javaOut.resolve(dd)));
         job.indexedOutputs().forEach(k -> batch.add("--dd=" + k.dd() + "=" + javaOut.resolve(k.dd())));
         batch.addAll(job.javaArgs());
-        Map<String, String> batchEnv = Map.of(
+        Map<String, String> batchEnv = new HashMap<>(ENV);
+        batchEnv.putAll(Map.of(
                 "SPRING_DATASOURCE_URL", ENV.get("CARDDEMO_DB_URL"),
                 "SPRING_DATASOURCE_USERNAME", CarddemoPostgres.username("batch"),
                 "SPRING_DATASOURCE_PASSWORD", CarddemoPostgres.password("batch"),
-                "CARDDEMO_BATCH_DATASETS_ROOT", work.resolve("datasets").toString());
+                "CARDDEMO_BATCH_DATASETS_ROOT", work.resolve("datasets").toString(),
+                "CARDDEMO_BATCH_COPYBOOK_DIR", GnuCobol.REPO.resolve("app/cpy").toString()));
         GnuCobol.Run javaRun = GnuCobol.exec(batch, batchEnv, null, work);
         Files.writeString(root.resolve("java.log"), javaRun.output(), StandardCharsets.UTF_8);
         assertThat(javaRun.exitCode()).as("Java " + job.job() + " RC:\n" + tail(javaRun.output())).isZero();
@@ -370,7 +435,7 @@ class GoldenSetIT {
                     Files.copy(file, ascii.resolve(file.getFileName()));
                 } else {
                     List<String> lines = Files.readAllLines(file, StandardCharsets.ISO_8859_1).stream().map(edit)
-                            .toList();
+                            .filter(java.util.Objects::nonNull).toList();
                     Files.write(ascii.resolve(file.getFileName()), lines, StandardCharsets.ISO_8859_1);
                 }
             }

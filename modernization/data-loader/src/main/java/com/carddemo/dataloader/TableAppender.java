@@ -74,6 +74,8 @@ public final class TableAppender {
         String sql = "INSERT INTO " + table.qualified() + " (" + String.join(", ", names) + ") VALUES ("
                 + String.join(", ", Collections.nCopies(names.size(), "?")) + ") ON CONFLICT DO NOTHING";
         String forms = DataLoader.formsTable(dataset);
+        // a batch output (TRANSACT) is unloaded in its canonical encoding, so it never has source forms
+        boolean output = Datasets.BATCH_OUTPUTS.contains(dataset);
         int inserted = 0;
         List<String> duplicates = new ArrayList<>();
         try (PreparedStatement insert = connection.prepareStatement(sql);
@@ -102,16 +104,18 @@ public final class TableAppender {
                     continue;
                 }
                 inserted++;
-                String recordKey = SourceForms.RECORD + key;
-                clearForms.setString(1, dataset.name());
-                clearForms.setString(2, recordKey);
-                clearForms.executeUpdate();
-                for (Map.Entry<String, String> form : observed.entrySet()) {
-                    insertForm.setString(1, dataset.name());
-                    insertForm.setString(2, recordKey);
-                    insertForm.setString(3, form.getKey());
-                    insertForm.setString(4, form.getValue());
-                    insertForm.addBatch();
+                if (!output) {
+                    String recordKey = SourceForms.RECORD + key;
+                    clearForms.setString(1, dataset.name());
+                    clearForms.setString(2, recordKey);
+                    clearForms.executeUpdate();
+                    for (Map.Entry<String, String> form : observed.entrySet()) {
+                        insertForm.setString(1, dataset.name());
+                        insertForm.setString(2, recordKey);
+                        insertForm.setString(3, form.getKey());
+                        insertForm.setString(4, form.getValue());
+                        insertForm.addBatch();
+                    }
                 }
                 insertForm.executeBatch();
             }
