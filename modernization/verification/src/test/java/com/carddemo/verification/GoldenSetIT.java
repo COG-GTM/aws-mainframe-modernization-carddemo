@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.carddemo.common.testsupport.CarddemoPaths;
 import com.carddemo.common.testsupport.CarddemoPostgres;
+import com.carddemo.common.testsupport.ServiceTokenFixture;
 import java.io.IOException;
 import java.net.ServerSocket;
 import java.net.URI;
@@ -447,8 +448,20 @@ class GoldenSetIT {
         List<Process> services = new ArrayList<>();
         GnuCobol.Run javaRun;
         try {
+            Map<String, String> serviceEnv = new HashMap<>();
+            if (!job.services().isEmpty()) {
+                // /internal/v1 needs a service JWT (ADR-0008 / architecture §10): auth-service with a generated key and
+                // batch-service client secret, both passed through env as Compose and CI do.
+                String batchSecret = ServiceTokenFixture.clientSecret();
+                String auth = startService("auth", root.resolve("auth-service.log"), services, Map.of(
+                        "CARDDEMO_AUTH_SIGNINGKEY", ServiceTokenFixture.signingKeyPem(),
+                        "CARDDEMO_AUTH_CLIENTS_BATCH_SECRET", batchSecret));
+                serviceEnv.put("CARDDEMO_INTERNALAUTH_JWKSURI", auth + "/.well-known/jwks.json");
+                batchEnv.put("CARDDEMO_INTERNALAUTH_TOKENURI", auth + "/oauth2/token");
+                batchEnv.put("CARDDEMO_INTERNALAUTH_CLIENTSECRET", batchSecret);
+            }
             for (String service : job.services()) {
-                String url = startService(service, root.resolve(service + "-service.log"), services);
+                String url = startService(service, root.resolve(service + "-service.log"), services, serviceEnv);
                 batchEnv.put("CARDDEMO_BATCH_" + service.toUpperCase(Locale.ROOT) + "_SERVICE_URL", url);
             }
             javaRun = GnuCobol.exec(batch, batchEnv, null, work);
@@ -594,7 +607,8 @@ class GoldenSetIT {
     }
 
     /** Starts {@code <service>-service.jar} on a free port with its own DB role; returns its base URL once healthy. */
-    private static String startService(String service, Path log, List<Process> started) throws Exception {
+    private static String startService(String service, Path log, List<Process> started, Map<String, String> env)
+            throws Exception {
         int port;
         try (ServerSocket socket = new ServerSocket(0)) {
             port = socket.getLocalPort();
@@ -604,6 +618,7 @@ class GoldenSetIT {
         builder.environment().put("SPRING_DATASOURCE_URL", ENV.get("CARDDEMO_DB_URL"));
         builder.environment().put("SPRING_DATASOURCE_USERNAME", CarddemoPostgres.username(service));
         builder.environment().put("SPRING_DATASOURCE_PASSWORD", CarddemoPostgres.password(service));
+        builder.environment().putAll(env);
         builder.redirectErrorStream(true).redirectOutput(log.toFile());
         Process process = builder.start();
         started.add(process);

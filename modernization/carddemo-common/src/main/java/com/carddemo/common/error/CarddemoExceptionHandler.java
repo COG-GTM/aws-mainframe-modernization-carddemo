@@ -118,7 +118,8 @@ public class CarddemoExceptionHandler extends ResponseEntityExceptionHandler {
         return (ResponseEntity) response;
     }
 
-    private static String traceId() {
+    /** The MDC {@code traceId}, or a fresh 32-hex id; shared with filters that write the envelope themselves. */
+    public static String traceId() {
         String fromMdc = MDC.get("traceId");
         if (fromMdc != null && !fromMdc.isBlank()) {
             return fromMdc;

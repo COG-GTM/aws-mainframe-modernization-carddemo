@@ -28,6 +28,10 @@ PARA_REFS = (
 PROGRAM_NAME = re.compile(r"^C[BOS](?=[A-Z0-9]*[0-9])[A-Z0-9]{4,6}$")  # COSGN00C-like, not COMMAREA
 GROUP_PARA = re.compile(r"`([0-9A-Z][0-9A-Z-]*)`")
 MAX_LINK_TARGET_BYTES = 1_000_000
+FRONTEND = Path("modernization/frontend")
+# ADR-0008 / architecture §10: web never proxies /internal/v1/** (nor auth-service's /oauth2 or JWKS).
+INTERNAL_ROUTE = re.compile(r"""(?:location\s+[^{;]*|['"`])/(?:internal|oauth2|\.well-known)\b""")
+NGINX_LOCATION = re.compile(r"location\s+(?:=\s*)?/\s*\{[^}]*proxy_pass", re.S)
 LINK = re.compile(r"\]\(([^()\[\]\s#]*)(?:#([^()\[\]\s]*))?\)")  # no nested brackets: linear scan
 
 
@@ -135,6 +139,28 @@ def read(path, errors, root):
     return path.read_text()
 
 
+def check_frontend_routes(root, errors):
+    """Fails if any web proxy config (nginx, Vite dev server, route list) could forward /internal/v1/**."""
+    base = root / FRONTEND
+    if not base.is_dir():
+        return 0, 0
+    configs = [p for p in base.rglob("*") if p.is_file() and "node_modules" not in p.parts
+               and (p.suffix == ".conf" or p.name.endswith(".conf.template") or p.name.startswith("vite.config")
+                    or p.name in ("api-routes.json", "nginx-routes.json"))]
+    clean = 0
+    for path in configs:
+        before = len(errors)
+        text = path.read_text(errors="replace")
+        rel = path.relative_to(root)
+        for match in INTERNAL_ROUTE.finditer(text):
+            line = text.count("\n", 0, match.start()) + 1
+            errors.append(f"{rel}:{line}: web must never proxy internal routes (ADR-0008 / architecture §10)")
+        if NGINX_LOCATION.search(text):
+            errors.append(f"{rel}: catch-all 'location /' proxies everything, /internal/v1/** included")
+        clean += len(errors) == before
+    return clean, len(configs)
+
+
 def check(root=ROOT):
     errors = []
     inv = json.loads(read(root / INVENTORY, errors, root) or "{}")
@@ -238,6 +264,9 @@ def check(root=ROOT):
             if not re.search(rf"^## {name}\s*$", text, re.M):
                 errors.append(f"{adr.name}: missing '## {name}' section")
     summary["ADRs"] = (len(adrs), len(adrs))
+    clean, routes = check_frontend_routes(root, errors)
+    if routes:  # the frontend lands with PR #278; until then there is nothing that could proxy
+        summary["web proxy configs"] = (clean, routes)
     return errors, summary
 
 

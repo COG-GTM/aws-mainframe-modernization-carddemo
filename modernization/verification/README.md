@@ -12,6 +12,10 @@ ADR-0013. Each batch program runs twice on the same input and every output datas
 2. **Java**: `data-loader --source=ASCII --replace` (s3.3 load), then `data-loader --unload` (s3.4), which is the job's
    KSDS input. Then `java -jar batch-service.jar --job=<JCL member> --dd=...`, and finally the s3.4 unload of the
    KSDS state. TRANSACT has no sample file, so `--unload-outputs` writes it in the form GnuCOBOL writes.
+   Jobs that call services (INTCALC calls account-service's `/internal/v1/interest-cycles`) first start
+   `auth-service.jar` with a generated signing key and batch client secret, then pass the JWKS URI to the services and
+   `CARDDEMO_INTERNALAUTH_TOKENURI` / `CARDDEMO_INTERNALAUTH_CLIENTSECRET` to the batch run (ADR-0008 / architecture §10);
+   without them the first internal call fails.
 3. **Compare**: `data-loader --golden=src/test/resources/golden/<JOB>.tsv --reference=... --actual=...`
    (`GoldenSetCheck`). It compares bytes first, then decodes the records with the layout read from the COBOL
    source, so a failure names the record, field, byte range and (for numbers) both values. The only masks come
