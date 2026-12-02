@@ -94,7 +94,12 @@ public final class DataLoaderCli {
             List<DatasetReport> reports = new DataLoader(options, connections).run();
             ReconciliationReport.print(reports, format, out);
             return ReconciliationReport.allOk(reports) ? OK : MISMATCH;
-        } catch (LoadException | UncheckedIOException e) {
+        } catch (LoadException e) {
+            err.println(e.committed()
+                    ? "data-loader: load stopped after committing; rerun with --replace: " + e.getMessage()
+                    : "data-loader: load stopped, nothing committed: " + e.getMessage());
+            return LOAD_FAILED;
+        } catch (UncheckedIOException e) {
             err.println("data-loader: load stopped, nothing committed: " + e.getMessage());
             return LOAD_FAILED;
         }

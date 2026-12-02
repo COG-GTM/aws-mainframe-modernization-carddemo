@@ -115,13 +115,17 @@ public final class DataLoader {
         }
         try {
             write(prepared);
+        } catch (SQLException e) {
+            throw new LoadException("database error: " + e.getMessage(), e);
+        }
+        try {
             List<DatasetReport> reports = new ArrayList<>();
             for (Prepared p : prepared) {
                 reports.add(reconcile(p));
             }
             return reports;
         } catch (SQLException e) {
-            throw new LoadException("database error: " + e.getMessage(), e);
+            throw new LoadException("reconciliation read failed: " + e.getMessage(), e, true);
         }
     }
 
@@ -349,12 +353,26 @@ public final class DataLoader {
                     }
                 }
             }
-            for (Connection connection : open.values()) {
-                connection.commit();
+            List<String> committed = new ArrayList<>();
+            for (Map.Entry<String, Connection> entry : open.entrySet()) {
+                try {
+                    entry.getValue().commit();
+                } catch (SQLException e) {
+                    if (committed.isEmpty()) {
+                        throw e;
+                    }
+                    throw new LoadException("commit of schema " + entry.getKey() + " failed after " + committed
+                            + " committed: " + e.getMessage(), e, true);
+                }
+                committed.add(entry.getKey());
             }
         } catch (SQLException | RuntimeException e) {
             for (Connection connection : open.values()) {
-                connection.rollback();
+                try {
+                    connection.rollback();
+                } catch (SQLException rollback) {
+                    e.addSuppressed(rollback);
+                }
             }
             throw e;
         } finally {
