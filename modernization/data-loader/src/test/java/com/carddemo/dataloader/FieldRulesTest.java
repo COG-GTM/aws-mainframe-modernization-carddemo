@@ -24,7 +24,7 @@ class FieldRulesTest {
                 .isInstanceOf(LoadException.class)
                 .hasMessageContaining("key 4111000011112222")
                 .hasMessageContaining("CARD-EXPIRAION-DATE")
-                .hasMessageContaining("2025-02-29");
+                .hasMessageNotContaining("2025-02-29");
         assertThatThrownBy(() -> FieldRules.date("2025-04-31", "F", "K")).isInstanceOf(LoadException.class);
         assertThatThrownBy(() -> FieldRules.date("20250101  ", "F", "K")).isInstanceOf(LoadException.class);
     }

@@ -50,7 +50,7 @@ final class FieldRules {
 
     /**
      * Rule D (decision d-card-expiry-date = date-reject): blanks, zeros or LOW-VALUES are NULL, a valid ISO date is a
-     * {@link LocalDate}, anything else fails the load naming the key and the field.
+     * {@link LocalDate}, anything else fails the load naming the key and the field (not the value: it may be a birth date).
      */
     static LocalDate date(String value, String field, String key) {
         String digits = value.replace("-", "");
@@ -60,8 +60,8 @@ final class FieldRules {
         try {
             return LocalDate.parse(value, ISO_DATE);
         } catch (DateTimeParseException e) {
-            throw new LoadException("key " + key + " field " + field + ": invalid date '" + value.replace('\0', '.')
-                    + "' (rule D, d-card-expiry-date = date-reject)");
+            throw new LoadException("key " + key + " field " + field
+                    + ": invalid date, value withheld (rule D, d-card-expiry-date = date-reject)");
         }
     }
 }

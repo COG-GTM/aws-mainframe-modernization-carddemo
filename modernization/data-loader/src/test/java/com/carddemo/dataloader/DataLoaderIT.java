@@ -221,7 +221,7 @@ class DataLoaderIT {
 
         assertThat(result.exitCode()).isEqualTo(DataLoaderCli.LOAD_FAILED);
         assertThat(result.err()).contains("AWS.M2.CARDDEMO.CARDDATA.PS record 2")
-                .contains("key ************" + cardNum.substring(12)).doesNotContain(cardNum).contains("CARD-EXPIRAION-DATE").contains("2025-02-30");
+                .contains("key ************" + cardNum.substring(12)).doesNotContain(cardNum).contains("CARD-EXPIRAION-DATE").doesNotContain("2025-02-30");
     }
 
     @Test
