@@ -19,6 +19,10 @@ Card number comes from the account-id alternate index CXACAIX (`CXACAIX `, L42).
 | PROCESS-ENTER-KEY | `COMPUTE ACCT-CURR-BAL = ACCT-CURR-BAL - TRAN-AMT` (`S9(10)V99` minus `S9(09)V99`, `app/cpy/CVACT01Y.cpy:7`, `app/cpy/CVTRA05Y.cpy:10`), then REWRITE. Balance becomes 0.00. | - | L234-235 |
 | PROCESS-ENTER-KEY | Not confirmed (blank): | `Confirm to make a bill payment...` | L236-242 |
 | GET-CURRENT-TIMESTAMP | ASKTIME / FORMATTIME into WS-TIMESTAMP `YYYY-MM-DD HH:MM:SS.000000`. | - | L249-271 |
+| RETURN-TO-PREV-SCREEN | XCTL to CDEMO-TO-PROGRAM (default `COSGN00C`), from-tranid/program set, context 0. | - | L273-287 |
+| SEND-BILLPAY-SCREEN | Header, message, SEND MAP ERASE CURSOR. | - | L289-304 |
+| RECEIVE-BILLPAY-SCREEN | RECEIVE MAP. | - | L306-317 |
+| POPULATE-HEADER-INFO | Titles, tran/program, date, time. | - | L319-341 |
 | READ-ACCTDAT-FILE | `EXEC CICS READ DATASET('ACCTDAT') RIDFLD(ACCT-ID) UPDATE` (key `9(11)`), even on the look-up-only path. NOTFND / other: | `Account ID NOT found...` / `Unable to lookup Account...` | L343-375 |
 | UPDATE-ACCTDAT-FILE | `EXEC CICS REWRITE DATASET('ACCTDAT')`. NOTFND / other: | `Account ID NOT found...` / `Unable to Update Account...` | L377-406 |
 | READ-CXACAIX-FILE | `EXEC CICS READ DATASET('CXACAIX') RIDFLD(XREF-ACCT-ID)` (no UPDATE). NOTFND / other: | `Account ID NOT found...` / `Unable to lookup XREF AIX file...` | L408-439 |
