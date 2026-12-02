@@ -41,7 +41,7 @@ public class SystemOfRecord {
                    @Value("${carddemo.batch.owner-secrets-dir:}") String secretsDir, Environment environment) {
         this.jdbcUrl = jdbcUrl;
         // a String: Spring resolves a Path value as a resource, which rejects the relative ../app/cpy default
-        this.copybookDir = Path.of(copybookDir);
+        this.copybookDir = TableAppender.checkCopybookDir(Path.of(copybookDir));
         this.secretsDir = secretsDir.isBlank() ? null : Path.of(secretsDir);
         this.environment = environment;
     }

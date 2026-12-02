@@ -38,8 +38,18 @@ public final class TableAppender {
             throw new IllegalArgumentException(dataset.name() + " is not loaded into a table");
         }
         this.dataset = dataset;
-        this.codec = DataLoader.codec(dataset, copybookDir.toAbsolutePath().normalize().resolveSibling("data"),
+        this.codec = DataLoader.codec(dataset, checkCopybookDir(copybookDir).resolveSibling("data"),
                 SourceFormat.ASCII, new HashMap<>());
+    }
+
+    /** {@code copybookDir}, normalized; the loader reads {@code <data>/../cpy}, so the directory must be named cpy. */
+    public static Path checkCopybookDir(Path copybookDir) {
+        Path dir = copybookDir.toAbsolutePath().normalize();
+        if (dir.getFileName() == null || !dir.getFileName().toString().equals("cpy")) {
+            throw new IllegalArgumentException("copybook directory must be named cpy (the loader reads <data>/../cpy): "
+                    + dir);
+        }
+        return dir;
     }
 
     /** The owning schema, e.g. {@code transaction}. */
