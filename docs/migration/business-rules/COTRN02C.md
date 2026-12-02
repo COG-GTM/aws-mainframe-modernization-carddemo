@@ -39,7 +39,8 @@ account update**.
 | INITIALIZE-ALL-FIELDS | All fields and message to spaces. | - | L762-780 |
 
 - Type/category are not checked against TRANTYPE/TRANCATG here; CBTRN03C abends later on an unknown type or category (`app/cbl/CBTRN03C.cbl:494-512`).
-- With an empty TRANSACT, READPREV ENDFILE moves ZEROS to TRAN-ID (L688-689), so the first transaction gets id 1 (as in COBIL00C).
+- READPREV ENDFILE moves ZEROS to TRAN-ID (L688-689), which gives id 1. STARTBR NOTFND sends `Transaction ID NOT found...` and SEND-TRNADD-SCREEN ends the task with EXEC CICS RETURN (L655-660, L530-534).
+- **Assumption:** on an empty cluster, STARTBR at HIGH-VALUES may return NOTFND, so no transaction can be added until TRANSACT has a record. Confirm on CICS.
 
 <!-- BEGIN GENERATED SOURCE FACTS: do not edit below this line -->
 

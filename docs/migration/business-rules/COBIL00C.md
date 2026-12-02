@@ -39,7 +39,8 @@ Card number comes from the account-id alternate index CXACAIX (`CXACAIX `, L42).
 
 - **Truncation:** TRAN-AMT is `S9(09)V99`; a balance of 1,000,000,000.00 or more loses its high-order digit in the MOVE (L224), and the COMPUTE (L234) then leaves that amount on the account. No ON SIZE ERROR.
 - TRANSACT WRITE happens before the account REWRITE (L233-235); if the REWRITE fails, the payment transaction stays written (no SYNCPOINT ROLLBACK).
-- With an empty TRANSACT file, READPREV returns ENDFILE and READPREV-TRANSACT-FILE moves ZEROS to TRAN-ID (L487-488), so the first payment gets id 1 (L216-217).
+- READPREV ENDFILE moves ZEROS to TRAN-ID (L487-488), which gives id 1 (L216-217). STARTBR NOTFND sends `Transaction ID NOT found...`, but SEND-BILLPAY-SCREEN has no RETURN, so processing continues (L441-467).
+- **Assumption:** on an empty cluster, STARTBR at HIGH-VALUES may return NOTFND instead of reaching READPREV. Confirm on CICS, or seed TRANSACT, before relying on id 1.
 
 <!-- BEGIN GENERATED SOURCE FACTS: do not edit below this line -->
 

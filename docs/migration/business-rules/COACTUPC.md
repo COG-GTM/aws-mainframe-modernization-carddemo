@@ -104,7 +104,7 @@ Edit paragraphs:
 |---|---|---|
 | 2000-DECIDE-ACTION | Not fetched or PF12 with a valid account: 9000-READ-ACCT; customer found = `S`. | L2568-2584 |
 | 2000-DECIDE-ACTION | `S` with valid changes = `N`; error or no change stays. | L2585-2595 |
-| 2000-DECIDE-ACTION | `N` + PF5: 9600-WRITE-PROCESSING; lock error `L`, update failed `F`, changed by someone else `S`, else `C`. | L2602-2619 |
+| 2000-DECIDE-ACTION | `N` + PF5: 9600-WRITE-PROCESSING; account lock error `L`, update failed `F`, changed by someone else ACUP-SHOW-DETAILS, else `C`. **Source defect:** a customer lock failure (COULD-NOT-LOCK-CUST-FOR-UPDATE, L3939) is not tested here, so it falls to OTHER and shows `C` (changes done) although nothing was written. | L2602-2619 |
 | 2000-DECIDE-ACTION | `C`: back to `S`; with no FROM-TRANID the account, card and status in the commarea are cleared. | L2625-2632 |
 | 2000-DECIDE-ACTION | Any other state: ABEND-CODE `0001`, message `UNEXPECTED DATA SCENARIO`, ABEND-ROUTINE. | L2633-2639 |
 

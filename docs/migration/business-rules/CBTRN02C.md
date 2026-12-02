@@ -60,7 +60,7 @@ writes rejected records to DALYREJS.
 | 9910-DISPLAY-IO-STATUS | Displays `FILE STATUS IS: NNNN` with the status; a non-numeric status or one starting `9` is shown as `9` + the binary second byte (VSAM extended status). | L714-727 |
 | 9000-DALYTRAN-CLOSE, 9100-TRANFILE-CLOSE, 9200-XREFFILE-CLOSE, 9300-DALYREJS-CLOSE, 9400-ACCTFILE-CLOSE, 9500-TCATBALF-CLOSE | CLOSE each file; status other than `00` displays `ERROR CLOSING ...` and abends. | L582-690 |
 
-- RC 0 = all posted; RC 4 = at least one reject (POSTTRAN continues); U999 abend = I/O error. The reject count, not the abend, drives RC 4.
+- RC 0 = no reject counted (a REWRITE INVALID KEY in 2800-UPDATE-ACCOUNT-REC is not counted, so RC 0 does not prove every account was updated); RC 4 = at least one reject (POSTTRAN continues); U999 abend = I/O error. The reject count, not the abend, drives RC 4.
 - **Assumption:** because posting is record by record with no commit point, an abend mid-file leaves the earlier records posted in TCATBAL/ACCTFILE (a rerun on z/OS restores the VSAM files first). The port must decide restart behaviour explicitly (see prior-work-lessons L21, L23).
 
 <!-- BEGIN GENERATED SOURCE FACTS: do not edit below this line -->
