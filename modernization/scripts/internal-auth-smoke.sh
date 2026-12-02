@@ -51,4 +51,12 @@ expect "service token on /api/v1" 401 "$(status "$(bearer "$account_token")" "$a
 batch_token="$(token account-service "identity=BATCH&job_execution_id=1")"
 expect "BATCH token for a job execution" 404 \
   "$(status "$(bearer "$batch_token")" "$account/internal/v1/smoke")"
+# INTCALC's endpoint: BATCH only. An empty body is rejected by validation (400) once auth passes; nothing is applied.
+cycles="$account/internal/v1/interest-cycles"
+json=(-X POST -H 'Content-Type: application/json' -d '{}')
+expect "interest-cycles without a token" 401 "$(status "" "${json[@]}" "$cycles")"
+expect "interest-cycles, batch-service identity outside a job" 403 \
+  "$(status "$(bearer "$account_token")" "${json[@]}" "$cycles")"
+expect "interest-cycles, BATCH job identity (validation runs)" 400 \
+  "$(status "$(bearer "$batch_token")" "${json[@]}" "$cycles")"
 exit "$fail"
