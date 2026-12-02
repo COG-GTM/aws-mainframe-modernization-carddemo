@@ -78,8 +78,9 @@ public abstract class BulkLoadEndpoint {
                 return new Loaded(result.inserted(), result.duplicateKeys());
             } catch (LoadException e) {
                 connection.rollback();
-                // the conversion message may quote a field value: log it, answer without it
-                log.warn("bulk load into {} rejected: {}", target.qualified(), e.getMessage());
+                // the conversion message quotes the record key (a card number for cards): neither logged nor answered
+                log.warn("bulk load of {} records into {} rejected by the conversion rules", records.size(),
+                        target.qualified());
                 throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT,
                         "a record fails the copybook-to-schema conversion rules; nothing was loaded");
             } catch (SQLException | RuntimeException e) {
