@@ -1,0 +1,4 @@
+# s4.5 golden set for PRTCATBL (STEP05R REPRO, STEP10R SORT/OUTREC). Columns: dataset, file, RECFM, LRECL, layout source, records.
+# Read by data-loader --golden (com.carddemo.dataloader.GoldenSetCheck). STEP10R is DFSORT only: the reference is
+# modernization/verification/src/test/cobol/PRTCATBL.cbl, a COBOL SORT re-doing the JCL's SORT and OUTREC.
+AWS.M2.CARDDEMO.TCATBALF.REPT	SORTOUT	FB	40	modernization/verification/src/test/cobol/PRTCATBL.cbl	FD-SORTOUT-REC
