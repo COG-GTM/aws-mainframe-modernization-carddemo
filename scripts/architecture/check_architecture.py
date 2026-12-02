@@ -5,6 +5,7 @@ Every COBOL program, BMS mapset, CICS transaction, VSAM dataset, JCL job and pro
 allocated exactly once; every `PROGRAM` `PARAGRAPH` reference must name a real paragraph; every ADR must be
 indexed and have the required sections; relative links must resolve.
 """
+import itertools
 import json
 import re
 import sys
@@ -193,10 +194,15 @@ def check(root=ROOT):
                 if program not in paragraphs:
                     # Only the first pattern can match non-program words (copybooks, maps, jobs), and those are
                     # followed by their own names (map names, fields), not by a paragraph of the program they shorten.
-                    shortened = program + "C" in paragraphs and any(p in paragraphs[program + "C"] for p in paras)
+                    own = list(itertools.takewhile(lambda p: p not in paragraphs, paras))
+                    shortened = program + "C" in paragraphs and any(p in paragraphs[program + "C"] for p in own)
                     if i > 0 or shortened or (PROGRAM_NAME.match(program) and program not in other_names):
                         errors.append(f"{rel}: unknown program {program} (paragraph {paras[0]})")
-                    continue
+                    if len(own) == len(paras):
+                        continue
+                    program, paras = paras[len(own)], paras[len(own) + 1:]  # `MAP` `A`, `PROG` `B`: check `PROG`
+                    if not paras:
+                        errors.append(f"{rel}: {program} is cited without a paragraph")
                 for n, para in enumerate(paras):
                     if para in paragraphs and n > 0:  # `PROG1` `A`, `PROG2` `B`: a program starts a new citation
                         if n + 1 == len(paras) or paras[n + 1] in paragraphs:

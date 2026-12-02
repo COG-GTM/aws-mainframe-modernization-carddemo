@@ -169,6 +169,14 @@ class CheckArchitectureTest(unittest.TestCase):
         errors, _ = ca.check(self.tmp)
         self.assertIn("docs/migration/architecture.md: unknown program COSGN00 (paragraph PROCESS-ENTER-KEY)", errors)
 
+    def test_mapset_followed_by_program_citation(self):
+        path = self.tmp / ca.ARCH
+        path.write_text(path.read_text() + "\nSee COSGN00 `COSGN0A`, `COSGN00C` `PROCESS-ENTER-KEY`.\n"
+                        "And COSGN00 `COSGN0A`, `COSGN00C` `NO-SUCH-PARA`.\n")
+        errors, _ = ca.check(self.tmp)
+        self.assertNotIn("docs/migration/architecture.md: unknown program COSGN00 (paragraph COSGN0A)", errors)
+        self.assertIn("docs/migration/architecture.md: COSGN00C has no paragraph NO-SUCH-PARA", errors)
+
     def test_header_without_allocation_column_is_reported(self):
         path = self.tmp / ca.ARCH
         text = path.read_text().replace("| JCL member | Disposition |\n|---|---|", "| JCL member |\n|---|", 1)
