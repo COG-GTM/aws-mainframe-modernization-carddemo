@@ -173,6 +173,19 @@ class DataLoaderIT {
     }
 
     @Test
+    void asciiReplaceAlsoClearsPostedTransactions() throws Exception {
+        assertThat(load("--source=ASCII", "--replace", "--data-dir=" + DATA).exitCode()).isZero();
+        try (Connection c = connect("transaction"); Statement s = c.createStatement()) {
+            s.executeUpdate("INSERT INTO transaction.transactions (tran_id, cat_cd, amt, merchant_id, orig_ts, proc_ts) "
+                    + "VALUES ('0000000000000001', 1, 1.00, 1, '', '')");
+        }
+
+        assertThat(load("--source=ASCII", "--replace", "--data-dir=" + DATA).exitCode()).isZero();
+
+        assertThat(rowCounts()).containsEntry("transaction.transactions", 0);
+    }
+
+    @Test
     void withoutReplaceANonEmptyTargetStopsTheLoad() {
         assertThat(load("--source=EBCDIC", "--replace", "--data-dir=" + DATA).exitCode()).isZero();
 

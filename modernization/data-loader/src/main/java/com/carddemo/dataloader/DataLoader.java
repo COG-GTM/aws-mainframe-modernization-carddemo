@@ -384,6 +384,11 @@ public final class DataLoader {
                 throw notEmpty(WORK_TABLE + " dataset " + dataset);
             }
         }
+        // TRANFILE seeds TRANSACT empty; the ASCII copy has no seed file, so every load that writes the
+        // transaction schema resets it too (balances and posted transactions stay consistent).
+        if (open.containsKey(Datasets.TRANSACTIONS.schema())) {
+            tables.add(Datasets.TRANSACTIONS);
+        }
         for (Table table : CLEAR_ORDER) {
             if (!tables.contains(table)) {
                 continue;
