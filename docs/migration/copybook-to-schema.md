@@ -298,6 +298,7 @@ Primary key `(job_instance_id, record_seq)`, FK to the rejected `dalytran_input`
 | `batch.gdg_base` | GDG base definitions from DEFGDGB/DEFGDGD/DALYREJS `DEFINE GENERATIONDATAGROUP` (s4.1) |
 | `batch.dataset_generation` | GDG generation catalog (s4.1) |
 | `batch.dataset_generation_use` | GDG (0)/(-n) references resolved per job instance (s4.1) |
+| `account.interest_cycles` | CBACT04C `1050-UPDATE-ACCOUNT` applied once per account and PARM-DATE month via `POST /internal/v1/interest-cycles` (s4.4, `V4__account_interest_cycles.sql`); emptied by `data-loader --replace` with `account.accounts` |
 | `batch.work_dataset_record` | TRXFL and EXPORT.DATA work datasets kept as raw records (s4.1, architecture.md §5.1) |
 | `batch.batch_window` | CLOSEFIL/OPENFIL batch window: one row per job instance naming the CICS files it holds closed (s4.6, architecture.md §8) |
 | `account.load_source_form` | Source forms the account columns cannot hold, for the s3.4 unloader (below) |

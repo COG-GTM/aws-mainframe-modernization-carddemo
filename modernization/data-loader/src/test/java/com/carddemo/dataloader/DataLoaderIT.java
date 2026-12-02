@@ -187,6 +187,19 @@ class DataLoaderIT {
     }
 
     @Test
+    void replaceClearsAppliedInterestCyclesWithTheBalances() throws Exception {
+        assertThat(load("--source=ASCII", "--replace", "--data-dir=" + DATA).exitCode()).isZero();
+        try (Connection c = connect("account"); Statement s = c.createStatement()) {
+            s.executeUpdate("INSERT INTO account.interest_cycles (acct_id, cycle_month, parm_date, total_interest, "
+                    + "curr_bal_before, curr_bal_after) VALUES (1, '202207', '2022071800', 1.00, 0.00, 1.00)");
+        }
+
+        assertThat(load("--source=ASCII", "--replace", "--data-dir=" + DATA).exitCode()).isZero();
+
+        assertThat(rowCounts()).containsEntry("account.interest_cycles", 0).containsEntry("account.accounts", 50);
+    }
+
+    @Test
     void withoutReplaceANonEmptyTargetStopsTheLoad() {
         assertThat(load("--source=EBCDIC", "--replace", "--data-dir=" + DATA).exitCode()).isZero();
 

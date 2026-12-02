@@ -26,7 +26,7 @@ rm -rf "$secrets"
 | `--data-dir=PATH` | `app/data` (default: searched upward from the working directory). |
 | `--jdbc-url=URL` | Default `$CARDDEMO_DB_URL` or `jdbc:postgresql://localhost:5432/carddemo`. |
 | `--secrets-dir=PATH` | Reads `<PATH>/<service>/spring.datasource.password`; otherwise `<SERVICE>_DB_PASSWORD`. |
-| `--replace` | Clears every table and work dataset the run writes, children first, then loads (idempotent). Any run that writes the transaction schema also empties `transaction.transactions`, ASCII included, as TRANFILE's seed does, so posted transactions never outlive the balances they were posted against. |
+| `--replace` | Clears every table and work dataset the run writes, children first, then loads (idempotent). Any run that writes the transaction schema also empties `transaction.transactions`, ASCII included, as TRANFILE's seed does, so posted transactions never outlive the balances they were posted against. Any run that loads ACCTDATA also empties `account.interest_cycles` (CBACT04C cycles applied by INTCALC), so a reload lets the same PARM month charge interest again. |
 | `--unload=DIR` | Unloads instead (s3.4, see below): writes each dataset back to `DIR/<EBCDIC\|ASCII>/<source file name>` and compares it with the source. |
 | `--sample-users` | Also loads USRSEC into `auth.users` (local only: the demo users have well-known passwords). EBCDIC only: USRSEC has no ASCII copy. |
 

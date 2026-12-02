@@ -162,6 +162,7 @@ services:
       CARDDEMO_BATCH_DATASETS_ROOT: /var/lib/carddemo/datasets
       CARDDEMO_BATCH_COPYBOOK_DIR: /opt/carddemo/app/cpy
       CARDDEMO_BATCH_OWNER_SECRETS_DIR: /run/secrets/carddemo-owners
+      CARDDEMO_BATCH_ACCOUNTSERVICEURL: http://account-service:8082
     volumes:
       - type: volume
         source: carddemo-secrets

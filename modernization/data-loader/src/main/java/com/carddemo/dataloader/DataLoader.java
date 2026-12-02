@@ -62,10 +62,16 @@ import java.util.stream.IntStream;
 @CobolSource(program = "DUSRSECJ")
 public final class DataLoader {
 
+    /**
+     * CBACT04C interest cycles applied to {@code account.accounts} (account-service V4): a ledger derived from the
+     * balances, not loaded from a dataset, so it is cleared with them and the same PARM month charges again.
+     */
+    static final Table INTEREST_CYCLES = new Table("account", "interest_cycles", List.of(), Map.of());
+
     /** {@code --replace} clear order, children first: no table is cleared before one that refers to its rows. */
     static final List<Table> CLEAR_ORDER = List.of(
             Datasets.TRANSACTIONS, Datasets.TRAN_CAT_BALANCES, Datasets.CARD_XREF, Datasets.CARDS,
-            Datasets.CUSTOMERS, Datasets.ACCOUNTS, Datasets.DISCLOSURE_GROUPS, Datasets.TRAN_CATEGORIES,
+            Datasets.CUSTOMERS, INTEREST_CYCLES, Datasets.ACCOUNTS, Datasets.DISCLOSURE_GROUPS, Datasets.TRAN_CATEGORIES,
             Datasets.TRAN_TYPES, Datasets.USERS);
 
     static final String WORK_TABLE = "batch.work_dataset_record";
@@ -561,6 +567,9 @@ public final class DataLoader {
         // transaction schema resets it too (balances and posted transactions stay consistent).
         if (open.containsKey(Datasets.TRANSACTIONS.schema())) {
             tables.add(Datasets.TRANSACTIONS);
+        }
+        if (tables.contains(Datasets.ACCOUNTS)) {
+            tables.add(INTEREST_CYCLES);
         }
         for (Table table : CLEAR_ORDER) {
             if (!tables.contains(table)) {
