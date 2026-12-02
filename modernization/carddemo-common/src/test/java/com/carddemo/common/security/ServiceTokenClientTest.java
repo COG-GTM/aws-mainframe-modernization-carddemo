@@ -1,6 +1,7 @@
 package com.carddemo.common.security;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.sun.net.httpserver.HttpServer;
 import java.net.InetSocketAddress;
@@ -15,12 +16,14 @@ import java.util.Base64;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
 
 /** The shared caller client fetches, caches and refreshes service tokens (ADR-0008 / architecture §10). */
 class ServiceTokenClientTest {
@@ -30,12 +33,18 @@ class ServiceTokenClientTest {
     private final List<String> forms = new ArrayList<>();
     private final List<String> authorizations = new ArrayList<>();
     private final AtomicReference<Instant> now = new AtomicReference<>(Instant.parse("2026-01-01T00:00:00Z"));
+    private final AtomicBoolean authDown = new AtomicBoolean();
     private HttpServer server;
 
     @BeforeEach
     void start() throws Exception {
         server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         server.createContext("/oauth2/token", exchange -> {
+            if (authDown.get()) {
+                exchange.sendResponseHeaders(503, -1);
+                exchange.close();
+                return;
+            }
             authorizations.add(exchange.getRequestHeaders().getFirst("Authorization"));
             forms.add(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
             byte[] body = ("{\"access_token\":\"t" + issued.incrementAndGet()
@@ -87,6 +96,20 @@ class ServiceTokenClientTest {
                 .encodeToString(("batch-service:" + secret).getBytes(StandardCharsets.UTF_8)));
         assertThat(forms.get(0)).contains("grant_type=client_credentials", "audience=account-service")
                 .doesNotContain("identity");
+    }
+
+    @Test
+    void aFailedEarlyRefreshKeepsUsingTheUnexpiredToken() {
+        ServiceTokenClient client = client();
+        assertThat(client.token("account-service", Optional.empty())).isEqualTo("t1");
+        authDown.set(true);
+        now.set(now.get().plus(Duration.ofSeconds(290)));
+        assertThat(client.token("account-service", Optional.empty())).isEqualTo("t1");
+        now.set(now.get().plus(Duration.ofSeconds(10)));
+        assertThatThrownBy(() -> client.token("account-service", Optional.empty()))
+                .isInstanceOf(RestClientException.class);
+        authDown.set(false);
+        assertThat(client.token("account-service", Optional.empty())).isEqualTo("t2");
     }
 
     @Test

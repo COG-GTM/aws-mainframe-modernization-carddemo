@@ -28,7 +28,7 @@ public class ServiceTokenClient {
     }
 
     @NoCobolSource(reason = "ADR-0008 / architecture §10: cached service token")
-    private record Cached(String token, Instant refreshAt) {
+    private record Cached(String token, Instant refreshAt, Instant expiresAt) {
     }
 
     static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(5);
@@ -72,7 +72,15 @@ public class ServiceTokenClient {
         Key key = new Key(audience, job.orElse(null));
         Cached cached = cache.get(key);
         if (cached == null || !clock.instant().isBefore(cached.refreshAt())) {
-            cached = fetch(key);
+            try {
+                cached = fetch(key);
+            } catch (RuntimeException e) {
+                // an early refresh that fails keeps a still-valid token in use instead of failing the caller
+                if (cached != null && clock.instant().isBefore(cached.expiresAt())) {
+                    return cached.token();
+                }
+                throw e;
+            }
             Instant now = clock.instant();
             // finished batch job executions leave their tokens behind: drop every stale entry, not only this key's
             cache.values().removeIf(c -> !now.isBefore(c.refreshAt()));
@@ -116,6 +124,6 @@ public class ServiceTokenClient {
         }
         Duration ttl = Duration.ofSeconds(expiresIn.longValue());
         Duration margin = ttl.compareTo(REFRESH_MARGIN.multipliedBy(2)) > 0 ? REFRESH_MARGIN : ttl.dividedBy(2);
-        return new Cached(token, requested.plus(ttl).minus(margin));
+        return new Cached(token, requested.plus(ttl).minus(margin), requested.plus(ttl));
     }
 }
