@@ -12,9 +12,10 @@ class CheckArchitectureTest(unittest.TestCase):
         for rel in (ca.ARCH, ca.INVENTORY):
             (self.tmp / rel).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy(ca.ROOT / rel, self.tmp / rel)
-        for name in ("inventory.md", "prior-work-lessons.md"):
-            shutil.copy(ca.ROOT / "docs/migration" / name, self.tmp / "docs/migration" / name)
-        shutil.copytree(ca.ROOT / ca.ADR_DIR, self.tmp / ca.ADR_DIR)
+        # Whole trees, so links from the docs to repository sources resolve in the copy too.
+        for tree in ("docs", "app", "scripts", ".github"):
+            shutil.copytree(ca.ROOT / tree, self.tmp / tree, dirs_exist_ok=True,
+                            ignore=shutil.ignore_patterns("__pycache__"))
 
     def tearDown(self):
         shutil.rmtree(self.tmp)
@@ -113,6 +114,29 @@ class CheckArchitectureTest(unittest.TestCase):
         path.write_text(path.read_text() + "\nSee [0013](0013-verification-golden-set-and-flow-tests.md).\n")
         errors, _ = ca.check(self.tmp)
         self.assertIn("docs/adr/README.md: 0013-verification-golden-set-and-flow-tests.md is not indexed", errors)
+
+    def test_paragraph_group_does_not_cross_blank_line(self):
+        path = self.tmp / ca.ARCH
+        path.write_text(path.read_text() + "\nSee COSGN00C `PROCESS-ENTER-KEY`.\n\n`CHANGED` is a code.\n")
+        errors, _ = ca.check(self.tmp)
+        self.assertEqual(errors, [])
+
+    def test_serial_comma_group_checks_last_paragraph(self):
+        path = self.tmp / ca.ARCH
+        path.write_text(path.read_text() + "\nCOSGN00C `MAIN-PARA`, `PROCESS-ENTER-KEY`, and `NO-SUCH-PARA`.\n")
+        errors, _ = ca.check(self.tmp)
+        self.assertIn("docs/migration/architecture.md: COSGN00C has no paragraph NO-SUCH-PARA", errors)
+
+    def test_truncated_row_is_reported(self):
+        self.edit(ca.ARCH, "| CBTRN01C | batch | batch-service | Job `CBTRN01C` (CLI only; no JCL on main) |",
+                  "| CBTRN01C | batch |")
+        errors, _ = ca.check(self.tmp)
+        self.assertIn("programs: CBTRN01C has an empty cell (no allocation)", errors)
+
+    def test_symlinked_adr_is_reported(self):
+        (self.tmp / ca.ADR_DIR / "0099-link.md").symlink_to(self.tmp / ca.ADR_DIR / "README.md")
+        errors, _ = ca.check(self.tmp)
+        self.assertIn("docs/adr/0099-link.md: must be a regular file in the repository (no symlinks)", errors)
 
     def test_adr_needs_index_and_sections(self):
         (self.tmp / ca.ADR_DIR / "0099-unlisted.md").write_text("# ADR-0099: Unlisted\n\n## Status\nDraft\n")

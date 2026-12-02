@@ -15,9 +15,11 @@ ARCH = Path("docs/migration/architecture.md")
 ADR_DIR = Path("docs/adr")
 INVENTORY = Path("docs/migration/inventory.json")
 ADR_SECTIONS = ("Status", "Context", "Decision", "Consequences")
+_GAP = r"[ \t]*\n?[ \t]*"  # spaces with at most one line break, never a blank line
 PARA_REFS = (
     # COSGN00C `READ-USER-SEC-FILE`, also grouped: CBTRN02C `A`, `B` and `C` (may wrap lines)
-    re.compile(r"\b([A-Z][A-Z0-9]{7})\s+(`[0-9A-Z][0-9A-Z-]*`(?:(?:\s*,\s*|\s+and\s+|\s+then\s+|\s+)`[0-9A-Z][0-9A-Z-]*`)*)"),
+    re.compile(r"\b([A-Z][A-Z0-9]{7})" + _GAP + r"(`[0-9A-Z][0-9A-Z-]*`(?:(?:" + _GAP + r"?,(?:" + _GAP + r"and)?|"
+               + _GAP + r"(?:and|then))?" + _GAP + r"`[0-9A-Z][0-9A-Z-]*`)*)"),
     re.compile(r'program = "([A-Z0-9]+)", paragraph = "([0-9A-Z-]+)"'),  # @CobolSource(...)
     re.compile(r"@cobol ([A-Z0-9]+) ([0-9A-Z][0-9A-Z-]*)"),  # React screen header
     re.compile(r'"program": "([A-Z0-9]+)",\s*"paragraph": "([0-9A-Z-]+)"'),  # error envelope
@@ -68,18 +70,22 @@ def anchors(text):
 
 
 def first_table(body):
-    """Rows (lists of cells) of the first markdown table of `body`, header and separator excluded."""
+    """Rows (lists of cells) of the first markdown table of `body`, header and separator excluded.
+
+    Short rows are padded with empty cells to the header width, so a missing column reads as empty."""
     rows = []
     in_table = False
+    width = 0
     for line in body.splitlines():
         if line.startswith("|"):
             cells = [c.strip().strip("`") for c in line.strip().strip("|").split("|")]
             if not in_table:
                 in_table = True
+                width = len(cells)
                 continue
             if set(line.replace("|", "").strip()) <= set("-: "):
                 continue
-            rows.append(cells)
+            rows.append(cells + [""] * (width - len(cells)))
         elif in_table:
             break
     return rows
@@ -103,15 +109,28 @@ def compare(errors, label, expected, found):
     return len(set(expected) & set(seen))
 
 
+def read(path, errors, root):
+    """Read a regular, non-symlinked file inside the repository; record an error otherwise."""
+    if path.is_symlink() or not path.is_file() or not path.resolve().is_relative_to(root.resolve()):
+        errors.append(f"{path.relative_to(root)}: must be a regular file in the repository (no symlinks)")
+        return ""
+    if path.stat().st_size > MAX_LINK_TARGET_BYTES * 20:
+        errors.append(f"{path.relative_to(root)}: file too large to check")
+        return ""
+    return path.read_text()
+
+
 def check(root=ROOT):
     errors = []
-    inv = json.loads((root / INVENTORY).read_text())
-    arch = (root / ARCH).read_text()
+    inv = json.loads(read(root / INVENTORY, errors, root) or "{}")
+    arch = read(root / ARCH, errors, root)
+    if errors:
+        return errors, {}
     paragraphs = {p["name"]: set(p["paragraphs"]) for p in inv["programs"]}
     summary = {}
 
     kind = {p["name"]: p["kind"].split()[0] for p in inv["programs"]}
-    map_program = {m["name"]: m["programs"][0] for m in inv["maps"] if m["programs"]}
+    map_program = {m["name"]: (m["programs"] or [None])[0] for m in inv["maps"]}
     map_names = {m["name"]: m["maps"][0] for m in inv["maps"] if len(m["maps"]) == 1}
     tran_program = {t["transid"]: t["program"] for t in inv["csd"]["transactions"]}
     vsam_copybook = {d["dsn"]: d.get("record_copybook") for d in inv["datasets"]["vsam"]}
@@ -148,7 +167,7 @@ def check(root=ROOT):
     docs = [root / ARCH, *sorted((root / ADR_DIR).glob("*.md"))]
     refs = 0
     for doc in docs:
-        text = doc.read_text()
+        text = read(doc, errors, root)
         rel = doc.relative_to(root)
         for i, pattern in enumerate(PARA_REFS):
             for program, para_group in pattern.findall(text):
@@ -170,16 +189,16 @@ def check(root=ROOT):
                 errors.append(f"{rel}: link {target} points outside the repository")
             elif not dest.exists():
                 errors.append(f"{rel}: broken link {target}")
-            elif (fragment and dest.suffix == ".md" and dest.is_file()
+            elif (fragment and dest.suffix == ".md" and dest.is_file() and not dest.is_symlink()
                   and dest.stat().st_size <= MAX_LINK_TARGET_BYTES
                   and fragment not in anchors(dest.read_text())):
                 errors.append(f"{rel}: broken link {target}#{fragment} (no such heading)")
     summary["paragraph references"] = (refs, refs)
 
-    index = (root / ADR_DIR / "README.md").read_text()
+    index = read(root / ADR_DIR / "README.md", errors, root)
     adrs = sorted(p for p in (root / ADR_DIR).glob("[0-9][0-9][0-9][0-9]-*.md"))
     for adr in adrs:
-        text = adr.read_text()
+        text = read(adr, errors, root)
         if not re.search(rf"^\|\s*\[[^\]]*\]\({re.escape(adr.name)}\)\s*\|", index, re.M):
             errors.append(f"docs/adr/README.md: {adr.name} is not indexed")
         if not text.startswith(f"# ADR-{adr.name[:4]}: "):
