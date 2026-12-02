@@ -1,0 +1,5 @@
+# Reviewed allow-list of the NIGHTLY full-chain golden set: every field GoldenSetCheck masked in some job or day, and
+# nothing else. Each row must be a reviewed exception of data-loader reviewed-byte-exceptions.tsv (the only masks the
+# check applies); NightlyChainGoldenSetIT fails on a masked field without a row here and on a row no run used.
+# Columns (tab separated): dataset, field, decision, reason.
+AWS.M2.CARDDEMO.TCATBALF.VSAM.KSDS	FILLER@28	architecture.md section 5 C2 (reviewed-byte-exceptions.tsv)	transaction.tran_cat_balances has no FILLER column; GnuCOBOL keeps the loaded FILLER on REWRITE and new TCATBALF rows inherit it, the table unloads spaces

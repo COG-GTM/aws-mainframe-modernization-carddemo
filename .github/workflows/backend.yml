@@ -63,6 +63,12 @@ jobs:
       - name: Golden-set report
         if: always()
         run: cat verification/target/golden/*.txt
+      - name: Nightly full-chain parity (s6.1, per job and day)
+        if: always()
+        run: |
+          r=verification/target/golden/NIGHTLY-CHAIN.txt
+          [ -f "$r" ] || { echo "no NIGHTLY-CHAIN report"; exit 1; }
+          sed -n '1,/^Masked in this run/p' "$r" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: One-cent mutation turns the golden set red
         run: verification/mutation-check.sh
       - name: Golden-set artifacts

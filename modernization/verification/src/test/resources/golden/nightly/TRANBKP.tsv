@@ -1,0 +1,3 @@
+# s6.1 NIGHTLY full-chain golden set (NightlyChainGoldenSetIT), compared per business day. Columns: dataset, file, RECFM, LRECL, layout source, records.
+# TRANBKP STEP05R: TRANSACT as the previous day left it, REPROed before DELETE/DEFINE
+AWS.M2.CARDDEMO.TRANSACT.BKUP(+1)	BKUP	FB	350	app/cpy/CVTRA05Y.cpy	TRAN-RECORD

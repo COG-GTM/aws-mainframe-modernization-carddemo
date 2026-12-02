@@ -656,7 +656,7 @@ class GoldenSetIT {
         return run;
     }
 
-    private static long latestStaging() throws Exception {
+    static long latestStaging() throws Exception {
         return count("batch", "select job_instance_id from batch.dalytran_staging "
                 + "order by loaded_at desc, job_instance_id desc limit 1");
     }
@@ -1099,7 +1099,7 @@ class GoldenSetIT {
     }
 
     /** The job's sources, each {@link SourcePatch}ed source replaced by a checked, patched copy in {@code work}. */
-    private static List<Path> patched(Path work, GoldenJob job) throws IOException {
+    static List<Path> patched(Path work, GoldenJob job) throws IOException {
         List<Path> sources = new ArrayList<>();
         for (Path source : job.sources()) {
             List<SourcePatch> patches = job.extras().patches().stream()
@@ -1130,7 +1130,7 @@ class GoldenSetIT {
      * A copy of app/data built by {@code prepare} (if any), then with edited files; the rest of app/ (cpy, ...) is
      * linked, as the loader reads data/../cpy.
      */
-    private static Path editedData(Path app, Map<String, UnaryOperator<String>> edits, DataStep prepare)
+    static Path editedData(Path app, Map<String, UnaryOperator<String>> edits, DataStep prepare)
             throws Exception {
         Path data = app.resolve(DATA.getFileName());
         Path ascii = Files.createDirectories(data.resolve("ASCII"));
@@ -1170,26 +1170,26 @@ class GoldenSetIT {
     }
 
     /** Edits the records whose key (at {@code offset}, {@code length}) is listed. */
-    private static UnaryOperator<String> byKey(int offset, int length, Map<String, UnaryOperator<String>> edits) {
+    static UnaryOperator<String> byKey(int offset, int length, Map<String, UnaryOperator<String>> edits) {
         return record -> record.length() < offset + length ? record
                 : edits.getOrDefault(record.substring(offset, offset + length), UnaryOperator.identity()).apply(record);
     }
 
     /** {@code record} with {@code value} at {@code offset}, padded with spaces to reach it. */
-    private static String splice(String record, int offset, String value) {
+    static String splice(String record, int offset, String value) {
         String padded = record.length() < offset + value.length()
                 ? record + " ".repeat(offset + value.length() - record.length()) : record;
         return padded.substring(0, offset) + value + padded.substring(offset + value.length());
     }
 
-    private static void execute(String service, String sql) throws Exception {
+    static void execute(String service, String sql) throws Exception {
         try (Connection c = DriverManager.getConnection(ENV.get("CARDDEMO_DB_URL"), CarddemoPostgres.username(service),
                 CarddemoPostgres.password(service)); Statement st = c.createStatement()) {
             st.execute(sql);
         }
     }
 
-    private static long count(String service, String sql) throws Exception {
+    static long count(String service, String sql) throws Exception {
         try (Connection c = DriverManager.getConnection(ENV.get("CARDDEMO_DB_URL"), CarddemoPostgres.username(service),
                 CarddemoPostgres.password(service)); Statement st = c.createStatement();
              ResultSet rs = st.executeQuery(sql)) {
@@ -1198,7 +1198,7 @@ class GoldenSetIT {
         }
     }
 
-    private static Map<String, String> batchEnv(Path work) {
+    static Map<String, String> batchEnv(Path work) {
         return new HashMap<>(Map.of(
                 "SPRING_DATASOURCE_URL", ENV.get("CARDDEMO_DB_URL"),
                 "SPRING_DATASOURCE_USERNAME", CarddemoPostgres.username("batch"),
@@ -1207,7 +1207,7 @@ class GoldenSetIT {
     }
 
     /** Starts auth-service (when any service is needed), then each service; their URLs go into {@code batchEnv}. */
-    private static void startServices(List<String> services, Path root, List<Process> started,
+    static void startServices(List<String> services, Path root, List<Process> started,
                                       Map<String, String> batchEnv) throws Exception {
         Map<String, String> serviceEnv = new HashMap<>();
         if (!services.isEmpty()) {
@@ -1227,7 +1227,7 @@ class GoldenSetIT {
         }
     }
 
-    private static void stopAll(List<Process> started) throws InterruptedException {
+    static void stopAll(List<Process> started) throws InterruptedException {
         for (Process p : started) {
             p.destroy();
             if (!p.waitFor(30, java.util.concurrent.TimeUnit.SECONDS)) {
@@ -1236,7 +1236,7 @@ class GoldenSetIT {
         }
     }
 
-    private static List<List<String>> rows(String service, String sql) throws Exception {
+    static List<List<String>> rows(String service, String sql) throws Exception {
         List<List<String>> rows = new ArrayList<>();
         try (Connection c = DriverManager.getConnection(ENV.get("CARDDEMO_DB_URL"), CarddemoPostgres.username(service),
                 CarddemoPostgres.password(service)); Statement st = c.createStatement();
@@ -1252,7 +1252,7 @@ class GoldenSetIT {
         return rows;
     }
 
-    private static String scalar(String service, String sql) throws Exception {
+    static String scalar(String service, String sql) throws Exception {
         try (Connection c = DriverManager.getConnection(ENV.get("CARDDEMO_DB_URL"), CarddemoPostgres.username(service),
                 CarddemoPostgres.password(service)); Statement st = c.createStatement();
              ResultSet rs = st.executeQuery(sql)) {
@@ -1380,7 +1380,7 @@ class GoldenSetIT {
         return k.asciiFile() != null ? k.asciiFile() : k.name().toLowerCase(Locale.ROOT) + ".txt";
     }
 
-    private static void dataLoader(String... args) throws IOException, InterruptedException {
+    static void dataLoader(String... args) throws IOException, InterruptedException {
         dataLoader(0, args);
     }
 
@@ -1388,24 +1388,24 @@ class GoldenSetIT {
      * Runs {@code java -jar data-loader.jar}; {@code allowed} is a second accepted exit code: an unload after a batch
      * job differs from the sample files it is compared with (g-roundtrip, exit 8) wherever the job updated a row.
      */
-    private static void dataLoader(int allowed, String... args) throws IOException, InterruptedException {
+    static void dataLoader(int allowed, String... args) throws IOException, InterruptedException {
         List<String> command = new ArrayList<>(List.of(JAVA, "-jar", jar("data-loader").toString()));
         command.addAll(List.of(args));
         GnuCobol.Run run = GnuCobol.exec(command, ENV, null, TARGET);
         assertThat(run.exitCode()).as(String.join(" ", args) + ":\n" + tail(run.output())).isIn(0, allowed);
     }
 
-    private static Path jar(String module) {
+    static Path jar(String module) {
         Path jar = CarddemoPaths.find("modernization/" + module).resolve("target/" + module + ".jar");
         assertThat(jar).as("package " + module + " first (mvn -pl verification -am verify)").isRegularFile();
         return jar;
     }
 
-    private static String tail(String text) {
+    static String tail(String text) {
         return text.length() <= 4000 ? text : "..." + text.substring(text.length() - 4000);
     }
 
-    private static void deleteTree(Path root) throws IOException {
+    static void deleteTree(Path root) throws IOException {
         if (Files.exists(root)) {
             try (var paths = Files.walk(root)) {
                 for (Path p : paths.sorted(Comparator.reverseOrder()).toList()) {

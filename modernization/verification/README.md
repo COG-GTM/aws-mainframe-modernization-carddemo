@@ -37,6 +37,23 @@ When `cobc` is missing, `GoldenSetIT` is skipped, so plain `mvn verify` still ru
 `golden-set` sets `golden.required`, so there a missing compiler fails the build. Work files and reports go to
 `target/golden/<JOB>/` (they hold the sample data, so they stay out of git).
 
+## Multi-day NIGHTLY chain (s6.1, `g-parity-batch`)
+
+`NightlyChainGoldenSetIT` runs the s4.7 NIGHTLY chain on both sides over four consecutive business days
+(2024-02-27, 02-28, 02-29 = leap day and February's month-end business day, so INTCALC and CREASTMT run, and 03-01).
+The GnuCOBOL side keeps one set of KSDSs (ACCTDATA, TCATBALF, TRANSACT) across jobs and days and re-does each JCL step
+(TRANBKP REPRO + DELETE/DEFINE, CBTRN02C, CBACT04C with `PARM=<cycle date>00`, COMBTRAN SORT + REPRO, CBSTM03A,
+CBTRN03C). The Java side runs one `batch-service.jar --job=NIGHTLY --param=CYCLE-DATE=<day>
+--param=DALYTRAN-INSTANCE=<staging>` per day against the same tables. Each job's outputs and the state it hands on
+(`golden/nightly/<JOB>.tsv`), and the KSDS state after the day (`END-OF-DAY.tsv`), are compared per day.
+
+Inputs come from `NightlyChainFixtures`: the sample data with ACCT-GROUP-IDs A000000000, ZEROAPR, an unknown group
+and blank (both DEFAULT), and a generated DALYTRAN per day with every CBTRN02C reject reason (100-103) and a leap-day
+account that posts on 02-29 and expires on 03-01. Only the fabricated sample data is used. The report is
+`target/golden/NIGHTLY-CHAIN.txt` (a job x day table, every check, the allow-list), and CI writes its table to the job
+summary. Every field the check masks must be a reviewed row of `golden/nightly/allow-list.tsv`, and the test fails on
+an unused row.
+
 ## Adding a batch port
 
 Each port proves parity here. Add a `GoldenJob` to `GoldenSetIT` with the COBOL sources (main program first, then

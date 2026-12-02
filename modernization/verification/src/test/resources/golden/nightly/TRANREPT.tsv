@@ -1,0 +1,3 @@
+# s6.1 NIGHTLY full-chain golden set (NightlyChainGoldenSetIT), compared per business day. Columns: dataset, file, RECFM, LRECL, layout source, records.
+# TRANREPT STEP10R (CBTRN03C), window = the cycle month to date
+AWS.M2.CARDDEMO.TRANREPT(+1)	TRANREPT	FB	133	app/cbl/CBTRN03C.cbl	FD-REPTFILE-REC

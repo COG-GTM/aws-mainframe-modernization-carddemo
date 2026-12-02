@@ -1,0 +1,4 @@
+# s6.1 NIGHTLY full-chain golden set (NightlyChainGoldenSetIT), compared per business day. Columns: dataset, file, RECFM, LRECL, layout source, records.
+# CREASTMT STEP040 (CBSTM03A + CBSTM03B) on the monthly cycle date
+AWS.M2.CARDDEMO.STATEMNT.PS	STMTFILE	FB	80	app/cbl/CBSTM03A.CBL	FD-STMTFILE-REC
+AWS.M2.CARDDEMO.STATEMNT.HTML	HTMLFILE	FB	100	app/cbl/CBSTM03A.CBL	FD-HTMLFILE-REC
