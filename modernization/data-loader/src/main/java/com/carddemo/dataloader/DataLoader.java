@@ -427,11 +427,9 @@ public final class DataLoader {
                 try {
                     entry.getValue().commit();
                 } catch (SQLException e) {
-                    if (committed.isEmpty()) {
-                        throw e;
-                    }
-                    throw new LoadException("commit of schema " + entry.getKey() + " failed after " + committed
-                            + " committed: " + e.getMessage(), e, true);
+                    // A failed commit may still have been applied (e.g. the connection dropped before the ack).
+                    throw new LoadException("commit of schema " + entry.getKey() + " failed, outcome unknown, after "
+                            + committed + " committed: " + e.getMessage(), e, true);
                 }
                 committed.add(entry.getKey());
             }
