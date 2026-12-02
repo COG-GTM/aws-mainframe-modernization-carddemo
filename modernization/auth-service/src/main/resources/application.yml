@@ -1,0 +1,39 @@
+# ADR-0004 / ADR-0011. The password is never in this file: it is read from
+# /run/secrets/carddemo/spring.datasource.password (configtree, written by the Compose postgres entrypoint)
+# or from SPRING_DATASOURCE_PASSWORD.
+spring:
+  application:
+    name: auth-service
+  config:
+    import: optional:configtree:/run/secrets/carddemo/
+  datasource:
+    url: jdbc:postgresql://localhost:5432/carddemo
+    username: carddemo_auth
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        default_schema: auth
+  flyway:
+    schemas: auth
+    default-schema: auth
+    create-schemas: false
+
+server:
+  port: 8081
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs

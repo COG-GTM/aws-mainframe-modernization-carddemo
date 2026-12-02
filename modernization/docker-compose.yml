@@ -1,0 +1,175 @@
+# CardDemo local stack (ADR-0011): PostgreSQL 16 + the five services. Ports bind to 127.0.0.1 only (L39).
+# No credential is committed: the postgres entrypoint writes random (or .env) passwords into the
+# carddemo-secrets volume, and each service mounts only its own sub-directory (L36).
+#   docker compose up -d --build --wait      # every container healthy
+#   docker compose down -v                   # also drops the database and generated secrets
+name: carddemo
+
+x-service: &service
+  restart: unless-stopped
+  depends_on:
+    postgres:
+      condition: service_healthy
+
+services:
+  postgres:
+    image: postgres:16
+    entrypoint: ["/carddemo/carddemo-entrypoint.sh"]
+    command: ["postgres"]
+    environment:
+      POSTGRES_DB: carddemo
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}
+      AUTH_DB_PASSWORD: ${AUTH_DB_PASSWORD:-}
+      ACCOUNT_DB_PASSWORD: ${ACCOUNT_DB_PASSWORD:-}
+      CARD_DB_PASSWORD: ${CARD_DB_PASSWORD:-}
+      TRANSACTION_DB_PASSWORD: ${TRANSACTION_DB_PASSWORD:-}
+      BATCH_DB_PASSWORD: ${BATCH_DB_PASSWORD:-}
+    volumes:
+      - ./postgres/carddemo-entrypoint.sh:/carddemo/carddemo-entrypoint.sh:ro
+      - ./postgres/init:/docker-entrypoint-initdb.d:ro
+      - carddemo-secrets:/run/secrets/carddemo
+      - carddemo-pgdata:/var/lib/postgresql/data
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    healthcheck:
+      # TCP, not the socket: the init phase listens on the socket only, so this turns healthy after init.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d carddemo"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+
+  auth-service:
+    <<: *service
+    image: carddemo/auth-service:local
+    build:
+      context: .
+      args:
+        SERVICE: auth-service
+        MAVEN_MIRROR_URL: ${MAVEN_MIRROR_URL:-}
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/carddemo
+    volumes:
+      - type: volume
+        source: carddemo-secrets
+        target: /run/secrets/carddemo
+        read_only: true
+        volume:
+          subpath: auth
+    ports:
+      - "127.0.0.1:${AUTH_SERVICE_PORT:-8081}:8081"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8081/actuator/health/readiness"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 120s
+
+  account-service:
+    <<: *service
+    image: carddemo/account-service:local
+    build:
+      context: .
+      args:
+        SERVICE: account-service
+        MAVEN_MIRROR_URL: ${MAVEN_MIRROR_URL:-}
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/carddemo
+    volumes:
+      - type: volume
+        source: carddemo-secrets
+        target: /run/secrets/carddemo
+        read_only: true
+        volume:
+          subpath: account
+    ports:
+      - "127.0.0.1:${ACCOUNT_SERVICE_PORT:-8082}:8082"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8082/actuator/health/readiness"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 120s
+
+  card-service:
+    <<: *service
+    image: carddemo/card-service:local
+    build:
+      context: .
+      args:
+        SERVICE: card-service
+        MAVEN_MIRROR_URL: ${MAVEN_MIRROR_URL:-}
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/carddemo
+    volumes:
+      - type: volume
+        source: carddemo-secrets
+        target: /run/secrets/carddemo
+        read_only: true
+        volume:
+          subpath: card
+    ports:
+      - "127.0.0.1:${CARD_SERVICE_PORT:-8083}:8083"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8083/actuator/health/readiness"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 120s
+
+  transaction-service:
+    <<: *service
+    image: carddemo/transaction-service:local
+    build:
+      context: .
+      args:
+        SERVICE: transaction-service
+        MAVEN_MIRROR_URL: ${MAVEN_MIRROR_URL:-}
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/carddemo
+    volumes:
+      - type: volume
+        source: carddemo-secrets
+        target: /run/secrets/carddemo
+        read_only: true
+        volume:
+          subpath: transaction
+    ports:
+      - "127.0.0.1:${TRANSACTION_SERVICE_PORT:-8084}:8084"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8084/actuator/health/readiness"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 120s
+
+  batch-service:
+    <<: *service
+    image: carddemo/batch-service:local
+    build:
+      context: .
+      args:
+        SERVICE: batch-service
+        MAVEN_MIRROR_URL: ${MAVEN_MIRROR_URL:-}
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/carddemo
+    volumes:
+      - type: volume
+        source: carddemo-secrets
+        target: /run/secrets/carddemo
+        read_only: true
+        volume:
+          subpath: batch
+    ports:
+      - "127.0.0.1:${BATCH_SERVICE_PORT:-8085}:8085"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8085/actuator/health/readiness"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 120s
+
+volumes:
+  carddemo-pgdata:
+  carddemo-secrets:

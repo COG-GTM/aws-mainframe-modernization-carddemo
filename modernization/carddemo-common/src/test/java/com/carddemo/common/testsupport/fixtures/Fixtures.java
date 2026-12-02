@@ -1,0 +1,44 @@
+package com.carddemo.common.testsupport.fixtures;
+
+import com.carddemo.common.traceability.CobolRecord;
+import com.carddemo.common.traceability.CobolSource;
+import com.carddemo.common.traceability.NoCobolSource;
+
+/** Classes that break (or satisfy) the ADR-0009 rules, for {@code CobolTraceabilityRulesTest}. */
+@NoCobolSource(reason = "test fixtures")
+public final class Fixtures {
+
+    private Fixtures() {
+    }
+
+    @CobolSource(program = "CBACT04C", paragraph = "1300-COMPUTE-INTEREST")
+    @CobolRecord(copybook = "CVACT01Y", record = "ACCOUNT-RECORD")
+    public static final class Valid {
+        @CobolSource(program = "POSTTRAN")
+        public void job() {
+        }
+    }
+
+    public static final class Untraced {
+    }
+
+    @CobolSource(program = "NOPE00C")
+    public static final class UnknownProgram {
+    }
+
+    @CobolSource(program = "CBACT04C", paragraph = "9999-NOT-A-PARAGRAPH")
+    public static final class UnknownParagraph {
+    }
+
+    @NoCobolSource(reason = "method-level check")
+    public static final class UnknownMethodParagraph {
+        @CobolSource(program = "COSGN00C", paragraph = "NOT-THERE")
+        public void signOn() {
+        }
+    }
+
+    @CobolSource(program = "CBACT04C")
+    @CobolRecord(copybook = "CVACT01Y", record = "NOT-A-RECORD")
+    public static final class UnknownRecord {
+    }
+}
