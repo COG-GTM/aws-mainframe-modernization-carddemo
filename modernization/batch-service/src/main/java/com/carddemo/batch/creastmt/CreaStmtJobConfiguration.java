@@ -61,6 +61,8 @@ public class CreaStmtJobConfiguration {
                 .next(jcl.tasklet("STEP010", (contribution, context) -> sort(datasets, contribution)).build())
                 .next(idcams.repro("STEP020", "SORTOUT", TRXFL_SEQ, RecordFormat.FB, CreaStmtSort.LRECL,
                         creastmtTrxfl))
+                .next(jcl.tasklet("STEP030", (contribution, context) -> deleteStatements(datasets, contribution))
+                        .build())
                 .next(jcl.tasklet("STEP040", (contribution, context) ->
                         statements(datasets, creastmtTrxfl, contribution)).build())
                 .build();
@@ -91,13 +93,28 @@ public class CreaStmtJobConfiguration {
         return RepeatStatus.FINISHED;
     }
 
+    @CobolSource(program = "CREASTMT", note = "STEP030: IEFBR14 HTMLFILE/STMTFILE DISP=(MOD,DELETE),COND=(0,NE)")
+    static RepeatStatus deleteStatements(TranReptDatasets datasets, StepContribution contribution) {
+        StepExecution step = contribution.getStepExecution();
+        if (priorReturnCode(step) != ReturnCode.NORMAL) {
+            return RepeatStatus.FINISHED;
+        }
+        datasets.delete(step, "HTMLFILE", null);
+        datasets.delete(step, "STMTFILE", null);
+        return RepeatStatus.FINISHED;
+    }
+
+    private static int priorReturnCode(StepExecution step) {
+        return step.getJobExecution().getStepExecutions().stream().filter(s -> s != step)
+                .mapToInt(ReturnCode::of).max().orElse(ReturnCode.NORMAL);
+    }
+
     @CobolSource(program = "CBSTM03A", paragraph = "0000-START", note = "STEP040 EXEC PGM=CBSTM03A,COND=(0,NE)")
     static RepeatStatus statements(TranReptDatasets datasets, JdbcWorkDataset trxfl, StepContribution contribution) {
         StepExecution step = contribution.getStepExecution();
-        int priorRc = step.getJobExecution().getStepExecutions().stream().filter(s -> s != step)
-                .mapToInt(ReturnCode::of).max().orElse(ReturnCode.NORMAL);
+        int priorRc = priorReturnCode(step);
         if (priorRc != ReturnCode.NORMAL) {
-            log.info("CREASTMT STEP030/STEP040 bypassed: COND=(0,NE) with RC={}", priorRc);
+            log.info("CREASTMT STEP040 bypassed: COND=(0,NE) with RC={}", priorRc);
             return RepeatStatus.FINISHED;
         }
         CodePage codePage = TranReptDatasets.codePage(step.getJobParameters());

@@ -61,11 +61,13 @@ public class PrtCatBlJobConfiguration {
         GenerationOutput fileout = prtcatblFileout;
         return jcl.job(JOB)
                 .validator(PrtCatBlJobConfiguration::validate)
-                .start(jcl.<byte[], byte[]>chunk("STEP05R", 100)
+                .start(jcl.tasklet("DELDEF", (contribution, context) -> deldef(datasets, contribution)).build())
+                .next(jcl.<byte[], byte[]>chunk("STEP05R", 100)
                         .reader(prtcatblTcatbalf)
                         .writer(fileout::write)
                         .stream(fileout)
                         .listener(fileout)
+                        .listener(TranReptDatasets.reproReturnCode())
                         .build())
                 .next(jcl.tasklet("STEP10R", (contribution, context) -> sort(datasets, contribution)).build())
                 .build();
@@ -81,6 +83,13 @@ public class PrtCatBlJobConfiguration {
             throw new InvalidJobParametersException(TranReptDatasets.CODEPAGE + " must be ASCII or EBCDIC: "
                     + parameters.getString(TranReptDatasets.CODEPAGE));
         }
+    }
+
+    @CobolSource(program = "PRTCATBL", note = "DELDEF: IEFBR14 THEFILE DISP=(MOD,DELETE) DSN=TCATBALF.REPT")
+    static RepeatStatus deldef(TranReptDatasets datasets, StepContribution contribution) {
+        datasets.delete(contribution.getStepExecution(), "SORTOUT", REPT);
+        ReturnCode.set(contribution, ReturnCode.NORMAL);
+        return RepeatStatus.FINISHED;
     }
 
     @CobolSource(program = "PRTCATBL", note = "STEP10R: SORT SORTIN=BKUP(+1) SORTOUT=TCATBALF.REPT")

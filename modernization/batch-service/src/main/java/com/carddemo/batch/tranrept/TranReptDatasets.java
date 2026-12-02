@@ -5,6 +5,7 @@ import com.carddemo.batch.framework.DatasetResolver;
 import com.carddemo.batch.framework.GdgCatalog;
 import com.carddemo.batch.framework.Generation;
 import com.carddemo.batch.framework.RecordFormat;
+import com.carddemo.batch.framework.ReturnCode;
 import com.carddemo.common.cobol.CodePage;
 import com.carddemo.common.traceability.CobolSource;
 import java.io.IOException;
@@ -14,7 +15,10 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.List;
 import java.util.Locale;
+import org.springframework.batch.core.BatchStatus;
+import org.springframework.batch.core.ExitStatus;
 import org.springframework.batch.core.job.parameters.JobParameters;
+import org.springframework.batch.core.listener.StepExecutionListener;
 import org.springframework.batch.core.step.StepExecution;
 
 /** DD access for the TRANREPT steps: KSDS unloads, sequential FB datasets and the report written fresh or to (+1). */
@@ -67,6 +71,29 @@ public final class TranReptDatasets {
         } else {
             replace(Path.of(reference), bytes);
         }
+    }
+
+    /** {@code IEFBR14} with {@code DISP=(MOD,DELETE)}: the previous output is gone before the steps that rebuild it. */
+    public void delete(StepExecution step, String dd, String defaultReference) {
+        Path path = resolver.resolve(step, dd, defaultReference);
+        try {
+            Files.deleteIfExists(path);
+        } catch (IOException e) {
+            throw new UncheckedIOException("delete " + path, e);
+        }
+    }
+
+    /** REPROC ({@code IDCAMS REPRO}) run as a chunk step: an empty input ends RC 4, like {@code Idcams.repro}. */
+    public static StepExecutionListener reproReturnCode() {
+        return new StepExecutionListener() {
+            @Override
+            public ExitStatus afterStep(StepExecution step) {
+                if (step.getStatus() == BatchStatus.COMPLETED) {
+                    ReturnCode.set(step, step.getReadCount() == 0 ? ReturnCode.WARNING : ReturnCode.NORMAL);
+                }
+                return null;
+            }
+        };
     }
 
     static void replace(Path path, byte[] bytes) {

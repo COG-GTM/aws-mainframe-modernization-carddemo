@@ -78,6 +78,7 @@ public class TranReptJobConfiguration {
                         .writer(fileout::write)
                         .stream(fileout)
                         .listener(fileout)
+                        .listener(TranReptDatasets.reproReturnCode())
                         .build())
                 .next(jcl.tasklet("STEP05R-SORT", (contribution, context) -> sort(datasets, contribution)).build())
                 .next(jcl.tasklet("STEP10R", (contribution, context) -> report(datasets, contribution)).build())
