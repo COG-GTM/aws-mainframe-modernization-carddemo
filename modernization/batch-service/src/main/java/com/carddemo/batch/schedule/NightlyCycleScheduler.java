@@ -3,6 +3,7 @@ package com.carddemo.batch.schedule;
 import com.carddemo.batch.framework.BatchCommandLine;
 import com.carddemo.batch.framework.BatchJobRunner;
 import com.carddemo.batch.framework.BatchRunResult;
+import com.carddemo.batch.tranrept.TranReptJobConfiguration;
 import com.carddemo.common.traceability.CobolSource;
 import java.nio.file.Path;
 import java.time.Clock;
@@ -20,7 +21,8 @@ import org.springframework.stereotype.Component;
 /**
  * The cron trigger of {@code NIGHTLY} ({@code carddemo.batch.schedule.nightly.cron}, off by default; the CLI trigger is
  * {@code --job=NIGHTLY}). It starts the cycle of today's date for the latest DALYTRAN staging not yet posted, named
- * explicitly as POSTTRAN's {@code DALYTRAN-INSTANCE}, with the cycle's input DDs from
+ * explicitly as POSTTRAN's {@code DALYTRAN-INSTANCE}, TRANREPT's report window from the first of the month to that
+ * date, and the cycle's input DDs from
  * {@code carddemo.batch.schedule.nightly.inputs} (cardxref.txt, custdata.txt, trantype.txt, trancatg.txt,
  * discgrp.txt). It never reruns a failed cycle: an operator does, and until then NIGHTLY refuses new cycles.
  */
@@ -66,6 +68,8 @@ public class NightlyCycleScheduler {
         Map<String, String> params = new LinkedHashMap<>();
         params.put(NightlyCycleJobConfiguration.CYCLE_DATE, date.toString());
         params.put(NightlyCycleJobConfiguration.DALYTRAN_INSTANCE, staged.get(0).toString());
+        params.put(TranReptJobConfiguration.START_DATE, date.withDayOfMonth(1).toString());
+        params.put(TranReptJobConfiguration.END_DATE, date.toString());
         Map<String, String> dds = new LinkedHashMap<>();
         NightlyCycleJobConfiguration.INPUT_DDS.forEach(dd -> dds.put(dd, inputs.resolve(INPUT_FILES.get(dd)).toString()));
         return runner.run(new BatchCommandLine(NightlyCycleJobConfiguration.JOB, null, params, dds, null));
