@@ -10,6 +10,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.carddemo.common.testsupport.CarddemoPostgres;
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
@@ -31,6 +32,7 @@ import org.springframework.test.context.DynamicPropertySource;
 class TransactionVsamSchemaIT {
 
     private static final DateTimeFormatter FILE_TS = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss.SSSSSS");
+    private static final DateTimeFormatter DB2_TS = DateTimeFormatter.ofPattern("yyyy-MM-dd-HH.mm.ss.SSSSSS");
 
     @DynamicPropertySource
     static void database(DynamicPropertyRegistry registry) {
@@ -69,10 +71,17 @@ class TransactionVsamSchemaIT {
         }
     }
 
-    /** Rule S: the parsed copy is null when the text is not a full timestamp. */
-    private static LocalDateTime parsed(String ts) {
+    /** Rule S: file or DB2 format, or midnight for a date followed by 16 spaces; otherwise null. */
+    static LocalDateTime parsed(String ts) {
+        for (DateTimeFormatter format : new DateTimeFormatter[] {FILE_TS, DB2_TS}) {
+            try {
+                return LocalDateTime.parse(ts, format);
+            } catch (DateTimeParseException e) {
+                // try the next format
+            }
+        }
         try {
-            return LocalDateTime.parse(ts, FILE_TS);
+            return ts.substring(10).isBlank() ? LocalDate.parse(ts.substring(0, 10)).atStartOfDay() : null;
         } catch (DateTimeParseException e) {
             return null;
         }
@@ -108,9 +117,21 @@ class TransactionVsamSchemaIT {
                 .isZero();
 
         String db2 = "2022-06-10-19.27.53.123456";
-        jdbc.update("UPDATE transactions SET proc_ts = ? WHERE tran_id = ?", db2, key(file.get(0), 0, 16));
-        assertThat(jdbc.queryForObject("SELECT proc_ts FROM transactions WHERE tran_id = ?", String.class,
-                key(file.get(0), 0, 16))).isEqualTo(db2);
+        String id = key(file.get(0), 0, 16);
+        jdbc.update("UPDATE transactions SET proc_ts = ?, proc_at = ? WHERE tran_id = ?", db2, parsed(db2), id);
+        assertThat(jdbc.queryForObject("SELECT proc_ts FROM transactions WHERE tran_id = ?", String.class, id))
+                .isEqualTo(db2);
+        assertThat(jdbc.queryForObject("SELECT proc_at FROM transactions WHERE tran_id = ?", LocalDateTime.class, id))
+                .isEqualTo(LocalDateTime.of(2022, 6, 10, 19, 27, 53, 123_456_000));
+    }
+
+    @Test
+    void parsedTimestampFollowsRuleS() {
+        assertThat(parsed("2022-06-10 19:27:53.000000")).isEqualTo(LocalDateTime.of(2022, 6, 10, 19, 27, 53));
+        assertThat(parsed("2022-06-10-19.27.53.000001")).isEqualTo(LocalDateTime.of(2022, 6, 10, 19, 27, 53, 1000));
+        assertThat(parsed("2022-06-10" + " ".repeat(16))).isEqualTo(LocalDateTime.of(2022, 6, 10, 0, 0));
+        assertThat(parsed(" ".repeat(26))).isNull();
+        assertThat(parsed("2022-02-30" + " ".repeat(16))).isNull();
     }
 
     @Test
