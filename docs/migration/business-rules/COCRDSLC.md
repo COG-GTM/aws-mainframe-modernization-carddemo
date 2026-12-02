@@ -1,8 +1,40 @@
 # COCRDSLC business rules
 
+Card detail view (transaction `CCDL`, program `COCRDSLC`, L163-166; mapset `COCRDSL ` map `CCRDSLA`, L167-170). Reads one
+CARDDAT record (`CARDDAT `, L187-188) by card number and shows embossed name, expiry month/year and status. Read-only.
+
 ## Business rules
 
-_Not written yet._
+| Paragraph | Rule | Message | Source |
+|---|---|---|---|
+| 0000-MAIN | `HANDLE ABEND LABEL(ABEND-ROUTINE)`; work area initialised; commarea taken from DFHCOMMAREA or initialised when EIBCALEN = 0. | - | L248-282 |
+| 0000-MAIN | Only ENTER and PF3 are valid; any other key is treated as ENTER. | - | L284-300 |
+| 0000-MAIN | PF3: XCTL to CDEMO-FROM-PROGRAM (default `COMEN01C` / `CM00`), from-tranid/program set, user type forced to `U`, PGM-ENTER. | - | L304-338 |
+| 0000-MAIN | Entered from the card list `COCRDLIC`: account and card from the commarea, read, show (no edits). | ` Displaying requested details` | L339-348 |
+| 0000-MAIN | Other first entry: show empty screen. | `Please enter Account and Card Number` | L349-356 |
+| 0000-MAIN | Re-entry: edit inputs; error = resend with message; else read and show. | - | L357-372 |
+| 0000-MAIN | Any other state: plain text `UNEXPECTED DATA SCENARIO` (ABEND-CODE `0001`). | - | L373-381 |
+| COMMON-RETURN | `RETURN TRANSID('CCDL')` with commarea + program area. | - | L394-406 |
+| 1000-SEND-MAP | Init, vars, attrs, send. | - | L412-423 |
+| 1100-SCREEN-INIT | Clear map, titles, tran/program, date, time. | - | L427-453 |
+| 1200-SETUP-SCREEN-VARS | Account and card shown (zero = blank). Found: embossed name, expiry month and year (from `CARD-EXPIRAION-DATE` `YYYY-MM-DD`), status. | - | L457-499 |
+| 1300-SETUP-SCREEN-ATTRS | From the list: both filters protected; else unprotected. Cursor on the failing filter. Invalid filter red; blank filter shows `*` in red. Info message attribute. | - | L502-559 |
+| 1400-SEND-SCREEN | Set PGM-REENTER; `SEND MAP('CCRDSLA') MAPSET('COCRDSL') ERASE FREEKB CURSOR`. | - | L563-578 |
+| 2000-PROCESS-INPUTS | Receive, edit, message into commarea, next map = this map. | - | L582-593 |
+| 2100-RECEIVE-MAP | RECEIVE MAP. | - | L596-605 |
+| 2200-EDIT-MAP-INPUTS | `*` or spaces = LOW-VALUES; edit account then card; both blank: | `No input received` | L608-643 |
+| 2210-EDIT-ACCOUNT | Blank: input error. Not numeric: | `Account number not provided` / `ACCOUNT FILTER,IF SUPPLIED MUST BE A 11 DIGIT NUMBER` | L647-681 |
+| 2220-EDIT-CARD | Blank: input error. Not numeric: | `Card number not provided` / `CARD ID FILTER,IF SUPPLIED MUST BE A 16 DIGIT NUMBER` | L685-722 |
+| 9000-READ-DATA | Read by card number. | - | L726-732 |
+| 9100-GETCARD-BYACCTCARD | `EXEC CICS READ FILE('CARDDAT') RIDFLD(card number)` (key `X(16)`, no UPDATE). The account id is **not** compared with the card's account. NOTFND: | `Did not find cards for this search condition` | L736-777 |
+| 9100-GETCARD-BYACCTCARD | Other RESP: `File Error: ` + `READ` + ` on ` + file + ` returned RESP ` + resp + `,RESP2 ` + resp2. | `File Error: ` | L762-772 |
+| 9150-GETCARD-BYACCT | Read CARDAIX (`CARDAIX `, L189-190) by account id; not called anywhere. NOTFND: | `Did not find this account in cards database` | L779-800 |
+
+| SEND-LONG-TEXT | `SEND TEXT` WS-LONG-MSG ERASE FREEKB, then plain RETURN (debug aid). | - | L820-833 |
+| SEND-PLAIN-TEXT | `SEND TEXT` WS-RETURN-MSG ERASE FREEKB, then plain RETURN (ends the pseudo-conversation). | - | L838-851 |
+| ABEND-ROUTINE | Default message `UNEXPECTED ABEND OCCURRED.`, culprit = program; SEND ABEND-DATA NOHANDLE, HANDLE ABEND CANCEL, `ABEND ABCODE('9999')`. | - | L857-878 |
+- First message wins (WS-RETURN-MSG-OFF guard); the edit leaves the first error.
+- **Assumption:** the account entered on this screen is display-only; the port must look up by card number alone to stay at parity.
 
 <!-- BEGIN GENERATED SOURCE FACTS: do not edit below this line -->
 
