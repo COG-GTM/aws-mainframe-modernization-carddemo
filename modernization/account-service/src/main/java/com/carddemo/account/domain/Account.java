@@ -1,5 +1,6 @@
 package com.carddemo.account.domain;
 
+import com.carddemo.common.cobol.CobolDecimal;
 import com.carddemo.common.traceability.CobolField;
 import com.carddemo.common.traceability.CobolRecord;
 import com.carddemo.common.traceability.CobolSource;
@@ -102,24 +103,27 @@ public class Account {
         return currBal;
     }
 
+    /** Stores like a COBOL MOVE into the picture: truncated to scale 2, overflow rejected (L1, L2). */
     public void setCurrBal(BigDecimal currBal) {
-        this.currBal = currBal;
+        this.currBal = currBal == null ? null : CobolDecimal.store(currBal, 10, 2);
     }
 
     public BigDecimal getCreditLimit() {
         return creditLimit;
     }
 
+    /** Stores like a COBOL MOVE into the picture: truncated to scale 2, overflow rejected (L1, L2). */
     public void setCreditLimit(BigDecimal creditLimit) {
-        this.creditLimit = creditLimit;
+        this.creditLimit = creditLimit == null ? null : CobolDecimal.store(creditLimit, 10, 2);
     }
 
     public BigDecimal getCashCreditLimit() {
         return cashCreditLimit;
     }
 
+    /** Stores like a COBOL MOVE into the picture: truncated to scale 2, overflow rejected (L1, L2). */
     public void setCashCreditLimit(BigDecimal cashCreditLimit) {
-        this.cashCreditLimit = cashCreditLimit;
+        this.cashCreditLimit = cashCreditLimit == null ? null : CobolDecimal.store(cashCreditLimit, 10, 2);
     }
 
     public LocalDate getOpenDate() {
@@ -150,16 +154,18 @@ public class Account {
         return currCycCredit;
     }
 
+    /** Stores like a COBOL MOVE into the picture: truncated to scale 2, overflow rejected (L1, L2). */
     public void setCurrCycCredit(BigDecimal currCycCredit) {
-        this.currCycCredit = currCycCredit;
+        this.currCycCredit = currCycCredit == null ? null : CobolDecimal.store(currCycCredit, 10, 2);
     }
 
     public BigDecimal getCurrCycDebit() {
         return currCycDebit;
     }
 
+    /** Stores like a COBOL MOVE into the picture: truncated to scale 2, overflow rejected (L1, L2). */
     public void setCurrCycDebit(BigDecimal currCycDebit) {
-        this.currCycDebit = currCycDebit;
+        this.currCycDebit = currCycDebit == null ? null : CobolDecimal.store(currCycDebit, 10, 2);
     }
 
     public String getAddrZip() {

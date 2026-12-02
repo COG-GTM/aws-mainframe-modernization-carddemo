@@ -84,6 +84,16 @@ class TransactionRepositoriesIT {
     }
 
     @Test
+    void amountsTruncateLikeACobolStore() {
+        Transaction t = tran("0000000000000008", "2022-06-10 09:15:00.000000");
+        t.setAmt(new BigDecimal("-10.019"));
+        assertThat(t.getAmt()).isEqualTo(new BigDecimal("-10.01"));
+        assertThatThrownBy(() -> t.setAmt(new BigDecimal("1000000000.00"))).isInstanceOf(ArithmeticException.class);
+        transactions.save(t);
+        assertThat(transactions.findById("0000000000000008").orElseThrow().getAmt()).isEqualTo(new BigDecimal("-10.01"));
+    }
+
+    @Test
     void browsePagesFollowTranIdOrder() {
         for (String id : new String[] {"0000000000000003", "0000000000000001", "0000000000000002"}) {
             transactions.save(tran(id, "2022-06-10 09:15:00.000000"));

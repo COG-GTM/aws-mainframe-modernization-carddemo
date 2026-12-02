@@ -1,5 +1,6 @@
 package com.carddemo.transaction.domain;
 
+import com.carddemo.common.cobol.CobolDecimal;
 import com.carddemo.common.traceability.CobolField;
 import com.carddemo.common.traceability.CobolRecord;
 import com.carddemo.common.traceability.CobolSource;
@@ -42,7 +43,8 @@ public class DisclosureGroup {
         return intRate;
     }
 
+    /** Stores like a COBOL MOVE into the picture: truncated to scale 2, overflow rejected (L1, L2). */
     public void setIntRate(BigDecimal intRate) {
-        this.intRate = intRate;
+        this.intRate = intRate == null ? null : CobolDecimal.store(intRate, 4, 2);
     }
 }

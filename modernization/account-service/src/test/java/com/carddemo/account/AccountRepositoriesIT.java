@@ -78,6 +78,8 @@ class AccountRepositoriesIT {
         Account first = accounts.findById(11L).orElseThrow();
         Account second = accounts.findById(11L).orElseThrow();
         assertThat(first.getCurrBal()).isEqualByComparingTo("-9999999999.99");
+        first.setCreditLimit(new BigDecimal("5000.009"));
+        assertThat(first.getCreditLimit()).isEqualTo(new BigDecimal("5000.00"));
         assertThat(first.getOpenDate()).isEqualTo(LocalDate.of(2014, 11, 20));
         assertThat(first.getVersion()).isZero();
 

@@ -1,5 +1,6 @@
 package com.carddemo.transaction.domain;
 
+import com.carddemo.common.cobol.CobolDecimal;
 import com.carddemo.common.traceability.CobolField;
 import com.carddemo.common.traceability.CobolRecord;
 import com.carddemo.common.traceability.CobolSource;
@@ -48,8 +49,9 @@ public class TranCatBalance {
         return balance;
     }
 
+    /** Stores like a COBOL MOVE into the picture: truncated to scale 2, overflow rejected (L1, L2). */
     public void setBalance(BigDecimal balance) {
-        this.balance = balance;
+        this.balance = balance == null ? null : CobolDecimal.store(balance, 9, 2);
     }
 
     public Long getVersion() {

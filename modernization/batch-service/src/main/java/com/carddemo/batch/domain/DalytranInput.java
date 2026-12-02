@@ -1,5 +1,6 @@
 package com.carddemo.batch.domain;
 
+import com.carddemo.common.cobol.CobolDecimal;
 import com.carddemo.common.traceability.CobolField;
 import com.carddemo.common.traceability.CobolRecord;
 import com.carddemo.common.traceability.CobolSource;
@@ -145,8 +146,9 @@ public class DalytranInput {
         return amt;
     }
 
+    /** Stores like a COBOL MOVE into the picture: truncated to scale 2, overflow rejected (L1, L2). */
     public void setAmt(BigDecimal amt) {
-        this.amt = amt;
+        this.amt = amt == null ? null : CobolDecimal.store(amt, 9, 2);
     }
 
     public Long getMerchantId() {
