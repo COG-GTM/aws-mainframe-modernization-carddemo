@@ -35,7 +35,7 @@ import java.util.Map;
 @CobolSource(program = "CBEXPORT")
 public final class Datasets {
 
-    private static final String E = "AWS.M2.CARDDEMO.";
+    static final String E = "AWS.M2.CARDDEMO.";
 
     public static final Table ACCOUNTS = new Table("account", "accounts", List.of(
             key("acct_id", "ACCT-ID", NUMBER),
@@ -168,8 +168,17 @@ public final class Datasets {
     public static final Dataset TRANSACT = new Dataset(E + "TRANSACT.VSAM.KSDS", null, "transact.txt", "CVTRA05Y",
             "TRAN-RECORD", "TRANBKP", Kind.TABLE, TRANSACTIONS, null);
 
+    /**
+     * ACCTDATA and TCATBALF KSDS as POSTTRAN leaves them (s4.3): account-service and transaction-service rewrite the
+     * rows, so their load source forms no longer describe them; unloaded canonically in key order like TRANSACT.
+     */
+    public static final Dataset ACCTDATA_OUTPUT = new Dataset(E + "ACCTDATA.VSAM.KSDS", null, "acctdata.txt",
+            "CVACT01Y", "ACCOUNT-RECORD", "ACCTFILE", Kind.TABLE, ACCOUNTS, null);
+    public static final Dataset TCATBAL_OUTPUT = new Dataset(E + "TCATBALF.VSAM.KSDS", null, "tcatbal.txt",
+            "CVTRA01Y", "TRAN-CAT-BAL-RECORD", "TCATBALF", Kind.TABLE, TRAN_CAT_BALANCES, null);
+
     /** Datasets written by batch jobs and unloaded for the golden-set comparison, never loaded. */
-    public static final List<Dataset> BATCH_OUTPUTS = List.of(TRANSACT);
+    public static final List<Dataset> BATCH_OUTPUTS = List.of(TRANSACT, ACCTDATA_OUTPUT, TCATBAL_OUTPUT);
 
     private Datasets() {
     }

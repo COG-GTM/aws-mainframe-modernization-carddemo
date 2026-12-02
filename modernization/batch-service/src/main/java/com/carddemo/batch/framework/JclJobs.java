@@ -42,7 +42,7 @@ public class JclJobs {
     /**
      * Rejects a launch that does not bind every listed input DD ({@code --dd=NAME=...}), or binds one to a file that
      * does not exist, before any step runs (L23),
-     * e.g. {@code jcl.job("POSTTRAN").validator(jcl.requiredDds("DALYTRAN"))}. The launch ends {@code NOT RUN RC=16}.
+     * e.g. {@code jcl.job("READACCT").validator(jcl.requiredDds("ACCTFILE"))}. The launch ends {@code NOT RUN RC=16}.
      */
     public JobParametersValidator requiredDds(String... ddNames) {
         String[] keys = java.util.Arrays.stream(ddNames).map(dd -> BatchCommandLine.DD_PREFIX + dd)

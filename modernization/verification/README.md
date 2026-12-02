@@ -44,6 +44,15 @@ shims), the KSDS it reads or updates, its sequential output DDs and any Java arg
 Then add `src/test/resources/golden/<JOB>.tsv` with one row per output dataset: name, file, RECFM `FB`/`LS`/`VB`,
 LRECL, the COBOL source holding its layout, and its 01 record(s). Pilot: `READACCT` (CBACT01C), 5 datasets.
 
+A job that reads a sequential input DD (RECFM=F) lists it as a `SeqInput` (its app/data/ASCII source is padded to
+LRECL for both sides); a KSDS it writes or updates (OPEN OUTPUT / I-O) is named in `updated`, bound to the Java job
+as a copy of its unload and compared after the run, and must appear in the spec; a KSDS it only reads may be left out
+of the spec, because the harness proves the Java job left it unchanged. `returnCode` is the RC both sides must end
+with. `POSTTRAN` (CBTRN02C) runs on the samples, on `POSTTRAN-REJECTS` (every reject code 100-103, including 103
+overwriting 102, and a TCATBALF record created before any is read) and on `POSTTRAN-OVERFLOW` (high-order truncation
+of ACCT-CURR-BAL and TRAN-CAT-BAL). CBTRN01C writes only SYSOUT: its DISPLAY lines are compared with the Java job's
+`SYSOUT` DD line for line, on the samples and on the reject-path edits.
+
 A `GoldenJob` can also carry `Extras` (reports and statements, s4.5): `includes` (copybook overrides searched before
 `app/cpy`, e.g. `src/test/cobol/cpy` for CREASTMT), `patches` (`SourcePatch`: a line range of a copied reference
 source is commented out, each end checked against its expected text, with the reason) and `fixtures` (`Fixture`:

@@ -104,6 +104,7 @@ class SourceFormsTest {
                         org.assertj.core.groups.Tuple.tuple("AWS.M2.CARDDEMO.EXPORT.DATA.PS", "EXP-CARD-CVV-CD"),
                         org.assertj.core.groups.Tuple.tuple("AWS.M2.CARDDEMO.CARDDATA.IMPORT", "CARD-CVV-CD"),
                         org.assertj.core.groups.Tuple.tuple("AWS.M2.CARDDEMO.USRSEC.PS", "SEC-USR-PWD"),
+                        org.assertj.core.groups.Tuple.tuple("AWS.M2.CARDDEMO.TCATBALF.VSAM.KSDS", "FILLER@28"),
                         org.assertj.core.groups.Tuple.tuple("AWS.M2.CARDDEMO.TRANSACT.VSAM.KSDS", "FILLER@330"));
         List<Dataset> known = new java.util.ArrayList<>(Datasets.ALL);
         known.addAll(Datasets.BATCH_OUTPUTS);
