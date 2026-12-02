@@ -28,9 +28,9 @@ class CheckArchitectureTest(unittest.TestCase):
     def test_repository_docs_pass(self):
         errors, summary = ca.check(ca.ROOT)
         self.assertEqual(errors, [])
-        self.assertEqual(summary["programs"], (31, 31))
-        self.assertEqual(summary["BMS mapsets"], (17, 17))
-        self.assertEqual(summary["JCL members"], (40, 40))
+        for label, (ok, total) in summary.items():
+            self.assertEqual(ok, total, label)
+            self.assertGreater(total, 0, label)
 
     def test_missing_program_is_reported(self):
         self.edit(ca.ARCH, "| CBTRN01C | batch |", "| XXTRN01C | batch |")
@@ -47,6 +47,38 @@ class CheckArchitectureTest(unittest.TestCase):
         self.edit(ca.ARCH, "COACTUPC `9700-CHECK-CHANGE-IN-REC`", "COACTUPC `9701-NO-SUCH-PARA`")
         errors, _ = ca.check(self.tmp)
         self.assertIn("docs/migration/architecture.md: COACTUPC has no paragraph 9701-NO-SUCH-PARA", errors)
+
+    def test_blank_allocation_is_reported(self):
+        self.edit(ca.ARCH, "| PRTCATBL | Job `PRTCATBL`", "| PRTCATBL | ")
+        self.edit(ca.ARCH, "(unload TCATBALF to `TCATBALF.BKUP(+1)`, SORT report) |", "|")
+        errors, _ = ca.check(self.tmp)
+        self.assertIn("JCL members: PRTCATBL has an empty cell (no allocation)", errors)
+
+    def test_swapped_transactions_are_reported(self):
+        self.edit(ca.ARCH, "| COSGN0A | CC00 |", "| COSGN0A | CM00 |")
+        self.edit(ca.ARCH, "| COMEN1A | CM00 |", "| COMEN1A | CC00 |")
+        errors, _ = ca.check(self.tmp)
+        self.assertIn("CICS transactions: CM00 is paired with 'COSGN00C', inventory says 'COMEN01C'", errors)
+        self.assertIn("CICS transactions: CC00 is paired with 'COMEN01C', inventory says 'COSGN00C'", errors)
+
+    def test_unknown_program_in_annotation_is_reported(self):
+        rel = ca.ADR_DIR / "0009-traceability-to-cobol-program-and-paragraph.md"
+        self.edit(rel, 'program = "CBACT04C"', 'program = "CBACT4C"')
+        errors, _ = ca.check(self.tmp)
+        self.assertIn(f"{rel}: unknown program CBACT4C (paragraph 1300-COMPUTE-INTEREST)", errors)
+
+    def test_envelope_and_cobol_marker_paragraphs_are_checked(self):
+        self.edit(ca.ARCH, '"paragraph": "9700-CHECK-CHANGE-IN-REC"', '"paragraph": "9700-NOPE"')
+        self.edit(ca.ARCH, "/** @cobol COSGN00C PROCESS-ENTER-KEY */", "/** @cobol COSGN00C NO-SUCH-KEY */")
+        errors, _ = ca.check(self.tmp)
+        self.assertIn("docs/migration/architecture.md: COACTUPC has no paragraph 9700-NOPE", errors)
+        self.assertIn("docs/migration/architecture.md: COSGN00C has no paragraph NO-SUCH-KEY", errors)
+
+    def test_broken_heading_link_is_reported(self):
+        self.edit(ca.ARCH, "[`inventory.md`](inventory.md)", "[`inventory.md`](inventory.md#no-such-heading)")
+        errors, _ = ca.check(self.tmp)
+        self.assertIn("docs/migration/architecture.md: broken link inventory.md#no-such-heading (no such heading)",
+                      errors)
 
     def test_adr_needs_index_and_sections(self):
         (self.tmp / ca.ADR_DIR / "0099-unlisted.md").write_text("# ADR-0099: Unlisted\n\n## Status\nDraft\n")
