@@ -74,7 +74,8 @@ class CopybookSchemaCheckTest(unittest.TestCase):
         self.assertTrue(any("TRAN-TYPE-DESC PIC X(50) != copybook X(60)" in e for e in self.errors()))
 
     def test_field_with_value_clause_is_still_required(self):
-        self.edit("app/cpy/CVTRA03Y.cpy", "PIC X(50).", "PIC X(50) VALUE SPACES.")
+        self.edit("app/cpy/CVTRA03Y.cpy", "TRAN-TYPE-DESC                          PIC X(50).",
+                  "TRAN-TYPE-DESC PIC X(50) VALUE SPACES.")
         self.assertEqual([], self.errors())
         self.edit(c.DOC, "| `TRAN-TYPE-DESC` | `X(50)` | `description` | `VARCHAR(50)` | null | T |\n", "")
         self.assertTrue(any("TRAN-TYPE-DESC" in e for e in self.errors()))
@@ -135,8 +136,23 @@ class CopybookSchemaCheckTest(unittest.TestCase):
         path.write_text("CREATE UNLOGGED TABLE scratch (id BIGINT);\n")
         self.assertTrue(any("is not modelled" in e for e in self.errors()))
 
+    def test_review_round_five(self):
+        path = self.tmp / MIGRATIONS.format("transaction") / "V10__do.sql"
+        path.write_text("DO $$ BEGIN ALTER TABLE tran_types ALTER COLUMN description SET NOT NULL; END $$;\n")
+        self.assertTrue(any("is not modelled" in e for e in self.errors()))
+        path.write_text("DROP TABLE tran_types;\n"
+                        "CREATE TABLE tran_types (type_cd VARCHAR(2) COLLATE \"C\", description VARCHAR(50),"
+                        " CONSTRAINT tran_types_pk PRIMARY KEY (type_cd));\n")
+        self.assertEqual([], self.errors())
+        path.unlink()
+        self.edit("app/cpy/CVTRA03Y.cpy", "PIC X(50).", "\n                 PIC X(50).")
+        self.assertEqual([], self.errors())
+        self.edit("app/cpy/CVTRA03Y.cpy", "PIC X(50).", "PIC X(50).\n           05  TRAN-TYPE-NEW\n                 PIC X(02).")
+        self.assertTrue(any("TRAN-TYPE-NEW" in e for e in self.errors()))
+
     def test_value_literal_is_not_usage(self):
-        self.edit("app/cpy/CVTRA03Y.cpy", "PIC X(50).", "PIC X(50) VALUE 'BINARY'.")
+        self.edit("app/cpy/CVTRA03Y.cpy", "TRAN-TYPE-DESC                          PIC X(50).",
+                  "TRAN-TYPE-DESC PIC X(50) VALUE 'BINARY'.")
         self.assertEqual([], self.errors())
 
     def test_usage_change_fails(self):
@@ -162,6 +178,7 @@ class CopybookSchemaCheckTest(unittest.TestCase):
         self.assertIsNotNone(c.type_rule_error("X(10)", "VARCHAR(12)"))
         self.assertTrue(re.search("unsupported", c.type_rule_error("S9(04)", "INTEGER")))
         self.assertIsNone(c.type_rule_error("S9(10)V99 COMP-3", "NUMERIC(12,2)"))
+        self.assertIsNotNone(c.type_rule_error("X(50)", "DATE"))
 
 
 if __name__ == "__main__":

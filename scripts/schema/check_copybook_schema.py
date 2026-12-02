@@ -34,6 +34,7 @@ def cobol_records(root, source, records):
     if not path.exists():
         path = root / "app/cbl" / f"{source}.cbl"
     lines = [ln[6:72] for ln in path.read_text().splitlines() if len(ln) > 6 and ln[6] not in "*/"]
+    lines = [" ".join(st.split()) + "." for st in re.split(r"\.(?=\s|$)", " ".join(lines)) if st.strip()]
     fields = []
     for record in records:
         inside = False
@@ -72,7 +73,8 @@ def ddl_tables(root):
 
 def sql_statements(text):
     """Top-level statements with comments, string literals and dollar-quoted bodies blanked out."""
-    text = re.sub(r"\$(\w*)\$.*?\$\1\$", "$$", text, flags=re.S)
+    text = re.sub(r"\$(\w*)\$.*?\$\1\$", lambda m: "$$ TABLE $$" if re.search(r"\bTABLE\b", m.group(0), re.I)
+                  else "$$", text, flags=re.S)
     text = re.sub(r"/\*.*?\*/", " ", text, flags=re.S)
     text = re.sub(r"--[^\n]*", "", text)
     text = re.sub(r"'(?:[^']|'')*'", "''", text)
@@ -87,14 +89,18 @@ def apply_statement(tables, default, st, where):
         if SPRING_BATCH.fullmatch(name) or (if_not_exists and key in tables):
             return []
         cols, errs = {}, []
+        primary_key = []
         for item in split_top_level(body):
             if TABLE_CONSTRAINT.match(item):
+                primary_key += primary_key_columns(item)
                 continue
             col = COLUMN.fullmatch(item)
             if not col:
                 errs.append(f"{where}: CREATE TABLE {name}: column '{item}' is not modelled by this check")
                 continue
-            cols[col.group(1).lower()] = (norm(col.group(2)), bool(col.group(3) or col.group(4)))
+            typ, inline_pk = re.subn(r" PRIMARY KEY\b", "", col.group(2), flags=re.I)
+            cols[col.group(1).lower()] = (norm(typ), bool(col.group(3) or col.group(4) or inline_pk))
+        set_not_null(cols, primary_key)
         tables[key] = cols
         return errs
     m = ALTER.fullmatch(st)
@@ -111,9 +117,20 @@ def apply_statement(tables, default, st, where):
             schema, _, name = qualified.rpartition(".")
             tables.pop(((schema or default).lower(), name.lower()), None)
         return []
-    if TOUCHES_TABLE.match(st):
+    if TOUCHES_TABLE.match(st) or "$$ TABLE $$" in st:
         return [f"{where}: '{st[:80]}' is not modelled by this check"]
     return []
+
+
+def primary_key_columns(constraint):
+    m = re.search(r"PRIMARY KEY \(([^)]*)\)", constraint, re.I)
+    return [c.strip().lower() for c in m.group(1).split(",")] if m else []
+
+
+def set_not_null(cols, names):
+    for name in names:
+        if name in cols:
+            cols[name] = (cols[name][0], True)
 
 
 def split_top_level(text):
@@ -143,6 +160,9 @@ def alter_column(cols, action, where):
     m = re.fullmatch(r"ALTER COLUMN (\w+) (SET|DROP) NOT NULL", action, re.I)
     if m and m.group(1).lower() in cols:
         cols[m.group(1).lower()] = (cols[m.group(1).lower()][0], m.group(2).upper() == "SET")
+        return []
+    if re.match(r"ADD (CONSTRAINT \w+ )?PRIMARY KEY", action, re.I):
+        set_not_null(cols, primary_key_columns(action))
         return []
     if re.match(r"ADD CONSTRAINT|DROP CONSTRAINT|ALTER COLUMN \w+ (SET|DROP) DEFAULT", action, re.I):
         return []
@@ -187,9 +207,9 @@ def type_rule_error(pic, typ):
     if m:
         n = int(m.group(1))
         width = re.match(r"(?:VAR)?CHAR\((\d+)\)", typ)
-        if typ in ("DATE", "BYTEA") or (width and int(width.group(1)) == n):
+        if typ == "BYTEA" or (typ == "DATE" and n == 10) or (width and int(width.group(1)) == n):
             return None
-        return f"X({n}) needs VARCHAR({n}), CHAR({n}), DATE or BYTEA"
+        return f"X({n}) needs VARCHAR({n}), CHAR({n}) or BYTEA" + (" or DATE" if n == 10 else "")
     return f"unsupported PIC {pic}"
 
 
