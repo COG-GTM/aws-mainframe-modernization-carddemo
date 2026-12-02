@@ -137,6 +137,8 @@ public final class DataLoader {
             return reports;
         } catch (SQLException e) {
             throw new LoadException("reconciliation read failed: " + e.getMessage(), e, true);
+        } catch (RuntimeException e) {
+            throw new LoadException("reconciliation read failed: " + withholdValues(e), e, true);
         }
     }
 
