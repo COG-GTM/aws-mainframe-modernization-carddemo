@@ -200,16 +200,18 @@ class GoldenSetIT {
             List.of(sample("CUSTFILE", "custdata.txt", 500, 9)), List.of(SYSOUT), List.of());
 
     /**
-     * s4.6 CBEXPORT (with the EXPFILE key shim). TRANSACT has no sample file, so the DALYTRAN sample (the same
-     * 350-byte TRAN-RECORD layout) is loaded as the transaction KSDS to cover 5000-EXPORT-TRANSACTIONS.
+     * s4.6 CBEXPORT (with the EXPFILE key shim). Java reads the four master KSDS from PostgreSQL (the s3.4 unload),
+     * so its card records carry CVV 000 (d-cvv-storage); COBOL reads the samples. TRANSACT has no sample file, so the
+     * DALYTRAN sample (the same 350-byte TRAN-RECORD layout) is the transaction KSDS on both sides, covering
+     * 5000-EXPORT-TRANSACTIONS.
      */
     static final GoldenJob CBEXPORT = new GoldenJob("CBEXPORT",
             List.of(GnuCobol.REPO.resolve("app/cbl/CBEXPORT.cbl"), CEE3ABD),
-            List.of(sample("CUSTFILE", "custdata.txt", 500, 9),
-                    sample("ACCTFILE", "acctdata.txt", 300, 11),
-                    sample("XREFFILE", "cardxref.txt", 50, 16),
+            List.of(new Ksds("CUSTFILE", "CUSTDATA", "custdata.txt", 500, 0, 9),
+                    new Ksds("ACCTFILE", "ACCTDATA", "acctdata.txt", 300, 0, 11),
+                    new Ksds("XREFFILE", "CARDXREF", "cardxref.txt", 50, 0, 16),
                     sample("TRANSACT", "dailytran.txt", 350, 16),
-                    sample("CARDFILE", "carddata.txt", 150, 16)),
+                    new Ksds("CARDFILE", "CARDDATA", "carddata.txt", 150, 0, 16)),
             List.of(SYSOUT), FROZEN_CLOCK)
             .withIndexedOutputs(List.of(Ksds.input("EXPFILE", null, true, 500, 27, 4)));
 
@@ -314,7 +316,7 @@ class GoldenSetIT {
 
     @Test
     void cbexportMatchesCbexportUnderGnuCobol() throws Exception {
-        assertThat(goldenSet(CBEXPORT)).contains("g-harness OK: 2 datasets").doesNotContain("MISMATCH");
+        assertThat(goldenSet(CBEXPORT)).contains("g-harness OK: 6 datasets").doesNotContain("MISMATCH");
     }
 
     /**
@@ -338,7 +340,7 @@ class GoldenSetIT {
                 List.of(GnuCobol.REPO.resolve("app/cbl/CBIMPORT.cbl"), CEE3ABD),
                 List.of(Ksds.input("EXPFILE", input, true, 500, 27, 4)),
                 List.of("CUSTOUT", "ACCTOUT", "XREFOUT", "TRNXOUT", "CARDOUT", "ERROUT", SYSOUT), FROZEN_CLOCK,
-                EMPTY_IMPORT_TABLES);
+                EMPTY_IMPORT_TABLES).withData(null, List.of("account", "card", "transaction"));
 
         assertThat(goldenSet(cbimport)).contains("g-harness OK: 12 datasets").doesNotContain("MISMATCH");
     }
@@ -364,7 +366,8 @@ class GoldenSetIT {
         GoldenJob combtran = new GoldenJob("COMBTRAN", List.of(GnuCobol.SHIMS.resolve("COMBTRAN.cbl")),
                 List.of(Ksds.input("SORTIN", sortin, true, 350, 0, 16), Ksds.input("SORTIN2", sortin2, true, 350, 0, 16),
                         new Ksds("TRANFILE", "TRANSACT", null, 350, 0, 16)),
-                List.of("SORTOUT"), List.of("--dd=TRANSACT=" + TARGET.resolve("COMBTRAN").resolve("java").resolve("SORTOUT")));
+                List.of("SORTOUT"), List.of("--dd=TRANSACT=" + TARGET.resolve("COMBTRAN").resolve("java").resolve("SORTOUT")))
+                .withData(null, List.of("transaction"));
 
         assertThat(goldenSet(combtran)).contains("g-harness OK: 2 datasets").doesNotContain("MISMATCH");
     }
@@ -487,13 +490,11 @@ class GoldenSetIT {
         job.outputs().forEach(dd -> batch.add("--dd=" + dd + "=" + javaOut.resolve(dd)));
         job.indexedOutputs().forEach(k -> batch.add("--dd=" + k.dd() + "=" + javaOut.resolve(k.dd())));
         batch.addAll(job.javaArgs());
-        Map<String, String> batchEnv = new HashMap<>(ENV);
-        batchEnv.putAll(Map.of(
+        Map<String, String> batchEnv = new HashMap<>(Map.of(
                 "SPRING_DATASOURCE_URL", ENV.get("CARDDEMO_DB_URL"),
                 "SPRING_DATASOURCE_USERNAME", CarddemoPostgres.username("batch"),
                 "SPRING_DATASOURCE_PASSWORD", CarddemoPostgres.password("batch"),
-                "CARDDEMO_BATCH_DATASETS_ROOT", work.resolve("datasets").toString(),
-                "CARDDEMO_BATCH_COPYBOOK_DIR", GnuCobol.REPO.resolve("app/cpy").toString()));
+                "CARDDEMO_BATCH_DATASETS_ROOT", work.resolve("datasets").toString()));
         List<Process> services = new ArrayList<>();
         GnuCobol.Run javaRun;
         try {
@@ -626,6 +627,7 @@ class GoldenSetIT {
         builder.environment().put("SPRING_DATASOURCE_URL", ENV.get("CARDDEMO_DB_URL"));
         builder.environment().put("SPRING_DATASOURCE_USERNAME", CarddemoPostgres.username(service));
         builder.environment().put("SPRING_DATASOURCE_PASSWORD", CarddemoPostgres.password(service));
+        builder.environment().put("CARDDEMO_COPYBOOK_DIR", GnuCobol.REPO.resolve("app/cpy").toString());
         builder.redirectErrorStream(true).redirectOutput(log.toFile());
         Process process = builder.start();
         started.add(process);

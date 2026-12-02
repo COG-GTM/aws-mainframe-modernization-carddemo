@@ -109,7 +109,7 @@ public class CbExportJobConfiguration {
                 byte[] data = export.run(records);
                 abendOnFailure(sysout, "6000-FINALIZE", () -> {
                     cluster.truncate();
-                    cluster.load(RecordFormat.FB.read(data, ExportRecords.LENGTH).stream().map(ExportRecords::forStorage).toList());
+                    cluster.load(RecordFormat.FB.read(data, ExportRecords.LENGTH));
                     JobFiles.write(expfile, data);
                     return null;
                 });

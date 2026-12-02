@@ -74,7 +74,8 @@ public final class ImportRecords {
         byte[] out = new byte[150];
         copy(exp, DATA, out, 0, 16);
         unsigned(binary(exp, DATA + 16, 11), 11, out, 16);
-        unsigned(binary(exp, DATA + 24, 3), 3, out, 27);
+        // CARD-CVV-CD: d-cvv-storage = drop-cvv, nothing Java writes carries a verification code
+        System.arraycopy("000".getBytes(StandardCharsets.ISO_8859_1), 0, out, 27, 3);
         copy(exp, DATA + 26, out, 30, 60);
         out[90] = exp[DATA + 86];                   // MOVE EXP-CARD-ACTIVE-STATUS
         return out;

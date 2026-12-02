@@ -98,24 +98,10 @@ public final class ExportRecords {
         byte[] out = header('D', timestamp, sequence);
         copy(card, 0, out, DATA, 16);
         binary(unsigned(card, 16, 11), 11, out, DATA + 16);
-        binary(unsigned(card, 27, 3), 3, out, DATA + 24);
+        binary(BigDecimal.ZERO, 3, out, DATA + 24); // EXP-CARD-CVV-CD: d-cvv-storage = drop-cvv, the export writes 000
         copy(card, 30, out, DATA + 26, 60);      // embossed name, expiration date
         out[DATA + 86] = card[90];               // CARD-ACTIVE-STATUS
         return out;
-    }
-
-    /**
-     * The record as {@code batch.work_dataset_record} keeps it: EXP-CARD-CVV-CD of a card record zeroed (d-cvv-storage
-     * = drop-cvv, rule V; reviewed exception for EXPORT.DATA.PS). EXPFILE itself keeps what CBEXPORT wrote.
-     */
-    @CobolSource(program = "CBEXPORT", paragraph = "5700-CREATE-CARD-EXPORT-RECORD")
-    public static byte[] forStorage(byte[] exp) {
-        if (exp[0] != 'D') {
-            return exp;
-        }
-        byte[] stored = exp.clone();
-        java.util.Arrays.fill(stored, DATA + 24, DATA + 26, (byte) 0);
-        return stored;
     }
 
     private static void copy(byte[] from, int offset, byte[] to, int at, int length) {

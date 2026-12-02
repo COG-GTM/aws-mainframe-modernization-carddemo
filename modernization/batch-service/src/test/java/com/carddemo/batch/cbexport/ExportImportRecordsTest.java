@@ -63,7 +63,10 @@ class ExportImportRecordsTest {
                 .isEqualTo(Arrays.copyOf(xref, 36));
         byte[] card = sample("carddata.txt", 150);
         byte[] cardBack = ImportRecords.card(ExportRecords.card(card, TS, 4));
-        assertThat(Arrays.copyOf(cardBack, 91)).isEqualTo(Arrays.copyOf(card, 91));
+        // CARD-CVV-CD (27-29) is exported and imported as 000 (d-cvv-storage = drop-cvv)
+        assertThat(Arrays.copyOf(cardBack, 27)).isEqualTo(Arrays.copyOf(card, 27));
+        assertThat(new String(cardBack, 27, 3, java.nio.charset.StandardCharsets.ISO_8859_1)).isEqualTo("000");
+        assertThat(Arrays.copyOfRange(cardBack, 30, 91)).isEqualTo(Arrays.copyOfRange(card, 30, 91));
         byte[] tran = sample("dailytran.txt", 350);
         assertThat(Arrays.copyOf(ImportRecords.transaction(ExportRecords.transaction(tran, TS, 5)), 330))
                 .isEqualTo(Arrays.copyOf(tran, 330));
