@@ -214,6 +214,27 @@ class HousekeepingJobsIT {
     }
 
     @Test
+    void tranbkpRestartRefusesABackupReplacedSinceStep05r() throws IOException {
+        byte[] one = tran(0, "0000000000000021");
+        byte[] two = tran(1, "0000000000000022");
+        tables.rows.clear();
+        tables.load(Datasets.TRANSACTIONS, List.of(one, two));
+        String base = TranBkpJobConfiguration.BACKUP.substring(0, TranBkpJobConfiguration.BACKUP.length() - 4);
+        String run = UUID.randomUUID().toString();
+        tables.failDeletes = true;
+        try {
+            assertThat(runInstance("TRANBKP", run).returnCode()).isNotZero();
+        } finally {
+            tables.failDeletes = false;
+        }
+        Path backup = catalog.resolve(base, 0).orElseThrow().path();
+        Files.write(backup, two);
+
+        assertThat(runInstance("TRANBKP", run).returnCode()).as("STEP05 refuses the replaced file").isNotZero();
+        assertThat(tables.rows.values()).containsExactly(one, two);
+    }
+
+    @Test
     void closefilClosesTheCicsFilesUntilOpenfil() {
         assertThat(run("CLOSEFIL").returnCode()).isZero();
         assertThat(window.closedFiles()).containsExactlyInAnyOrderElementsOf(BatchWindow.FILES);
@@ -234,10 +255,15 @@ class HousekeepingJobsIT {
     @Test
     void waitstepWaitsTheSysinHundredths() throws IOException {
         Path sysin = DATASETS.resolve("waitstep.sysin");
-        Files.writeString(sysin, "00000020\n");
+        Files.writeString(sysin, "00000000\n");
         long start = System.nanoTime();
+        assertThat(run("WAITSTEP", "--sysin=" + sysin).returnCode()).isZero();
+        long overhead = System.nanoTime() - start;
+        Files.writeString(sysin, "00000050\n");
+        start = System.nanoTime();
         BatchRunResult wait = run("WAITSTEP", "--sysin=" + sysin);
         assertThat(wait.returnCode()).isZero();
-        assertThat(System.nanoTime() - start).isGreaterThanOrEqualTo(200_000_000L);
+        assertThat(System.nanoTime() - start - overhead).as("waits 0.5 s beyond a zero wait")
+                .isGreaterThanOrEqualTo(400_000_000L);
     }
 }
