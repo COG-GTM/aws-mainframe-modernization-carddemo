@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.carddemo.common.cobol.CobolDecimal;
+import com.carddemo.common.cobol.CobolText;
 import com.carddemo.common.cobol.CodePage;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
@@ -75,6 +76,40 @@ class RecordCodecTest {
         tooLarge[65] = (byte) 0xE8;
         assertThatThrownBy(() -> codec.decode(tooLarge)).isInstanceOf(CobolDataException.class)
                 .hasMessageContaining("EXP-CARD-CVV-CD");
+    }
+
+    /** TRANREPT report lines (CVTRA07Y, LRECL 133 on REPTFILE): every 01 record decodes and re-encodes byte for byte. */
+    @Test
+    void CBTRN03C_reportRecordsRoundTrip() {
+        List<RecordLayout> records = CopybookParser.parse(Copybooks.source("CVTRA07Y"));
+        assertThat(records).hasSize(7);
+        for (CodePage codePage : CodePage.values()) {
+            for (RecordLayout layout : records) {
+                RecordCodec codec = RecordCodec.of(layout, codePage);
+                StringBuilder line = new StringBuilder();
+                for (FieldLayout field : layout.fields()) {
+                    String fill = field.picture().isNumeric() ? "7" : field.isFiller() ? "-" : "X";
+                    line.append(fill.repeat(field.length()));
+                }
+                assertThat(line).as(layout.name()).hasSize(layout.length());
+                byte[] bytes = codePage.encode(line.toString());
+                DecodedRecord decoded = codec.decode(bytes);
+                assertThat(codec.encode(new DecodedRecord(decoded.record(), decoded.view(), decoded.values())))
+                        .as(layout.name() + " " + codePage).isEqualTo(bytes);
+            }
+        }
+        RecordLayout detail = records.stream().filter(r -> r.name().equals("TRANSACTION-DETAIL-REPORT")).findFirst()
+                .orElseThrow();
+        String text = "0000000000000001" + " " + "00000000001" + " " + "01" + "-" + CobolText.fixedWidth("Purchase", 15)
+                + " " + "0001" + "-" + CobolText.fixedWidth("Regular Sales Draft", 29) + " "
+                + CobolText.fixedWidth("POS TERM", 10) + "    " + "-  1,234,567.89" + "  ";
+        assertThat(text).hasSize(detail.length());
+        byte[] bytes = text.getBytes(StandardCharsets.ISO_8859_1);
+        RecordCodec codec = RecordCodec.of(detail, CodePage.ASCII);
+        DecodedRecord decoded = codec.decode(bytes);
+        assertThat(decoded.getString("TRAN-REPORT-AMT")).isEqualTo("-  1,234,567.89");
+        assertThat(decoded.getDecimal("TRAN-REPORT-CAT-CD")).isEqualTo(BigDecimal.ONE);
+        assertThat(codec.encode(decoded)).isEqualTo(bytes);
     }
 
     @Test
