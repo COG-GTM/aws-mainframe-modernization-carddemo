@@ -169,6 +169,15 @@ class CopybookSchemaCheckTest(unittest.TestCase):
                   "merchant_zip         VARCHAR(10)", "merchant_zip         DATE")
         self.assertTrue(any("only for fields converted by rule D" in e for e in self.errors()))
 
+    def test_review_round_seven(self):
+        path = self.tmp / MIGRATIONS.format("transaction") / "V10__seven.sql"
+        path.write_text('DROP TABLE "tran_types";\n')
+        self.assertTrue(any("no CREATE TABLE tran_types" in e for e in self.errors()), self.errors())
+        path.unlink()
+        self.edit("app/cpy/CVTRA03Y.cpy", "           05  TRAN-TYPE-DESC                          PIC X(50).",
+                  "           05  TRAN-TYPE-DESC PICTURE IS X(50).\n           05  TRAN-TYPE-NEW PICTURE X(01).")
+        self.assertTrue(any("TRAN-TYPE-NEW" in e for e in self.errors()), self.errors())
+
     def test_value_literal_is_not_usage(self):
         self.edit("app/cpy/CVTRA03Y.cpy", "TRAN-TYPE-DESC                          PIC X(50).",
                   "TRAN-TYPE-DESC PIC X(50) VALUE 'BINARY'.")

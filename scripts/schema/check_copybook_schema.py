@@ -12,7 +12,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 DOC = "docs/migration/copybook-to-schema.md"
 SECTION = re.compile(r"^### (\w+) ([\w, -]+?) → `(\w+)\.(\w+)`\s*$")
-PIC_LINE = re.compile(r"^\s*(\d\d)\s+([\w-]+)(?:\s+PIC\s+([^\s.]+(?:\.\d+)?))?(?:\s+([^.]*))?\.?\s*$")
+PIC_LINE = re.compile(r"^\s*(\d\d)\s+([\w-]+)(?:\s+PIC(?:TURE)?(?:\s+IS)?\s+([^\s.]+(?:\.\d+)?))?(?:\s+([^.]*))?\.?\s*$")
 USAGE = re.compile(r"\b(COMP(?:UTATIONAL)?(?:-\d)?|BINARY|PACKED-DECIMAL)\b", re.I)
 CREATE = re.compile(r"CREATE TABLE (IF NOT EXISTS )?(?:(\w+)\.)?(\w+) ?\((.*)\)", re.I)
 ALTER = re.compile(r"ALTER TABLE (?:IF EXISTS )?(?:ONLY )?(?:(\w+)\.)?(\w+) (.*)", re.I)
@@ -79,6 +79,7 @@ def sql_statements(text):
             return "$$ TABLE $$" if re.search(r"\b(CREATE|ALTER|DROP)\b[^;]*?\bTABLE\b", token, re.I) else "$$"
         return "''" if token.startswith("'") else " "
     text = re.sub(r"'(?:[^']|'')*'|--[^\n]*|/\*.*?\*/|\$(\w*)\$.*?\$\1\$", blank, text, flags=re.S)
+    text = re.sub(r'(?<!COLLATE )"(\w+)"', r"\1", text, flags=re.I)
     return [st for st in (" ".join(x.split()) for x in text.split(";")) if st]
 
 
@@ -246,7 +247,7 @@ def check(root=ROOT):
             seen.append(column)
             errors += column_errors(where, cols, column, typ, null, name)
             rule = type_rule_error(pic, norm(typ).split(" COLLATE")[0]) if name != "SEC-USR-PWD" else None
-            if norm(typ) == "DATE" and not note.startswith("D"):
+            if norm(typ) == "DATE" and not re.match(r"D\b", note):
                 rule = "DATE is only for fields converted by rule D"
             if rule:
                 errors.append(f"{where}: {name} {typ}: {rule}")
