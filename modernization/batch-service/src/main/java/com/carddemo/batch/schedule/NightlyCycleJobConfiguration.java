@@ -143,8 +143,9 @@ public class NightlyCycleJobConfiguration {
         for (String name : CLOCKS) {
             String value = parameters.getString(name);
             try {
-                if (value != null) {
-                    java.time.LocalDateTime.parse(value);
+                if (value != null && (java.time.LocalDateTime.parse(value).getYear() < 0
+                        || java.time.LocalDateTime.parse(value).getYear() > 9999)) {
+                    throw new InvalidJobParametersException(name + " year must fit the 4-digit DB2 timestamp: " + value);
                 }
             } catch (DateTimeParseException e) {
                 throw new InvalidJobParametersException(name + " must be an ISO local date-time (2022-07-18T00:00:00): "
