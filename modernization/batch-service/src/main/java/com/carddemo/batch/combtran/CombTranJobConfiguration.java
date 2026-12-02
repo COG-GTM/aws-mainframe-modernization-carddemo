@@ -91,7 +91,7 @@ public class CombTranJobConfiguration {
     /**
      * STEP10: {@code REPRO INFILE(TRANSACT) OUTFILE(TRANVSAM)}. TRANVSAM is the transaction KSDS of record, so the
      * combined generation is inserted into {@code transaction.transactions}; a key already there is not loaded and,
-     * as REPRO reports duplicate records, gives RC 8.
+     * as REPRO reports duplicate records, gives RC 8; an empty input copies nothing and gives RC 4.
      */
     @CobolSource(program = "COMBTRAN")
     static RepeatStatus repro(StepContribution contribution, DatasetResolver resolver, SystemOfRecord tables) {
@@ -109,6 +109,8 @@ public class CombTranJobConfiguration {
         contribution.incrementWriteCount(result.inserted());
         if (!result.duplicateKeys().isEmpty()) {
             ReturnCode.set(contribution, ReturnCode.ERROR);
+        } else if (records.isEmpty()) {
+            ReturnCode.set(contribution, ReturnCode.WARNING);
         }
         return RepeatStatus.FINISHED;
     }
