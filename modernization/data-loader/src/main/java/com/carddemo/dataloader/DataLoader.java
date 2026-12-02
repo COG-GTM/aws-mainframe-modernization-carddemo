@@ -23,6 +23,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.sql.BatchUpdateException;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -127,7 +128,7 @@ public final class DataLoader {
         try {
             write(prepared);
         } catch (SQLException e) {
-            throw new LoadException("database error: " + e.getMessage(), e);
+            throw new LoadException("database error: " + sqlError(e), e);
         }
         try {
             List<DatasetReport> reports = new ArrayList<>();
@@ -136,7 +137,7 @@ public final class DataLoader {
             }
             return reports;
         } catch (SQLException e) {
-            throw new LoadException("reconciliation read failed: " + e.getMessage(), e, true);
+            throw new LoadException("reconciliation read failed: " + sqlError(e), e, true);
         } catch (RuntimeException e) {
             throw new LoadException("reconciliation read failed: " + withholdValues(e), e, true);
         }
@@ -333,6 +334,18 @@ public final class DataLoader {
     }
 
     /** Decoder errors quote the field's bytes (an SSN, a card number); the field name and offset are enough. */
+    /**
+     * The first line of the server error and its SQLState. The driver's batch message echoes every bound value and
+     * PostgreSQL's detail lines show the failing row, in whatever language the driver or server uses, so neither is kept.
+     */
+    static String sqlError(SQLException e) {
+        SQLException cause = e instanceof BatchUpdateException ? e.getNextException() : e;
+        String message = cause == null || cause.getMessage() == null ? "batch insert failed"
+                : cause.getMessage().lines().findFirst().orElse("").strip();
+        String state = (cause == null ? e : cause).getSQLState();
+        return state == null ? message : message + " (SQLState " + state + ")";
+    }
+
     static String withholdValues(RuntimeException e) {
         return e instanceof CobolDataException ? QUOTED.matcher(e.getMessage()).replaceAll("(value withheld)")
                 : e.getMessage();
@@ -429,7 +442,7 @@ public final class DataLoader {
                 } catch (SQLException e) {
                     // A failed commit may still have been applied (e.g. the connection dropped before the ack).
                     throw new LoadException("commit of schema " + entry.getKey() + " failed, outcome unknown, after "
-                            + committed + " committed: " + e.getMessage(), e, true);
+                            + committed + " committed: " + sqlError(e), e, true);
                 }
                 committed.add(entry.getKey());
             }

@@ -63,6 +63,12 @@ class DataLoaderCliTest {
 
     @Test
     void maskWithholdsFailingRowsAndControlCharacters() {
+        java.sql.BatchUpdateException batch = new java.sql.BatchUpdateException(
+                "Batch-Eintrag 0 INSERT ... ('123456789') wurde abgebrochen", "23514", new int[0]);
+        batch.setNextException(new java.sql.SQLException("FEHLER: verletzt Check-Constraint\n  Detail: (1, SECRET)", "23514"));
+        assertThat(DataLoader.sqlError(batch)).isEqualTo("FEHLER: verletzt Check-Constraint (SQLState 23514)");
+        assertThat(DataLoader.sqlError(new java.sql.BatchUpdateException("('123456789') abgebrochen", "08006", new int[0])))
+                .isEqualTo("batch insert failed (SQLState 08006)");
         assertThat(ReconciliationReport.mask("violates check constraint\n  Detail: Failing row contains (1, SECRET)."))
                 .isEqualTo("violates check constraint   Detail: (failing row withheld)");
         assertThat(ReconciliationReport.mask("key A\r\nforged")).isEqualTo("key A  forged");
