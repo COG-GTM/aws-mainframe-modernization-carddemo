@@ -2,7 +2,6 @@ package com.carddemo.batch.framework;
 
 import com.carddemo.common.traceability.CobolSource;
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -16,6 +15,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
@@ -42,12 +42,15 @@ public class GdgCatalog {
 
     private final JdbcTemplate jdbc;
     private final TransactionTemplate tx;
+    private final TransactionTemplate pinTx;
     private final Path root;
 
     public GdgCatalog(JdbcTemplate jdbc, PlatformTransactionManager transactionManager,
                       @Value("${carddemo.batch.datasets-root}") Path root) {
         this.jdbc = jdbc;
         this.tx = new TransactionTemplate(transactionManager);
+        this.pinTx = new TransactionTemplate(transactionManager);
+        this.pinTx.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
         this.root = root;
     }
 
@@ -147,7 +150,8 @@ public class GdgCatalog {
             return ownGeneration(base, jobInstanceId)
                     .orElseThrow(() -> new IllegalStateException(reference + " does not exist")).path();
         }
-        Generation generation = tx.execute(status -> {
+        // Own transaction: the pin must survive a rollback of the step that resolved it (e.g. a failed REPRO).
+        Generation generation = pinTx.execute(status -> {
             List<Generation> pinned = jdbc.query("select " + COLUMNS + " from batch.dataset_generation_use u "
                     + "join batch.dataset_generation g on g.id = u.generation_id "
                     + "where u.job_instance_id = ? and u.reference = ?", ROW, jobInstanceId, reference);
@@ -176,11 +180,12 @@ public class GdgCatalog {
         return jdbc.queryForObject("select " + COLUMNS + " from batch.dataset_generation g where g.id = ?", ROW, id);
     }
 
+    /** Runs after the roll-off committed: a file that cannot be deleted is left as an orphan and logged. */
     private static void delete(Path path) {
         try {
             Files.deleteIfExists(path);
         } catch (IOException e) {
-            throw new UncheckedIOException("cannot scratch " + path, e);
+            log.warn("GDG scratch of {} failed; the generation is rolled off, delete the file by hand", path, e);
         }
     }
 }
