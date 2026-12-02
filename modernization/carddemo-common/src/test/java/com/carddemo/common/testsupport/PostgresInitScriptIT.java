@@ -54,7 +54,7 @@ class PostgresInitScriptIT {
             String url = c.getJdbcUrl().replace("/" + CarddemoPostgres.DATABASE, "/" + db);
             assertThatThrownBy(() -> DriverManager.getConnection(url, CarddemoPostgres.username("auth"),
                     CarddemoPostgres.password("auth")).close())
-                    .hasMessageContaining("permission denied for database " + db);
+                    .hasMessageContaining("permission denied for database \"" + db + "\"");
         }
     }
 
