@@ -86,6 +86,8 @@ function parseOperands(text) {
 function parseStatement(statement) {
   const match = /^(\S*)\s+(DFHMSD|DFHMDI|DFHMDF)\s*(.*)$/.exec(statement);
   if (!match) return null;
+  // Labels become TypeScript keys and generated file names.
+  if (match[1] && !/^[A-Za-z][A-Za-z0-9]{0,7}$/.test(match[1])) throw new Error(`Invalid BMS label ${match[1]}`);
   return { label: match[1] || null, macro: match[2], operands: parseOperands(match[3]) };
 }
 

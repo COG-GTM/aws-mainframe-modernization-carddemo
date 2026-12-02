@@ -37,4 +37,8 @@ describe('parseBms', () => {
       for (const fld of load(f).maps[0].fields) if (fld.label) expect(fld.label).toMatch(/[A-Za-z]/);
     }
   });
+
+  it('rejects labels that are not BMS names', () => {
+    expect(() => parseBms("../x  DFHMSD TYPE=MAP\n", 'x.bms')).toThrow(/Invalid BMS label/);
+  });
 });
