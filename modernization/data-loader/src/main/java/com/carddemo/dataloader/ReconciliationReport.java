@@ -1,0 +1,54 @@
+package com.carddemo.dataloader;
+
+import com.carddemo.common.traceability.NoCobolSource;
+import java.io.PrintStream;
+import java.math.BigDecimal;
+import java.util.List;
+import java.util.Map;
+
+/** Prints the per-dataset reconciliation (the {@code g-load} evidence): counts, key sets and control totals. */
+@NoCobolSource(reason = "reconciliation report output")
+public final class ReconciliationReport {
+
+    private ReconciliationReport() {
+    }
+
+    public static boolean allOk(List<DatasetReport> reports) {
+        return reports.stream().allMatch(DatasetReport::ok);
+    }
+
+    public static void print(List<DatasetReport> reports, SourceFormat format, PrintStream out) {
+        out.printf("g-load reconciliation, source %s%n", format);
+        out.printf("%-34s %-46s %8s %8s %7s %-6s %s%n", "DATASET", "TARGET", "SOURCE", "LOADED", "REJECTS", "KEYS",
+                "RESULT");
+        long records = 0;
+        for (DatasetReport r : reports) {
+            records += r.source().count();
+            out.printf("%-34s %-46s %8d %8d %7d %-6s %s%n", r.file(), r.target(), r.source().count(),
+                    r.loaded().count(), r.rejects(), r.keysMatch() ? "EQUAL" : "DIFFER", r.ok() ? "OK" : "MISMATCH");
+            for (Map.Entry<String, BigDecimal> total : r.source().totals().entrySet()) {
+                BigDecimal loaded = r.loaded().totals().get(total.getKey());
+                out.printf("    control total %-22s source %18s  loaded %18s  %s%n", total.getKey(),
+                        total.getValue().toPlainString(), loaded == null ? "-" : loaded.toPlainString(),
+                        loaded != null && loaded.compareTo(total.getValue()) == 0 ? "OK" : "MISMATCH");
+            }
+            if (r.source().digest() != null) {
+                out.printf("    record bytes sha-256 %s  %s%n", r.source().digest(),
+                        r.digestMatch() ? "OK" : "MISMATCH");
+            }
+            if (!r.keysMatch()) {
+                out.printf("    keys only in source: %s%n", difference(r.source().keys(), r.loaded().keys()));
+                out.printf("    keys only loaded:    %s%n", difference(r.loaded().keys(), r.source().keys()));
+            }
+            if (r.note() != null) {
+                out.printf("    note: %s%n", r.note());
+            }
+        }
+        out.printf("g-load %s: %d datasets, %d source records, 0 rejects%n",
+                allOk(reports) ? "OK" : "MISMATCH", reports.size(), records);
+    }
+
+    private static List<String> difference(java.util.Set<String> a, java.util.Set<String> b) {
+        return a.stream().filter(k -> !b.contains(k)).limit(10).toList();
+    }
+}

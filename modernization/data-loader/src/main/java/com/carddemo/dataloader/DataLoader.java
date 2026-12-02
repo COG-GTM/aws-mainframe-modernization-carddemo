@@ -1,0 +1,536 @@
+package com.carddemo.dataloader;
+
+import com.carddemo.common.cobol.record.CopybookParser;
+import com.carddemo.common.cobol.record.DecodedRecord;
+import com.carddemo.common.cobol.record.FieldLayout;
+import com.carddemo.common.cobol.record.FixedLengthFile;
+import com.carddemo.common.cobol.record.LineSequentialFile;
+import com.carddemo.common.cobol.record.RecordCodec;
+import com.carddemo.common.cobol.record.RecordLayout;
+import com.carddemo.common.cobol.record.ViewSelector;
+import com.carddemo.common.traceability.CobolSource;
+import com.carddemo.common.traceability.NoCobolSource;
+import com.carddemo.dataloader.Dataset.Kind;
+import com.carddemo.dataloader.Dataset.Table;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Statement;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.HexFormat;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
+
+/**
+ * Loads the sample datasets into the service schemas over JDBC and reconciles them, the work the IDCAMS REPRO steps of
+ * ACCTFILE, CARDFILE, CUSTFILE, XREFFILE, TCATBALF, DISCGRP, TRANTYPE, TRANCATG, TRANFILE and DUSRSECJ do on the
+ * mainframe. The load runs in three phases: every file is decoded and converted first (a record that fails stops the
+ * load before anything is written, naming the dataset and record number), then each schema is written in its own
+ * transaction and all are committed only once every write succeeded, then the rows are read back and reconciled.
+ */
+@CobolSource(program = "ACCTFILE")
+@CobolSource(program = "CARDFILE")
+@CobolSource(program = "CUSTFILE")
+@CobolSource(program = "XREFFILE")
+@CobolSource(program = "TCATBALF")
+@CobolSource(program = "DISCGRP")
+@CobolSource(program = "TRANTYPE")
+@CobolSource(program = "TRANCATG")
+@CobolSource(program = "TRANFILE")
+@CobolSource(program = "DUSRSECJ")
+public final class DataLoader {
+
+    /** {@code --replace} clear order, children first: no table is cleared before one that refers to its rows. */
+    static final List<Table> CLEAR_ORDER = List.of(
+            Datasets.TRANSACTIONS, Datasets.TRAN_CAT_BALANCES, Datasets.CARD_XREF, Datasets.CARDS,
+            Datasets.CUSTOMERS, Datasets.ACCOUNTS, Datasets.DISCLOSURE_GROUPS, Datasets.TRAN_CATEGORIES,
+            Datasets.TRAN_TYPES, Datasets.USERS);
+
+    static final String WORK_TABLE = "batch.work_dataset_record";
+
+    /** Opens a connection as the role that owns a service schema. */
+    @FunctionalInterface
+    @NoCobolSource(reason = "JDBC connection per service role")
+    public interface Connections {
+        Connection open(String schema) throws SQLException;
+    }
+
+    /**
+     * Load options.
+     *
+     * @param dataDir     {@code app/data}
+     * @param format      which copy of the data to load
+     * @param replace     clear the target tables first; without it a non-empty target stops the load
+     * @param sampleUsers load USRSEC (local-only: the sample users have well-known passwords)
+     */
+    @NoCobolSource(reason = "loader options")
+    public record Options(Path dataDir, SourceFormat format, boolean replace, boolean sampleUsers) {
+    }
+
+    /** One decoded dataset ready to write. */
+    @NoCobolSource(reason = "decoded dataset")
+    record Prepared(Dataset dataset, String file, List<byte[]> records, List<Object[]> rows, Summary source,
+                    String note) {
+    }
+
+    private final Options options;
+    private final Connections connections;
+    private final PasswordHasher hasher;
+    private final Map<String, RecordLayout> layouts = new TreeMap<>();
+
+    public DataLoader(Options options, Connections connections) {
+        this(options, connections, new PasswordHasher());
+    }
+
+    DataLoader(Options options, Connections connections, PasswordHasher hasher) {
+        this.options = options;
+        this.connections = connections;
+        this.hasher = hasher;
+    }
+
+    /** Runs the load and returns the reconciliation; throws {@link LoadException} if the load stops. */
+    public List<DatasetReport> run() {
+        List<Prepared> prepared = new ArrayList<>();
+        for (Dataset dataset : selected()) {
+            prepared.add(prepare(dataset));
+        }
+        try {
+            write(prepared);
+            List<DatasetReport> reports = new ArrayList<>();
+            for (Prepared p : prepared) {
+                reports.add(reconcile(p));
+            }
+            return reports;
+        } catch (SQLException e) {
+            throw new LoadException("database error: " + e.getMessage(), e);
+        }
+    }
+
+    /** Datasets that have a file in the selected directory; USRSEC only with {@code --sample-users}. */
+    List<Dataset> selected() {
+        return Datasets.ALL.stream()
+                .filter(d -> d.file(options.format()) != null)
+                .filter(d -> d.table() != Datasets.USERS || options.sampleUsers())
+                .toList();
+    }
+
+    // ---- phase 1: decode and convert -------------------------------------------------------------------------
+
+    Prepared prepare(Dataset dataset) {
+        String file = options.format().directory() + "/" + dataset.file(options.format());
+        Path path = options.dataDir().resolve(file);
+        if (!Files.isRegularFile(path)) {
+            throw new LoadException(dataset.name() + ": source file " + path + " not found");
+        }
+        RecordCodec codec = codec(dataset);
+        List<byte[]> records = read(dataset, path, codec.layout().length());
+        return switch (dataset.kind()) {
+            case TABLE, ALIAS -> prepareTable(dataset, file, codec, records);
+            case WORK -> prepareWork(dataset, file, codec, records);
+            case NOT_DATA -> prepareNotData(dataset, file, codec.layout(), records);
+        };
+    }
+
+    private List<byte[]> read(Dataset dataset, Path path, int lrecl) {
+        try {
+            byte[] data = Files.readAllBytes(path);
+            if (options.format() == SourceFormat.EBCDIC) {
+                return FixedLengthFile.split(data, lrecl);
+            }
+            return LineSequentialFile.read(data, lrecl).stream().map(LineSequentialFile.Line::record).toList();
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        } catch (IllegalArgumentException e) {
+            throw new LoadException(dataset.name() + ": " + e.getMessage(), e);
+        }
+    }
+
+    private Prepared prepareTable(Dataset dataset, String file, RecordCodec codec, List<byte[]> records) {
+        Table table = dataset.table();
+        List<Object[]> rows = new ArrayList<>(records.size());
+        Set<String> keys = new LinkedHashSet<>();
+        Map<String, BigDecimal> totals = zeroTotals(table);
+        for (int i = 0; i < records.size(); i++) {
+            int recordNumber = i + 1;
+            Object[] row;
+            String key;
+            try {
+                DecodedRecord decoded = codec.decode(records.get(i));
+                key = keyOf(table, decoded);
+                row = convert(table, decoded, key);
+            } catch (RuntimeException e) {
+                throw rejected(dataset, recordNumber, e);
+            }
+            if (!keys.add(key)) {
+                throw new LoadException(dataset.name() + " record " + recordNumber + ": duplicate key " + key
+                        + " (VSAM status 22)");
+            }
+            for (int c = 0; c < table.columns().size(); c++) {
+                if (table.columns().get(c).rule() == Column.Rule.MONEY) {
+                    totals.merge(table.columns().get(c).name(), (BigDecimal) row[c], BigDecimal::add);
+                }
+            }
+            rows.add(row);
+        }
+        String note = dataset.kind() == Kind.ALIAS
+                ? "byte-identical copy of the ACCTFILE input; reconciled against " + table.qualified() + ", not loaded twice"
+                : null;
+        return new Prepared(dataset, file, records, rows, new Summary(records.size(), keys, totals, null), note);
+    }
+
+    private Prepared prepareWork(Dataset dataset, String file, RecordCodec codec, List<byte[]> records) {
+        Set<String> keys = new LinkedHashSet<>();
+        Map<String, BigDecimal> totals = zeroTotals(dataset.work());
+        for (int i = 0; i < records.size(); i++) {
+            try {
+                accumulate(dataset.work(), i + 1, codec.decode(records.get(i)), keys, totals);
+            } catch (RuntimeException e) {
+                throw rejected(dataset, i + 1, e);
+            }
+        }
+        String note = "raw " + options.format() + " records, dataset " + dataset.work().dataset();
+        return new Prepared(dataset, file, records, List.of(), new Summary(records.size(), keys, totals,
+                digest(records)), note);
+    }
+
+    /** L32: every field but FILLER is LOW-VALUES; REPRO of such a record would load a TRAN-ID of x'00's. */
+    private Prepared prepareNotData(Dataset dataset, String file, RecordLayout layout, List<byte[]> records) {
+        for (int i = 0; i < records.size(); i++) {
+            byte[] record = records.get(i);
+            for (FieldLayout field : layout.fields()) {
+                if (field.isFiller()) {
+                    continue;
+                }
+                for (int b = field.offset(); b < field.offset() + field.length(); b++) {
+                    if (record[b] != 0) {
+                        throw new LoadException(dataset.name() + " record " + (i + 1) + ": field " + field.name()
+                                + " is not LOW-VALUES; expected the empty placeholder record (L32)");
+                    }
+                }
+            }
+        }
+        String note = records.size() + " placeholder record(s), LOW-VALUES in every field but FILLER, no data (L32): "
+                + dataset.table().qualified() + " starts empty";
+        return new Prepared(dataset, file, records, List.of(), new Summary(records.size(), Set.of(), Map.of(), null),
+                note);
+    }
+
+    private static LoadException rejected(Dataset dataset, int recordNumber, RuntimeException e) {
+        return new LoadException(dataset.name() + " record " + recordNumber + ": " + e.getMessage(), e);
+    }
+
+    private Object[] convert(Table table, DecodedRecord decoded, String key) {
+        List<Column> columns = table.columns();
+        Object[] row = new Object[columns.size() + table.constants().size()];
+        for (int c = 0; c < columns.size(); c++) {
+            Column column = columns.get(c);
+            String field = column.field();
+            row[c] = switch (column.rule()) {
+                case TEXT -> column.key() ? FieldRules.key(decoded.getString(field), field)
+                        : FieldRules.text(decoded.getString(field), field);
+                case NUMBER -> FieldRules.number(decoded, field);
+                case MONEY -> FieldRules.money(decoded, field);
+                case DATE -> FieldRules.date(decoded.getString(field), field, key);
+                case PASSWORD -> password(decoded.getString(field), field, key);
+            };
+        }
+        int c = columns.size();
+        for (Object constant : table.constants().values()) {
+            row[c++] = constant;
+        }
+        return row;
+    }
+
+    private String password(String clearText, String field, String key) {
+        if (clearText.isBlank() || clearText.indexOf('\0') >= 0) {
+            throw new LoadException("key " + key + " field " + field + ": password is blank");
+        }
+        return hasher.hash(clearText);
+    }
+
+    static String keyOf(Table table, DecodedRecord decoded) {
+        return table.keyColumns().stream()
+                .map(c -> c.rule() == Column.Rule.NUMBER
+                        ? Long.toString(FieldRules.number(decoded, c.field()))
+                        : FieldRules.key(decoded.getString(c.field()), c.field()))
+                .collect(Collectors.joining("|"));
+    }
+
+    private static void accumulate(Dataset.Work work, int recordNumber, DecodedRecord decoded, Set<String> keys,
+                                   Map<String, BigDecimal> totals) {
+        StringBuilder key = new StringBuilder().append(recordNumber);
+        for (String field : work.keyFields()) {
+            key.append('|').append(String.valueOf(decoded.get(field)).stripTrailing());
+        }
+        keys.add(key.toString());
+        work.totals().forEach((name, field) -> {
+            if (decoded.values().containsKey(field)) {
+                totals.merge(name, decoded.getDecimal(field), BigDecimal::add);
+            }
+        });
+    }
+
+    private static Map<String, BigDecimal> zeroTotals(Table table) {
+        Map<String, BigDecimal> totals = new LinkedHashMap<>();
+        table.moneyColumns().forEach(c -> totals.put(c.name(), BigDecimal.ZERO.setScale(2)));
+        return totals;
+    }
+
+    private static Map<String, BigDecimal> zeroTotals(Dataset.Work work) {
+        Map<String, BigDecimal> totals = new TreeMap<>();
+        work.totals().keySet().forEach(name -> totals.put(name, BigDecimal.ZERO.setScale(2)));
+        return totals;
+    }
+
+    // ---- phase 2: write --------------------------------------------------------------------------------------
+
+    private void write(List<Prepared> prepared) throws SQLException {
+        Map<String, Connection> open = new LinkedHashMap<>();
+        try {
+            for (String schema : schemas(prepared)) {
+                Connection connection = connections.open(schema);
+                connection.setAutoCommit(false);
+                open.put(schema, connection);
+            }
+            clearOrCheckEmpty(prepared, open);
+            for (Prepared p : prepared) {
+                switch (p.dataset().kind()) {
+                    case TABLE -> insertRows(open.get(p.dataset().table().schema()), p);
+                    case WORK -> insertWork(open.get("batch"), p);
+                    case ALIAS, NOT_DATA -> {
+                    }
+                }
+            }
+            for (Connection connection : open.values()) {
+                connection.commit();
+            }
+        } catch (SQLException | RuntimeException e) {
+            for (Connection connection : open.values()) {
+                connection.rollback();
+            }
+            throw e;
+        } finally {
+            for (Connection connection : open.values()) {
+                connection.close();
+            }
+        }
+    }
+
+    private static Set<String> schemas(List<Prepared> prepared) {
+        Set<String> schemas = new LinkedHashSet<>();
+        for (Prepared p : prepared) {
+            schemas.add(p.dataset().kind() == Kind.WORK ? "batch" : p.dataset().table().schema());
+        }
+        return schemas;
+    }
+
+    /** {@code --replace}: clears every table and work dataset this run writes, children first (L27). */
+    private void clearOrCheckEmpty(List<Prepared> prepared, Map<String, Connection> open) throws SQLException {
+        Set<Table> tables = new HashSet<>();
+        List<String> workDatasets = new ArrayList<>();
+        for (Prepared p : prepared) {
+            switch (p.dataset().kind()) {
+                case TABLE, NOT_DATA -> tables.add(p.dataset().table());
+                case WORK -> workDatasets.add(p.dataset().work().dataset());
+                case ALIAS -> {
+                }
+            }
+        }
+        for (String dataset : workDatasets) {
+            Connection connection = open.get("batch");
+            if (options.replace()) {
+                try (PreparedStatement delete = connection.prepareStatement(
+                        "DELETE FROM " + WORK_TABLE + " WHERE dataset = ?")) {
+                    delete.setString(1, dataset);
+                    delete.executeUpdate();
+                }
+            } else if (count(connection, "SELECT count(*) FROM " + WORK_TABLE + " WHERE dataset = ?", dataset) > 0) {
+                throw notEmpty(WORK_TABLE + " dataset " + dataset);
+            }
+        }
+        for (Table table : CLEAR_ORDER) {
+            if (!tables.contains(table)) {
+                continue;
+            }
+            Connection connection = open.get(table.schema());
+            if (options.replace()) {
+                try (Statement truncate = connection.createStatement()) {
+                    truncate.execute("TRUNCATE TABLE " + table.qualified() + " RESTART IDENTITY");
+                }
+            } else if (count(connection, "SELECT count(*) FROM " + table.qualified(), null) > 0) {
+                throw notEmpty(table.qualified());
+            }
+        }
+    }
+
+    private static LoadException notEmpty(String target) {
+        return new LoadException(target + " is not empty; rerun with --replace to reload it");
+    }
+
+    private static void insertRows(Connection connection, Prepared p) throws SQLException {
+        Table table = p.dataset().table();
+        List<String> names = new ArrayList<>(table.columns().stream().map(Column::name).toList());
+        names.addAll(table.constants().keySet());
+        String sql = "INSERT INTO " + table.qualified() + " (" + String.join(", ", names) + ") VALUES ("
+                + String.join(", ", Collections.nCopies(names.size(), "?")) + ")";
+        try (PreparedStatement insert = connection.prepareStatement(sql)) {
+            for (Object[] row : p.rows()) {
+                for (int c = 0; c < row.length; c++) {
+                    insert.setObject(c + 1, row[c]);
+                }
+                insert.addBatch();
+            }
+            insert.executeBatch();
+        }
+    }
+
+    private static void insertWork(Connection connection, Prepared p) throws SQLException {
+        try (PreparedStatement insert = connection.prepareStatement(
+                "INSERT INTO " + WORK_TABLE + " (dataset, record_seq, record) VALUES (?, ?, ?)")) {
+            for (int i = 0; i < p.records().size(); i++) {
+                insert.setString(1, p.dataset().work().dataset());
+                insert.setInt(2, i + 1);
+                insert.setBytes(3, p.records().get(i));
+                insert.addBatch();
+            }
+            insert.executeBatch();
+        }
+    }
+
+    // ---- phase 3: reconcile ----------------------------------------------------------------------------------
+
+    private DatasetReport reconcile(Prepared p) throws SQLException {
+        Dataset dataset = p.dataset();
+        if (dataset.kind() == Kind.WORK) {
+            try (Connection connection = connections.open("batch")) {
+                return new DatasetReport(dataset.name(), p.file(), WORK_TABLE + " " + dataset.work().dataset(),
+                        dataset.kind(), p.source(), readWork(connection, dataset), 0, p.note());
+            }
+        }
+        Table table = dataset.table();
+        try (Connection connection = connections.open(table.schema())) {
+            return new DatasetReport(dataset.name(), p.file(), table.qualified(), dataset.kind(), p.source(),
+                    readTable(connection, table, dataset.kind() == Kind.NOT_DATA), 0, p.note());
+        }
+    }
+
+    /** Reads keys and control totals back with SQL, independently of the rows the loader built. */
+    static Summary readTable(Connection connection, Table table, boolean countOnly) throws SQLException {
+        long count = count(connection, "SELECT count(*) FROM " + table.qualified(), null);
+        Set<String> keys = new LinkedHashSet<>();
+        List<Column> keyColumns = table.keyColumns();
+        try (Statement statement = connection.createStatement();
+             ResultSet rs = statement.executeQuery("SELECT " + keyColumns.stream().map(Column::name)
+                     .collect(Collectors.joining(", ")) + " FROM " + table.qualified())) {
+            while (rs.next()) {
+                keys.add(IntStream.rangeClosed(1, keyColumns.size()).mapToObj(i -> {
+                    try {
+                        return keyColumns.get(i - 1).rule() == Column.Rule.NUMBER
+                                ? Long.toString(rs.getLong(i)) : rs.getString(i);
+                    } catch (SQLException e) {
+                        throw new IllegalStateException(e);
+                    }
+                }).collect(Collectors.joining("|")));
+            }
+        }
+        Map<String, BigDecimal> totals = new LinkedHashMap<>();
+        if (!countOnly) {
+            for (Column money : table.moneyColumns()) {
+                try (Statement statement = connection.createStatement();
+                     ResultSet rs = statement.executeQuery("SELECT coalesce(sum(" + money.name() + "), 0) FROM "
+                             + table.qualified())) {
+                    rs.next();
+                    totals.put(money.name(), rs.getBigDecimal(1).setScale(2));
+                }
+            }
+        }
+        return new Summary(count, keys, totals, null);
+    }
+
+    /** Reads the stored records back and decodes them with the same codec as the source file. */
+    private Summary readWork(Connection connection, Dataset dataset) throws SQLException {
+        RecordCodec codec = codec(dataset);
+        List<byte[]> records = new ArrayList<>();
+        try (PreparedStatement select = connection.prepareStatement(
+                "SELECT record FROM " + WORK_TABLE + " WHERE dataset = ? ORDER BY record_seq")) {
+            select.setString(1, dataset.work().dataset());
+            try (ResultSet rs = select.executeQuery()) {
+                while (rs.next()) {
+                    records.add(rs.getBytes(1));
+                }
+            }
+        }
+        Set<String> keys = new LinkedHashSet<>();
+        Map<String, BigDecimal> totals = zeroTotals(dataset.work());
+        for (int i = 0; i < records.size(); i++) {
+            accumulate(dataset.work(), i + 1, codec.decode(records.get(i)), keys, totals);
+        }
+        return new Summary(records.size(), keys, totals, digest(records));
+    }
+
+    private static long count(Connection connection, String sql, String parameter) throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+            if (parameter != null) {
+                statement.setString(1, parameter);
+            }
+            try (ResultSet rs = statement.executeQuery()) {
+                rs.next();
+                return rs.getLong(1);
+            }
+        }
+    }
+
+    // ---- shared ----------------------------------------------------------------------------------------------
+
+    private RecordCodec codec(Dataset dataset) {
+        RecordLayout layout = layouts.computeIfAbsent(dataset.copybook() + "/" + dataset.record(),
+                k -> CopybookParser.parse(copybook(dataset.copybook()), dataset.record()));
+        RecordCodec codec = RecordCodec.of(layout, options.format().codePage());
+        if (dataset.work() != null && !dataset.work().views().isEmpty()) {
+            codec = codec.withViews(ViewSelector.byField("EXPORT-REC-TYPE", dataset.work().views()));
+        }
+        return codec;
+    }
+
+    private String copybook(String name) {
+        Path cpy = options.dataDir().resolveSibling("cpy");
+        for (String candidate : List.of(name + ".cpy", name + ".CPY")) {
+            Path path = cpy.resolve(candidate);
+            if (Files.isRegularFile(path)) {
+                try {
+                    return Files.readString(path, StandardCharsets.ISO_8859_1);
+                } catch (IOException e) {
+                    throw new UncheckedIOException(e);
+                }
+            }
+        }
+        throw new LoadException("copybook " + name + " not found under " + cpy);
+    }
+
+    private static String digest(List<byte[]> records) {
+        try {
+            MessageDigest sha = MessageDigest.getInstance("SHA-256");
+            records.forEach(sha::update);
+            return HexFormat.of().formatHex(sha.digest());
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+}

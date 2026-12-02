@@ -1,0 +1,156 @@
+package com.carddemo.dataloader;
+
+import static com.carddemo.dataloader.Column.Rule.DATE;
+import static com.carddemo.dataloader.Column.Rule.MONEY;
+import static com.carddemo.dataloader.Column.Rule.NUMBER;
+import static com.carddemo.dataloader.Column.Rule.PASSWORD;
+import static com.carddemo.dataloader.Column.Rule.TEXT;
+import static com.carddemo.dataloader.Column.key;
+import static com.carddemo.dataloader.Column.of;
+
+import com.carddemo.common.traceability.CobolSource;
+import com.carddemo.dataloader.Dataset.Kind;
+import com.carddemo.dataloader.Dataset.Table;
+import com.carddemo.dataloader.Dataset.Work;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Every sample dataset of {@code app/data} with the IDCAMS REPRO job that loads it into its VSAM cluster, mapped to the
+ * tables of {@code docs/migration/copybook-to-schema.md}. CVV ({@code CARD-CVV-CD}) is not mapped (d-cvv-storage =
+ * drop-cvv).
+ */
+@CobolSource(program = "ACCTFILE")
+@CobolSource(program = "CARDFILE")
+@CobolSource(program = "CUSTFILE")
+@CobolSource(program = "XREFFILE")
+@CobolSource(program = "TCATBALF")
+@CobolSource(program = "DISCGRP")
+@CobolSource(program = "TRANTYPE")
+@CobolSource(program = "TRANCATG")
+@CobolSource(program = "TRANFILE")
+@CobolSource(program = "DUSRSECJ")
+@CobolSource(program = "POSTTRAN")
+@CobolSource(program = "CBEXPORT")
+public final class Datasets {
+
+    private static final String E = "AWS.M2.CARDDEMO.";
+
+    public static final Table ACCOUNTS = new Table("account", "accounts", List.of(
+            key("acct_id", "ACCT-ID", NUMBER),
+            of("active_status", "ACCT-ACTIVE-STATUS", TEXT),
+            of("curr_bal", "ACCT-CURR-BAL", MONEY),
+            of("credit_limit", "ACCT-CREDIT-LIMIT", MONEY),
+            of("cash_credit_limit", "ACCT-CASH-CREDIT-LIMIT", MONEY),
+            of("open_date", "ACCT-OPEN-DATE", DATE),
+            of("expiration_date", "ACCT-EXPIRAION-DATE", DATE),
+            of("reissue_date", "ACCT-REISSUE-DATE", DATE),
+            of("curr_cyc_credit", "ACCT-CURR-CYC-CREDIT", MONEY),
+            of("curr_cyc_debit", "ACCT-CURR-CYC-DEBIT", MONEY),
+            of("addr_zip", "ACCT-ADDR-ZIP", TEXT),
+            of("group_id", "ACCT-GROUP-ID", TEXT)), Map.of());
+
+    public static final Table CUSTOMERS = new Table("account", "customers", List.of(
+            key("cust_id", "CUST-ID", NUMBER),
+            of("first_name", "CUST-FIRST-NAME", TEXT),
+            of("middle_name", "CUST-MIDDLE-NAME", TEXT),
+            of("last_name", "CUST-LAST-NAME", TEXT),
+            of("addr_line_1", "CUST-ADDR-LINE-1", TEXT),
+            of("addr_line_2", "CUST-ADDR-LINE-2", TEXT),
+            of("addr_line_3", "CUST-ADDR-LINE-3", TEXT),
+            of("addr_state_cd", "CUST-ADDR-STATE-CD", TEXT),
+            of("addr_country_cd", "CUST-ADDR-COUNTRY-CD", TEXT),
+            of("addr_zip", "CUST-ADDR-ZIP", TEXT),
+            of("phone_num_1", "CUST-PHONE-NUM-1", TEXT),
+            of("phone_num_2", "CUST-PHONE-NUM-2", TEXT),
+            of("ssn", "CUST-SSN", NUMBER),
+            of("govt_issued_id", "CUST-GOVT-ISSUED-ID", TEXT),
+            of("dob", "CUST-DOB-YYYY-MM-DD", DATE),
+            of("eft_account_id", "CUST-EFT-ACCOUNT-ID", TEXT),
+            of("pri_card_holder_ind", "CUST-PRI-CARD-HOLDER-IND", TEXT),
+            of("fico_credit_score", "CUST-FICO-CREDIT-SCORE", NUMBER)), Map.of());
+
+    public static final Table CARD_XREF = new Table("account", "card_xref", List.of(
+            key("card_num", "XREF-CARD-NUM", TEXT),
+            of("cust_id", "XREF-CUST-ID", NUMBER),
+            of("acct_id", "XREF-ACCT-ID", NUMBER)), Map.of());
+
+    public static final Table CARDS = new Table("card", "cards", List.of(
+            key("card_num", "CARD-NUM", TEXT),
+            of("acct_id", "CARD-ACCT-ID", NUMBER),
+            of("embossed_name", "CARD-EMBOSSED-NAME", TEXT),
+            of("expiration_date", "CARD-EXPIRAION-DATE", DATE),
+            of("active_status", "CARD-ACTIVE-STATUS", TEXT)), Map.of());
+
+    public static final Table TRANSACTIONS = new Table("transaction", "transactions", List.of(
+            key("tran_id", "TRAN-ID", TEXT)), Map.of());
+
+    public static final Table TRAN_CAT_BALANCES = new Table("transaction", "tran_cat_balances", List.of(
+            key("acct_id", "TRANCAT-ACCT-ID", NUMBER),
+            key("type_cd", "TRANCAT-TYPE-CD", TEXT),
+            key("cat_cd", "TRANCAT-CD", NUMBER),
+            of("balance", "TRAN-CAT-BAL", MONEY)), Map.of());
+
+    public static final Table DISCLOSURE_GROUPS = new Table("transaction", "disclosure_groups", List.of(
+            key("acct_group_id", "DIS-ACCT-GROUP-ID", TEXT),
+            key("type_cd", "DIS-TRAN-TYPE-CD", TEXT),
+            key("cat_cd", "DIS-TRAN-CAT-CD", NUMBER),
+            of("int_rate", "DIS-INT-RATE", MONEY)), Map.of());
+
+    public static final Table TRAN_TYPES = new Table("transaction", "tran_types", List.of(
+            key("type_cd", "TRAN-TYPE", TEXT),
+            of("description", "TRAN-TYPE-DESC", TEXT)), Map.of());
+
+    public static final Table TRAN_CATEGORIES = new Table("transaction", "tran_categories", List.of(
+            key("type_cd", "TRAN-TYPE-CD", TEXT),
+            key("cat_cd", "TRAN-CAT-CD", NUMBER),
+            of("description", "TRAN-CAT-TYPE-DESC", TEXT)), Map.of());
+
+    public static final Table USERS = new Table("auth", "users", List.of(
+            key("usr_id", "SEC-USR-ID", TEXT),
+            of("first_name", "SEC-USR-FNAME", TEXT),
+            of("last_name", "SEC-USR-LNAME", TEXT),
+            of("password_hash", "SEC-USR-PWD", PASSWORD),
+            of("usr_type", "SEC-USR-TYPE", TEXT)), Map.of("password_case_folded", Boolean.TRUE));
+
+    public static final Work DALYTRAN_WORK = new Work(E + "DALYTRAN.PS", List.of("DALYTRAN-ID"),
+            Map.of("dalytran_amt", "DALYTRAN-AMT"), Map.of());
+
+    public static final Work EXPORT_WORK = new Work(E + "EXPORT.DATA", List.of("EXPORT-REC-TYPE", "EXPORT-SEQUENCE-NUM"),
+            Map.of("exp_acct_curr_bal", "EXP-ACCT-CURR-BAL",
+                    "exp_acct_credit_limit", "EXP-ACCT-CREDIT-LIMIT",
+                    "exp_tran_amt", "EXP-TRAN-AMT"),
+            Map.of("C", "EXPORT-CUSTOMER-DATA",
+                    "A", "EXPORT-ACCOUNT-DATA",
+                    "X", "EXPORT-CARD-XREF-DATA",
+                    "T", "EXPORT-TRANSACTION-DATA",
+                    "D", "EXPORT-CARD-DATA"));
+
+    /** Load order: parents before children (reverse of the {@code --replace} clear order). */
+    public static final List<Dataset> ALL = List.of(
+            table(E + "ACCTDATA.PS", "acctdata.txt", "CVACT01Y", "ACCOUNT-RECORD", "ACCTFILE", ACCOUNTS),
+            new Dataset(E + "ACCDATA.PS", E + "ACCDATA.PS", null, "CVACT01Y", "ACCOUNT-RECORD", "ACCTFILE",
+                    Kind.ALIAS, ACCOUNTS, null),
+            table(E + "CUSTDATA.PS", "custdata.txt", "CVCUS01Y", "CUSTOMER-RECORD", "CUSTFILE", CUSTOMERS),
+            table(E + "CARDDATA.PS", "carddata.txt", "CVACT02Y", "CARD-RECORD", "CARDFILE", CARDS),
+            table(E + "CARDXREF.PS", "cardxref.txt", "CVACT03Y", "CARD-XREF-RECORD", "XREFFILE", CARD_XREF),
+            table(E + "TRANTYPE.PS", "trantype.txt", "CVTRA03Y", "TRAN-TYPE-RECORD", "TRANTYPE", TRAN_TYPES),
+            table(E + "TRANCATG.PS", "trancatg.txt", "CVTRA04Y", "TRAN-CAT-RECORD", "TRANCATG", TRAN_CATEGORIES),
+            table(E + "DISCGRP.PS", "discgrp.txt", "CVTRA02Y", "DIS-GROUP-RECORD", "DISCGRP", DISCLOSURE_GROUPS),
+            table(E + "TCATBALF.PS", "tcatbal.txt", "CVTRA01Y", "TRAN-CAT-BAL-RECORD", "TCATBALF", TRAN_CAT_BALANCES),
+            new Dataset(E + "DALYTRAN.PS.INIT", E + "DALYTRAN.PS.INIT", null, "CVTRA05Y", "TRAN-RECORD", "TRANFILE",
+                    Kind.NOT_DATA, TRANSACTIONS, null),
+            table(E + "USRSEC.PS", null, "CSUSR01Y", "SEC-USER-DATA", "DUSRSECJ", USERS),
+            new Dataset(E + "DALYTRAN.PS", E + "DALYTRAN.PS", "dailytran.txt", "CVTRA06Y", "DALYTRAN-RECORD",
+                    "POSTTRAN", Kind.WORK, null, DALYTRAN_WORK),
+            new Dataset(E + "EXPORT.DATA.PS", E + "EXPORT.DATA.PS", null, "CVEXPORT", "EXPORT-RECORD", "CBEXPORT",
+                    Kind.WORK, null, EXPORT_WORK));
+
+    private Datasets() {
+    }
+
+    private static Dataset table(String name, String asciiFile, String copybook, String record, String job,
+                                 Table table) {
+        return new Dataset(name, name, asciiFile, copybook, record, job, Kind.TABLE, table, null);
+    }
+}

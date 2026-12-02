@@ -1,0 +1,134 @@
+package com.carddemo.dataloader;
+
+import com.carddemo.common.traceability.CobolSource;
+import java.io.IOException;
+import java.io.PrintStream;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.sql.DriverManager;
+import java.util.List;
+import java.util.Locale;
+import java.util.function.Function;
+
+/**
+ * {@code java -jar data-loader.jar [--source=EBCDIC|ASCII] [--replace] [--sample-users] ...}: the IDCAMS REPRO load
+ * jobs as one command. Exit codes follow the JCL condition codes: 0 loaded and reconciled, 8 reconciliation mismatch,
+ * 12 load stopped (nothing committed), 16 usage error.
+ */
+@CobolSource(program = "ACCTFILE")
+@CobolSource(program = "CARDFILE")
+@CobolSource(program = "CUSTFILE")
+@CobolSource(program = "XREFFILE")
+@CobolSource(program = "TCATBALF")
+@CobolSource(program = "DISCGRP")
+@CobolSource(program = "TRANTYPE")
+@CobolSource(program = "TRANCATG")
+@CobolSource(program = "TRANFILE")
+@CobolSource(program = "DUSRSECJ")
+public final class DataLoaderCli {
+
+    static final int OK = 0;
+    static final int MISMATCH = 8;
+    static final int LOAD_FAILED = 12;
+    static final int USAGE = 16;
+
+    static final String USAGE_TEXT = """
+            usage: data-loader [options]
+              --source=EBCDIC|ASCII   copy of app/data to load (default EBCDIC, the complete set)
+              --data-dir=PATH         app/data directory (default: found from the working directory)
+              --jdbc-url=URL          default $CARDDEMO_DB_URL or jdbc:postgresql://localhost:5432/carddemo
+              --secrets-dir=PATH      read <PATH>/<service>/spring.datasource.password (the compose secrets volume);
+                                      otherwise <SERVICE>_DB_PASSWORD, e.g. ACCOUNT_DB_PASSWORD
+              --replace               clear every target table children-first, then load
+              --sample-users          also load USRSEC into auth.users (local only: well-known demo passwords)
+            Each schema is written as its own role, carddemo_<service> (override with <SERVICE>_DB_USER).
+            """;
+
+    private DataLoaderCli() {
+    }
+
+    public static void main(String[] args) {
+        System.exit(run(args, System.getenv()::get, System.out, System.err));
+    }
+
+    static int run(String[] args, Function<String, String> env, PrintStream out, PrintStream err) {
+        SourceFormat format = SourceFormat.EBCDIC;
+        Path dataDir = null;
+        String url = env.apply("CARDDEMO_DB_URL");
+        Path secrets = null;
+        boolean replace = false;
+        boolean sampleUsers = false;
+        try {
+            for (String arg : args) {
+                String value = arg.contains("=") ? arg.substring(arg.indexOf('=') + 1) : null;
+                switch (arg.contains("=") ? arg.substring(0, arg.indexOf('=')) : arg) {
+                    case "--source" -> format = SourceFormat.valueOf(value.toUpperCase(Locale.ROOT));
+                    case "--data-dir" -> dataDir = Path.of(value);
+                    case "--jdbc-url" -> url = value;
+                    case "--secrets-dir" -> secrets = Path.of(value);
+                    case "--replace" -> replace = true;
+                    case "--sample-users" -> sampleUsers = true;
+                    case "--help", "-h" -> {
+                        out.print(USAGE_TEXT);
+                        return OK;
+                    }
+                    default -> throw new IllegalArgumentException("unknown option " + arg);
+                }
+            }
+            if (dataDir == null) {
+                dataDir = findDataDir(Path.of("").toAbsolutePath());
+            }
+        } catch (IllegalArgumentException | NullPointerException e) {
+            err.println("data-loader: " + (e.getMessage() == null ? "bad option value" : e.getMessage()));
+            err.print(USAGE_TEXT);
+            return USAGE;
+        }
+        String jdbcUrl = url == null ? "jdbc:postgresql://localhost:5432/carddemo" : url;
+        Path secretsDir = secrets;
+        DataLoader.Connections connections = schema -> DriverManager.getConnection(jdbcUrl,
+                userFor(schema, env), passwordFor(schema, env, secretsDir));
+        DataLoader.Options options = new DataLoader.Options(dataDir, format, replace, sampleUsers);
+        try {
+            List<DatasetReport> reports = new DataLoader(options, connections).run();
+            ReconciliationReport.print(reports, format, out);
+            return ReconciliationReport.allOk(reports) ? OK : MISMATCH;
+        } catch (LoadException | UncheckedIOException e) {
+            err.println("data-loader: load stopped, nothing committed: " + e.getMessage());
+            return LOAD_FAILED;
+        }
+    }
+
+    static String userFor(String schema, Function<String, String> env) {
+        String user = env.apply(schema.toUpperCase(Locale.ROOT) + "_DB_USER");
+        return user == null || user.isBlank() ? "carddemo_" + schema : user;
+    }
+
+    static String passwordFor(String schema, Function<String, String> env, Path secretsDir) {
+        if (secretsDir != null) {
+            try {
+                return Files.readString(secretsDir.resolve(schema).resolve("spring.datasource.password"),
+                        StandardCharsets.UTF_8).strip();
+            } catch (IOException e) {
+                throw new LoadException("cannot read the " + schema + " password from " + secretsDir, e);
+            }
+        }
+        String password = env.apply(schema.toUpperCase(Locale.ROOT) + "_DB_PASSWORD");
+        if (password == null || password.isEmpty()) {
+            throw new LoadException("no password for role carddemo_" + schema + ": set "
+                    + schema.toUpperCase(Locale.ROOT) + "_DB_PASSWORD or --secrets-dir");
+        }
+        return password;
+    }
+
+    static Path findDataDir(Path start) {
+        for (Path dir = start; dir != null; dir = dir.getParent()) {
+            Path candidate = dir.resolve("app/data");
+            if (Files.isDirectory(candidate.resolve("EBCDIC"))) {
+                return candidate;
+            }
+        }
+        throw new IllegalArgumentException("app/data not found above " + start + "; pass --data-dir");
+    }
+}
