@@ -4,6 +4,7 @@ React 18 + TypeScript + Vite SPA, one screen per BMS mapset (ADR-0003, architect
 
 ```sh
 npm ci
+npx playwright install chromium   # once, for npm run e2e
 npm run dev          # http://127.0.0.1:5173, proxies /api/v1/** to the services on 127.0.0.1 (api-routes.json)
 npm run lint && npm run typecheck && npm test && npm run build
 npm run e2e          # Playwright smoke against the Vite dev server
