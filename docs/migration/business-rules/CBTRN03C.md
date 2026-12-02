@@ -1,8 +1,54 @@
 # CBTRN03C business rules
 
+Batch transaction detail report (TRANREPT job). Reads the transaction file in file order (the JCL SORT keeps only
+`TRAN-PROC-DT` between `PARM-START-DATE` `2022-01-01` and `PARM-END-DATE` `2022-07-06`, `app/jcl/TRANREPT.jcl:43-48`),
+filters again on the DATEPARM window, enriches each row from XREF, TRANTYPE and TRANCATG, and writes a 133-byte report with
+page, account and grand totals (layout `app/cpy/CVTRA07Y.cpy`).
+
 ## Business rules
 
-_Not written yet._
+| Paragraph | Rule | Source |
+|---|---|---|
+| (entry) | DISPLAY start; open TRANFILE (sequential), REPTFILE output, CARDXREF / TRANTYPE / TRANCATG (KSDS random, L33-49), DATEPARM; read the date window. | L160-168 |
+| (entry) | Loop: read next; window test `TRAN-PROC-TS(1:10) >= WS-START-DATE AND <= WS-END-DATE` (text compare of `X(10)`). Out of range: `NEXT SENTENCE`, which leaves the PERFORM at the period after END-PERFORM, **ending the report** at the first out-of-range record (prior-work-lessons L20). | L170-178 |
+| (entry) | In range: DISPLAY record; card changed: write account totals (not before the first card), look up XREF by card. Look up TRANTYPE by type and TRANCATG by type + category; write the detail. | L179-196 |
+| (entry) | At EOF: DISPLAY `TRAN-AMT` and `WS-PAGE-TOTAL`, **add the last record's TRAN-AMT again** to page and account totals, write page totals and grand totals. Last card's account total is never written. | L197-204 |
+| (entry) | Close all six files, DISPLAY end, GOBACK (RC 0). | L208-217 |
+| 0550-DATEPARM-READ | READ one record: start `X(10)`, filler, end `X(10)` (L122-125). `00` DISPLAY `Reporting from ` start ` to ` end; `10` (empty) sets EOF so no report lines are produced; other `ERROR READING DATEPARM FILE`, abend. | L220-244 |
+| 1000-TRANFILE-GET-NEXT | READ; `10` EOF; other `ERROR READING TRANSACTION FILE`, abend. | L248-272 |
+| 1100-WRITE-TRANSACTION-REPORT | First detail: report dates set, headers written. If `MOD(WS-LINE-COUNTER, 20) = 0` (page size 20, L131-132): page totals then headers. Add TRAN-AMT to page and account totals; write detail. | L274-290 |
+| 1110-WRITE-PAGE-TOTALS | Write page total (`+ZZZ,ZZZ,ZZZ.ZZ`), add it to grand total, zero page total, write header-2 line; line counter + 2. | L293-304 |
+| 1120-WRITE-ACCOUNT-TOTALS | Write account total, zero it, write header-2; line counter + 2. | L306-316 |
+| 1110-WRITE-GRAND-TOTALS | Write grand total. | L318-322 |
+| 1120-WRITE-HEADERS | Report-name header, blank line, header-1, header-2; line counter + 4. | L324-341 |
+| 1111-WRITE-REPORT-REC | WRITE; non-`00` `ERROR WRITING REPTFILE`, abend. | L343-359 |
+| 1120-WRITE-DETAIL | Detail: tran id, XREF account id, type code + description, category code + description, source, amount (`-ZZZ,ZZZ,ZZZ.ZZ`); line counter + 1. | L361-374 |
+| 0000-TRANFILE-OPEN | error `ERROR OPENING TRANFILE`, abend. | L376-392 |
+| 0100-REPTFILE-OPEN | error `ERROR OPENING REPTFILE`, abend. | L394-410 |
+| 0200-CARDXREF-OPEN | error `ERROR OPENING CROSS REF FILE`, abend. | L412-428 |
+| 0300-TRANTYPE-OPEN | error `ERROR OPENING TRANSACTION TYPE FILE`, abend. | L430-446 |
+| 0400-TRANCATG-OPEN | error `ERROR OPENING TRANSACTION CATG FILE`, abend. | L448-464 |
+| 0500-DATEPARM-OPEN | error `ERROR OPENING DATE PARM FILE`, abend. | L466-482 |
+| 1500-A-LOOKUP-XREF | INVALID KEY: `INVALID CARD NUMBER : ` card, status 23, abend. | L484-492 |
+| 1500-B-LOOKUP-TRANTYPE | INVALID KEY: `INVALID TRANSACTION TYPE : ` type, status 23, abend. | L494-502 |
+| 1500-C-LOOKUP-TRANCATG | INVALID KEY: `INVALID TRAN CATG KEY : ` key, status 23, abend. | L504-512 |
+| 9000-TRANFILE-CLOSE | error `ERROR CLOSING POSTED TRANSACTION FILE`, abend. | L514-530 |
+| 9100-REPTFILE-CLOSE | error `ERROR CLOSING REPORT FILE`, abend. | L532-549 |
+| 9200-CARDXREF-CLOSE | error `ERROR CLOSING CROSS REF FILE`, abend. | L551-567 |
+| 9300-TRANTYPE-CLOSE | error `ERROR CLOSING TRANSACTION TYPE FILE`, abend. | L569-585 |
+| 9400-TRANCATG-CLOSE | error `ERROR CLOSING TRANSACTION CATG FILE`, abend. | L587-603 |
+| 9500-DATEPARM-CLOSE | error `ERROR CLOSING DATE PARM FILE`, abend. | L605-621 |
+| 9999-ABEND-PROGRAM | `ABENDING PROGRAM`, `CEE3ABD` ABCODE 999 TIMING 0. | L626-630 |
+| 9910-DISPLAY-IO-STATUS | `FILE STATUS IS: NNNN`. | L633-646 |
+
+## Arithmetic
+
+- Page, account and grand totals are `S9(09)V99` (L134-136); ADDs have no ON SIZE ERROR, so totals of 1,000,000,000.00 or more lose the high-order digit. Amounts are exact (no rounding).
+- Page break is tested only before a detail line, with the counter advanced by 1 (detail), 2 (totals) or 4 (headers); pages therefore break whenever the counter lands on a multiple of 20, not every 20 details.
+
+## Residual risks (keep for parity, prior-work-lessons L20)
+
+- Report ends at the first out-of-range record; last amount counted twice; last card's account total missing; `S9(09)V99` truncation.
 
 <!-- BEGIN GENERATED SOURCE FACTS: do not edit below this line -->
 
