@@ -176,7 +176,17 @@ class CopybookSchemaCheckTest(unittest.TestCase):
         path.unlink()
         self.edit("app/cpy/CVTRA03Y.cpy", "           05  TRAN-TYPE-DESC                          PIC X(50).",
                   "           05  TRAN-TYPE-DESC PICTURE IS X(50).\n           05  TRAN-TYPE-NEW PICTURE X(01).")
-        self.assertTrue(any("TRAN-TYPE-NEW" in e for e in self.errors()), self.errors())
+        errors = self.errors()
+        self.assertTrue(any("TRAN-TYPE-NEW" in e for e in errors), errors)
+        self.assertTrue(any("PIC fields ['TRAN-TYPE', 'TRAN-TYPE-DESC', 'TRAN-TYPE-NEW'" in e for e in errors), errors)
+
+    def test_quoted_names_and_collation_spacing(self):
+        path = self.tmp / MIGRATIONS.format("transaction") / "V10__eight.sql"
+        path.write_text('ALTER TABLE tran_types ADD COLUMN "Version" BIGINT;\n')
+        self.assertTrue(any("not modelled" in e or "undocumented" in e.lower() for e in self.errors()), self.errors())
+        path.write_text('DROP TABLE tran_types; CREATE TABLE tran_types (type_cd VARCHAR(2) COLLATE\n  "C",'
+                        " description VARCHAR(50), PRIMARY KEY(type_cd));\n")
+        self.assertEqual([], self.errors())
 
     def test_value_literal_is_not_usage(self):
         self.edit("app/cpy/CVTRA03Y.cpy", "TRAN-TYPE-DESC                          PIC X(50).",

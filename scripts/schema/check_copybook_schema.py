@@ -79,7 +79,8 @@ def sql_statements(text):
             return "$$ TABLE $$" if re.search(r"\b(CREATE|ALTER|DROP)\b[^;]*?\bTABLE\b", token, re.I) else "$$"
         return "''" if token.startswith("'") else " "
     text = re.sub(r"'(?:[^']|'')*'|--[^\n]*|/\*.*?\*/|\$(\w*)\$.*?\$\1\$", blank, text, flags=re.S)
-    text = re.sub(r'(?<!COLLATE )"(\w+)"', r"\1", text, flags=re.I)
+    text = re.sub(r'(COLLATE\s+)?"([a-z_][a-z0-9_]*)"', lambda m: m.group(0) if m.group(1) or not m.group(2).islower() else m.group(2),
+                  text, flags=re.I)
     return [st for st in (" ".join(x.split()) for x in text.split(";")) if st]
 
 
