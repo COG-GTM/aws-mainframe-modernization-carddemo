@@ -1,0 +1,23 @@
+--- app/cbl/CBIMPORT.cbl
++++ app/cbl/CBIMPORT.cbl (golden-set key shim)
+@@ -37,7 +37,7 @@
+            SELECT EXPORT-INPUT ASSIGN TO EXPFILE
+                ORGANIZATION IS INDEXED
+                ACCESS MODE IS SEQUENTIAL
+-               RECORD KEY IS EXPORT-SEQUENCE-NUM
++               RECORD KEY IS EXPORT-KEY-SHIM
+                FILE STATUS IS WS-EXPORT-STATUS.
+                
+            SELECT CUSTOMER-OUTPUT ASSIGN TO CUSTOUT
+@@ -76,7 +76,10 @@
+        FD  EXPORT-INPUT
+            RECORDING MODE IS F
+            RECORD CONTAINS 500 CHARACTERS.
+-       01  EXPORT-INPUT-RECORD                        PIC X(500).
++       01  EXPORT-INPUT-RECORD.
++           05  FILLER                                  PIC X(27).
++           05  EXPORT-KEY-SHIM                         PIC X(4).
++           05  FILLER                                  PIC X(469).
+ 
+        FD  CUSTOMER-OUTPUT
+            RECORDING MODE IS F

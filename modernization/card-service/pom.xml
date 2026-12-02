@@ -48,6 +48,13 @@
       <scope>runtime</scope>
     </dependency>
     <dependency>
+      <!-- s4.6: /internal/v1 bulk loads for batch-service (BulkLoadEndpoint, the s3.3 conversion rules) -->
+      <groupId>com.carddemo</groupId>
+      <artifactId>data-loader</artifactId>
+      <version>${project.version}</version>
+      <classifier>lib</classifier>
+    </dependency>
+    <dependency>
       <groupId>org.springdoc</groupId>
       <artifactId>springdoc-openapi-starter-webmvc-api</artifactId>
     </dependency>

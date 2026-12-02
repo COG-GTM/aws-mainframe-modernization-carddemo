@@ -298,12 +298,13 @@ Primary key `(job_instance_id, record_seq)`, FK to the rejected `dalytran_input`
 |---|---|
 | `account.account_postings` | POSTTRAN account deltas, one per posted TRAN-ID: the idempotency rows of account-service `POST /internal/v1/postings` (s4.3, below) |
 | `transaction.posting_outbox` | POSTTRAN postings, one per TRAN-ID: idempotency rows and TransactionPosted outbox of transaction-service `POST /internal/v1/postings` (s4.3, below) |
-| `batch.dalytran_staging` | One row per data-loader staging of DALYTRAN.PS: staging job instance, `loaded_at`, the `code_page` DALYREJS takes, and the POSTTRAN instance that claimed it with `posted_at` once it completed (s4.3, `V7__batch_dalytran_staging_runs.sql`); emptied by `data-loader --replace` |
+| `batch.dalytran_staging` | One row per data-loader staging of DALYTRAN.PS: staging job instance, `loaded_at`, the `code_page` DALYREJS takes, and the POSTTRAN instance that claimed it with `posted_at` once it completed (s4.3, `V8__batch_dalytran_staging_runs.sql`); emptied by `data-loader --replace` |
 | `batch.gdg_base` | GDG base definitions from DEFGDGB/DEFGDGD/DALYREJS `DEFINE GENERATIONDATAGROUP` (s4.1) |
 | `batch.dataset_generation` | GDG generation catalog (s4.1) |
 | `batch.dataset_generation_use` | GDG (0)/(-n) references resolved per job instance (s4.1) |
 | `account.interest_cycles` | CBACT04C `1050-UPDATE-ACCOUNT` applied once per account and PARM-DATE month via `POST /internal/v1/interest-cycles` (s4.4, `V4__account_interest_cycles.sql`); emptied by `data-loader --replace` with `account.accounts` |
 | `batch.work_dataset_record` | TRXFL and EXPORT.DATA work datasets kept as raw records (s4.1, architecture.md §5.1) |
+| `batch.batch_window` | CLOSEFIL/OPENFIL batch window: one row per job instance naming the CICS files it holds closed (s4.6, architecture.md §8) |
 | `account.load_source_form` | Source forms the account columns cannot hold, for the s3.4 unloader (below) |
 | `auth.load_source_form` | Source forms the auth columns cannot hold, for the s3.4 unloader (below) |
 | `batch.load_source_form` | Source forms the batch columns cannot hold, for the s3.4 unloader (below) |

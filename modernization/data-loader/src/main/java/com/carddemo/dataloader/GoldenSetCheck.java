@@ -8,6 +8,7 @@ import com.carddemo.common.cobol.record.FixedLengthFile;
 import com.carddemo.common.cobol.record.LineSequentialFile;
 import com.carddemo.common.cobol.record.RecordCodec;
 import com.carddemo.common.cobol.record.RecordLayout;
+import com.carddemo.common.cobol.record.ViewSelector;
 import com.carddemo.common.traceability.NoCobolSource;
 import java.io.IOException;
 import java.io.PrintStream;
@@ -124,9 +125,15 @@ public final class GoldenSetCheck {
         if (data >= 0 && procedure > data) {
             source = source.substring(source.lastIndexOf('\n', data) + 1, source.lastIndexOf('\n', procedure) + 1);
         }
+        // a dataset with REDEFINES views (EXPORT.DATA.PS) decodes each record in its view, as the loader does
+        Map<String, String> views = Datasets.ALL.stream()
+                .filter(d -> d.name().equals(output.dataset()) && d.work() != null && !d.work().views().isEmpty())
+                .map(d -> d.work().views()).findFirst().orElse(Map.of());
         Map<String, RecordCodec> codecs = new LinkedHashMap<>();
         for (String record : output.records()) {
-            codecs.put(record, RecordCodec.of(CopybookParser.parse(source, record), CodePage.ASCII));
+            RecordCodec codec = RecordCodec.of(CopybookParser.parse(source, record), CodePage.ASCII);
+            codecs.put(record, views.isEmpty() ? codec
+                    : codec.withViews(ViewSelector.byField(DataLoader.VIEW_FIELD, views)));
         }
         return codecs;
     }
@@ -236,11 +243,13 @@ public final class GoldenSetCheck {
             return;
         }
         byte[] want = expected.clone();
+        // a row on a REDEFINES view (EXP-CARD-CVV-CD of EXPORT-CARD-DATA) applies to the records in that view
+        Set<String> view = RoundTripCheck.view(codec, expected);
         for (ReviewedException exception : ReviewedException.all()) {
             if (!exception.dataset().equals(output.dataset()) || !exception.record().equals(codec.layout().name())) {
                 continue;
             }
-            FieldLayout field = exception.locate(codec, Set.of());
+            FieldLayout field = exception.locate(codec, view);
             if (field == null) {
                 continue;
             }

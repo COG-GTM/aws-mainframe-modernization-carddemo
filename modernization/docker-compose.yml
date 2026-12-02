@@ -30,6 +30,7 @@ services:
       BATCH_DB_PASSWORD: ${BATCH_DB_PASSWORD:-}
       # Service-to-service auth (ADR-0008 / architecture §10): random when unset, as above.
       AUTH_SIGNING_KEY: ${AUTH_SIGNING_KEY:-}
+      AUTH_CLIENT_SECRET: ${AUTH_CLIENT_SECRET:-}
       ACCOUNT_CLIENT_SECRET: ${ACCOUNT_CLIENT_SECRET:-}
       CARD_CLIENT_SECRET: ${CARD_CLIENT_SECRET:-}
       TRANSACTION_CLIENT_SECRET: ${TRANSACTION_CLIENT_SECRET:-}
@@ -61,6 +62,9 @@ services:
         MAVEN_MIRROR_URL: ${MAVEN_MIRROR_URL:-}
     environment:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/carddemo
+      CARDDEMO_BATCH_WINDOW_URL: http://batch-service:8085
+      # its own token endpoint: the batch-window poll carries an auth-service token
+      CARDDEMO_INTERNALAUTH_TOKENURI: http://localhost:8081/oauth2/token
     volumes:
       - type: volume
         source: carddemo-secrets
@@ -87,6 +91,8 @@ services:
         MAVEN_MIRROR_URL: ${MAVEN_MIRROR_URL:-}
     environment:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/carddemo
+      CARDDEMO_COPYBOOK_DIR: /opt/carddemo/app/cpy
+      CARDDEMO_BATCH_WINDOW_URL: http://batch-service:8085
       CARDDEMO_INTERNALAUTH_JWKSURI: http://auth-service:8081/.well-known/jwks.json
       CARDDEMO_INTERNALAUTH_TOKENURI: http://auth-service:8081/oauth2/token
     volumes:
@@ -96,6 +102,11 @@ services:
         read_only: true
         volume:
           subpath: account
+      # s4.6: record layouts of the /internal/v1 bulk loads
+      - type: bind
+        source: ../app/cpy
+        target: /opt/carddemo/app/cpy
+        read_only: true
     ports:
       - "127.0.0.1:${ACCOUNT_SERVICE_PORT:-8082}:8082"
     healthcheck:
@@ -115,6 +126,7 @@ services:
         MAVEN_MIRROR_URL: ${MAVEN_MIRROR_URL:-}
     environment:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/carddemo
+      CARDDEMO_COPYBOOK_DIR: /opt/carddemo/app/cpy
       CARDDEMO_INTERNALAUTH_JWKSURI: http://auth-service:8081/.well-known/jwks.json
       CARDDEMO_INTERNALAUTH_TOKENURI: http://auth-service:8081/oauth2/token
     volumes:
@@ -124,6 +136,11 @@ services:
         read_only: true
         volume:
           subpath: card
+      # s4.6: record layouts of the /internal/v1 bulk loads
+      - type: bind
+        source: ../app/cpy
+        target: /opt/carddemo/app/cpy
+        read_only: true
     ports:
       - "127.0.0.1:${CARD_SERVICE_PORT:-8083}:8083"
     healthcheck:
@@ -143,6 +160,8 @@ services:
         MAVEN_MIRROR_URL: ${MAVEN_MIRROR_URL:-}
     environment:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/carddemo
+      CARDDEMO_COPYBOOK_DIR: /opt/carddemo/app/cpy
+      CARDDEMO_BATCH_WINDOW_URL: http://batch-service:8085
       CARDDEMO_INTERNALAUTH_JWKSURI: http://auth-service:8081/.well-known/jwks.json
       CARDDEMO_INTERNALAUTH_TOKENURI: http://auth-service:8081/oauth2/token
     volumes:
@@ -152,6 +171,11 @@ services:
         read_only: true
         volume:
           subpath: transaction
+      # s4.6: record layouts of the /internal/v1 bulk loads
+      - type: bind
+        source: ../app/cpy
+        target: /opt/carddemo/app/cpy
+        read_only: true
     ports:
       - "127.0.0.1:${TRANSACTION_SERVICE_PORT:-8084}:8084"
     healthcheck:
@@ -175,6 +199,8 @@ services:
       CARDDEMO_INTERNALAUTH_TOKENURI: http://auth-service:8081/oauth2/token
       CARDDEMO_BATCH_DATASETS_ROOT: /var/lib/carddemo/datasets
       CARDDEMO_BATCH_ACCOUNTSERVICEURL: http://account-service:8082
+      # s4.6: COMBTRAN, CBIMPORT and TRANBKP write these services' tables through their /internal/v1 bulk loads
+      CARDDEMO_BATCH_CARDSERVICEURL: http://card-service:8083
       CARDDEMO_BATCH_TRANSACTIONSERVICEURL: http://transaction-service:8084
     volumes:
       - type: volume

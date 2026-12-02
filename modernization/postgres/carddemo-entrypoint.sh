@@ -44,14 +44,14 @@ if [ -n "${AUTH_SIGNING_KEY:-}" ]; then
 elif [ ! -s "$dir/auth/carddemo.auth.signing-key" ]; then
   openssl genpkey -quiet -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out "$dir/auth/carddemo.auth.signing-key"
 fi
-for svc in account card transaction batch; do
+for svc in auth account card transaction batch; do
   var="$(echo "$svc" | tr '[:lower:]' '[:upper:]')_CLIENT_SECRET"
   eval "value=\${$var:-}"
   write_app_secret "$dir/auth/carddemo.auth.clients.$svc.secret" "$value"
   mkdir -p "$dir/$svc"
   cp "$dir/auth/carddemo.auth.clients.$svc.secret" "$dir/$svc/carddemo.internal-auth.client-secret"
 done
-unset AUTH_SIGNING_KEY ACCOUNT_CLIENT_SECRET CARD_CLIENT_SECRET TRANSACTION_CLIENT_SECRET BATCH_CLIENT_SECRET
+unset AUTH_SIGNING_KEY AUTH_CLIENT_SECRET ACCOUNT_CLIENT_SECRET CARD_CLIENT_SECRET TRANSACTION_CLIENT_SECRET BATCH_CLIENT_SECRET
 
 write_secret "$dir/postgres/password" "${POSTGRES_PASSWORD:-}"
 chown -R postgres:postgres "$dir/postgres"

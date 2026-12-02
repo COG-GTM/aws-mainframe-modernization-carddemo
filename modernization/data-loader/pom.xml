@@ -50,6 +50,22 @@
     <finalName>data-loader</finalName>
     <plugins>
       <plugin>
+        <!-- data-loader-lib.jar: the plain classes, for batch-service (TableAppender); the main jar stays the CLI -->
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-jar-plugin</artifactId>
+        <executions>
+          <execution>
+            <id>lib</id>
+            <goals>
+              <goal>jar</goal>
+            </goals>
+            <configuration>
+              <classifier>lib</classifier>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+      <plugin>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-maven-plugin</artifactId>
         <configuration>

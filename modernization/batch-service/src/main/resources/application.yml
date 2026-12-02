@@ -35,6 +35,9 @@ carddemo:
   batch:
     # ADR-0010: datasets and GDG generations (files), cataloged in batch.dataset_generation.
     datasets-root: ${CARDDEMO_BATCH_DATASETS_ROOT:${java.io.tmpdir}/carddemo/datasets}
+    # COMBTRAN, CBIMPORT and TRANBKP write other services' tables only through their /internal/v1 bulk loads.
+    card-service-url: ${CARDDEMO_BATCH_CARDSERVICEURL:http://localhost:8083}
+    transaction-service-url: ${CARDDEMO_BATCH_TRANSACTIONSERVICEURL:http://localhost:8084}
 
 server:
   port: 8085

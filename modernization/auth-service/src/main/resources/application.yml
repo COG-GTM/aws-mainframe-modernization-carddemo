@@ -46,3 +46,10 @@ springdoc:
   allowed-locales: en-US
   api-docs:
     path: /v3/api-docs
+
+carddemo:
+  # s4.6: CLOSEFIL/OPENFIL batch window (architecture.md §8). Blank url (local runs without batch-service): no check.
+  batch-window:
+    url: ${CARDDEMO_BATCH_WINDOW_URL:}
+    # COSGN00C reads USRSEC: sign-on answers 503 NOTOPEN while CLOSEFIL holds it closed
+    files: USRSEC
