@@ -160,7 +160,11 @@ public final class DataLoaderCli {
             java.util.Set<Path> unreadable = new java.util.HashSet<>();
             try (java.util.stream.Stream<Path> files = Files.list(
                     options.dataDir().resolve(options.format().directory()))) {
-                for (Path f : files.filter(Files::isRegularFile).toList()) {
+                java.util.Set<Path> unloadedNames = new DataUnloader(options, connections).selected().stream()
+                        .map(d -> Path.of(d.file(options.format())).getFileName())
+                        .collect(java.util.stream.Collectors.toSet());
+                for (Path f : files.filter(f -> unloadedNames.contains(f.getFileName()))
+                        .filter(Files::isRegularFile).toList()) {
                     try {
                         sources.put(f.getFileName(), Files.readAllBytes(f));
                     } catch (IOException e) {
