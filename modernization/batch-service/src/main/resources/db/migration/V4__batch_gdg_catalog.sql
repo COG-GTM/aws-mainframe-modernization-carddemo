@@ -32,6 +32,14 @@ CREATE TABLE dataset_generation (
 CREATE UNIQUE INDEX dataset_generation_instance_un ON dataset_generation (base, job_instance_id)
     WHERE status <> 'ROLLED_OFF';
 
+-- (0)/(-n) input references resolved for a job instance: a restart reads the generation its first execution read.
+CREATE TABLE dataset_generation_use (
+    job_instance_id BIGINT      NOT NULL REFERENCES batch_job_instance (job_instance_id),
+    reference       VARCHAR(50) NOT NULL,
+    generation_id   BIGINT      NOT NULL REFERENCES dataset_generation (id),
+    CONSTRAINT dataset_generation_use_pk PRIMARY KEY (job_instance_id, reference)
+);
+
 -- Batch-owned work datasets (TRXFL, EXPORT.DATA): IDCAMS DELETE/DEFINE = delete rows, REPRO = insert in order.
 CREATE TABLE work_dataset_record (
     dataset    VARCHAR(44) NOT NULL,

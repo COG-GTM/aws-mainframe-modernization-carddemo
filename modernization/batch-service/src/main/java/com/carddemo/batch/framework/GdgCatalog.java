@@ -83,9 +83,13 @@ public class GdgCatalog {
         });
     }
 
-    /** Catalogs a pending generation and rolls off the oldest cataloged generations beyond the base's LIMIT. */
+    /**
+     * Catalogs a pending generation and rolls off the oldest cataloged generations beyond the base's LIMIT. SCRATCH
+     * deletes their files only after the catalog change commits, so a rollback never leaves a row without its file.
+     */
     public Generation catalog(Generation generation) {
-        return tx.execute(status -> {
+        List<Path> scratched = new java.util.ArrayList<>();
+        Generation cataloged = tx.execute(status -> {
             jdbc.queryForObject("select name from batch.gdg_base where name = ? for update", String.class,
                     generation.base());
             jdbc.update("update batch.dataset_generation set status = 'CATALOGED', cataloged_at = now() "
@@ -99,14 +103,15 @@ public class GdgCatalog {
             for (Generation old : expired) {
                 jdbc.update("update batch.dataset_generation set status = 'ROLLED_OFF' where id = ?", old.id());
                 if (scratch) {
-                    delete(old.path());
+                    scratched.add(old.path());
                 }
                 log.info("GDG {} rolled off (LIMIT reached, {})", old.dsn(), scratch ? "SCRATCH" : "NOSCRATCH");
             }
-            Generation cataloged = byId(generation.id());
-            log.info("GDG {} cataloged", cataloged.dsn());
-            return cataloged;
+            return byId(generation.id());
         });
+        scratched.forEach(GdgCatalog::delete);
+        log.info("GDG {} cataloged", cataloged.dsn());
+        return cataloged;
     }
 
     /** {@code base(0)}, {@code base(-1)}, ...: the cataloged generation {@code -relative} steps back from the newest. */
@@ -126,7 +131,11 @@ public class GdgCatalog {
                 .stream().findFirst();
     }
 
-    /** Resolves {@code BASE(0|-n|+1)} to its file. */
+    /**
+     * Resolves {@code BASE(0|-n|+1)} to its file. {@code (0)}/{@code (-n)} are resolved once per job instance and the
+     * absolute generation is recorded in {@code batch.dataset_generation_use}, so a restart reads the same generation
+     * its first execution started on, even if newer generations were cataloged in between.
+     */
     public Path resolveReference(String reference, long jobInstanceId) {
         Matcher m = RELATIVE.matcher(reference);
         if (!m.matches()) {
@@ -134,9 +143,28 @@ public class GdgCatalog {
         }
         String base = m.group(1);
         String rel = m.group(2);
-        Optional<Generation> generation = rel.equals("+1") ? ownGeneration(base, jobInstanceId)
-                : resolve(base, Integer.parseInt(rel));
-        return generation.orElseThrow(() -> new IllegalStateException(reference + " does not exist")).path();
+        if (rel.equals("+1")) {
+            return ownGeneration(base, jobInstanceId)
+                    .orElseThrow(() -> new IllegalStateException(reference + " does not exist")).path();
+        }
+        Generation generation = tx.execute(status -> {
+            List<Generation> pinned = jdbc.query("select " + COLUMNS + " from batch.dataset_generation_use u "
+                    + "join batch.dataset_generation g on g.id = u.generation_id "
+                    + "where u.job_instance_id = ? and u.reference = ?", ROW, jobInstanceId, reference);
+            if (!pinned.isEmpty()) {
+                return pinned.get(0);
+            }
+            Generation resolved = resolve(base, Integer.parseInt(rel))
+                    .orElseThrow(() -> new IllegalStateException(reference + " does not exist"));
+            jdbc.update("insert into batch.dataset_generation_use (job_instance_id, reference, generation_id) "
+                    + "values (?, ?, ?)", jobInstanceId, reference, resolved.id());
+            return resolved;
+        });
+        if (generation.status() == Generation.Status.ROLLED_OFF) {
+            throw new IllegalStateException(reference + " resolved to " + generation.dsn()
+                    + " for this job instance, which has since rolled off");
+        }
+        return generation.path();
     }
 
     public List<Generation> generations(String base) {

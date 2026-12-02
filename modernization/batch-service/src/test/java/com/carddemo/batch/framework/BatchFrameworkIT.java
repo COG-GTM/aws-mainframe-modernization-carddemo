@@ -81,9 +81,9 @@ class BatchFrameworkIT {
         JobExecution execution = result.execution();
         assertThat(execution.getStatus()).isEqualTo(BatchStatus.COMPLETED);
         assertThat(execution.getExitStatus().getExitCode()).isEqualTo(String.format("RC%04d", rc));
-        assertThat(stepExitCodes(execution)).containsExactly(Map.entry("STEP05", "RC0000"),
-                Map.entry("STEP10", "RC0000"), Map.entry("STEP15", "RC0000"),
-                Map.entry("STEP20", String.format("RC%04d", rc)));
+        assertThat(stepExitCodes(execution)).containsExactly(Map.entry("STEP05", "COMPLETED RC0000"),
+                Map.entry("STEP10", "COMPLETED RC0000"), Map.entry("STEP15", "COMPLETED RC0000"),
+                Map.entry("STEP20", String.format("COMPLETED RC%04d", rc)));
         Generation generation = ownGeneration(execution);
         assertThat(generation.status()).isEqualTo(Generation.Status.CATALOGED);
         assertThat(catalog.resolve(SampleJobConfiguration.BASE, 0)).contains(generation);
@@ -141,7 +141,7 @@ class BatchFrameworkIT {
 
         assertThat(first.returnCode()).isEqualTo(ReturnCode.ABEND);
         assertThat(output).contains("JOB SAMPLEJB STEP STEP20 ABEND U0777 PROGRAM SAMPLEJB PARAGRAPH 9000-FINISH");
-        assertThat(stepExitCodes(first.execution())).containsEntry("STEP15", "RC0004")
+        assertThat(stepExitCodes(first.execution())).containsEntry("STEP15", "COMPLETED RC0004")
                 .containsEntry("STEP20", "ABEND");
 
         BatchRunResult restart = launchExact(run, dd, "--parm=RC=0000");
@@ -202,9 +202,30 @@ class BatchFrameworkIT {
         assertThat(cli.getExitCode()).isEqualTo(ReturnCode.ABEND);
         assertThat(output).contains("JOB NOSUCHJB NOT RUN RC=16: no job NOSUCHJB");
 
+        cli.run(new DefaultApplicationArguments("--job=FALSE"));
+        assertThat(cli.getExitCode()).isEqualTo(ReturnCode.ABEND);
+        assertThat(output).contains("JOB FALSE NOT RUN RC=16: no job FALSE");
+
+        cli.run(new DefaultApplicationArguments("--server.port=0"));
+        assertThat(cli.getExitCode()).as("no --job: server mode, nothing to run").isZero();
+
         cli.run(new DefaultApplicationArguments("--job=sample"));
         assertThat(cli.getExitCode()).isEqualTo(ReturnCode.ABEND);
         assertThat(output).contains("JOB NOT RUN RC=16: --job must be a JCL member name");
+    }
+
+    @Test
+    void relativeGdgInputIsResolvedOncePerJobInstance() throws IOException {
+        JobExecution reader = launch("--dd=SYSUT1=" + input("N")).execution();
+        String zero = SampleJobConfiguration.BASE + "(0)";
+        Path first = catalog.resolveReference(zero, reader.getJobInstanceId());
+
+        Generation newer = ownGeneration(launch("--dd=SYSUT1=" + input("NN")).execution());
+
+        assertThat(catalog.resolve(SampleJobConfiguration.BASE, 0).map(Generation::id)).contains(newer.id());
+        assertThat(catalog.resolveReference(zero, reader.getJobInstanceId()))
+                .as("a restart of the first instance keeps reading the generation it started on").isEqualTo(first);
+        assertThat(catalog.resolveReference(zero, newer.jobInstanceId())).isEqualTo(newer.path());
     }
 
     private BatchRunResult launch(String... args) {
@@ -255,7 +276,8 @@ class BatchFrameworkIT {
     private static Map<String, String> stepExitCodes(JobExecution execution) {
         return execution.getStepExecutions().stream()
                 .sorted(Comparator.comparingLong(StepExecution::getId))
-                .collect(Collectors.toMap(StepExecution::getStepName, s -> s.getExitStatus().getExitCode(),
+                .collect(Collectors.toMap(StepExecution::getStepName, s -> s.getStatus() == BatchStatus.COMPLETED
+                                ? s.getExitStatus().getExitCode() + " " + s.getExitStatus().getExitDescription() : "ABEND",
                         (a, b) -> b, java.util.LinkedHashMap::new));
     }
 }

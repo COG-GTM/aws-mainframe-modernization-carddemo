@@ -19,10 +19,11 @@ import org.springframework.batch.infrastructure.item.ItemStreamException;
  * Output DD {@code base(+1)} of a chunk step: records go to the job instance's pending generation; the committed
  * length is checkpointed with each chunk, and a restart truncates the file to it before resuming, so no record is
  * written twice (L23). The generation is cataloged when the step completes. Register it on the step as writer
- * ({@code .writer(output::write)}), stream and listener.
+ * ({@code .writer(output::write)}), stream and listener. It holds per-execution state, so declare it as a
+ * {@code @StepScope} bean: concurrent executions of a job then each get their own instance.
  */
 @CobolSource(program = "DEFGDGB", note = "DSN=base(+1),DISP=(NEW,CATLG,DELETE): cataloged on normal end")
-public final class GenerationOutput implements ItemStream, StepExecutionListener {
+public class GenerationOutput implements ItemStream, StepExecutionListener {
 
     private final GdgCatalog catalog;
     private final String base;
@@ -90,10 +91,19 @@ public final class GenerationOutput implements ItemStream, StepExecutionListener
 
     @Override
     public ExitStatus afterStep(StepExecution step) {
-        if (step.getStatus() == BatchStatus.COMPLETED) {
-            generation = catalog.catalog(generation);
+        if (step.getStatus() != BatchStatus.COMPLETED) {
+            return null;
         }
-        return null;
+        try {
+            generation = catalog.catalog(generation);
+            return null;
+        } catch (RuntimeException e) {
+            // Spring Batch only logs afterStep exceptions; fail the step so the job cannot go on without the catalog
+            // entry. Its restart reads nothing more, keeps the file and catalogs it again.
+            step.setStatus(BatchStatus.FAILED);
+            step.addFailureException(e);
+            return ExitStatus.FAILED.addExitDescription(e);
+        }
     }
 
     public Generation generation() {
