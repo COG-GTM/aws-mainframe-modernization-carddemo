@@ -212,28 +212,37 @@ public class NightlyCycleJobConfiguration {
     /**
      * One cycle per business date, as CA-7 schedules one occurrence of the cycle a day: a new cycle whose
      * {@code CYCLE-DATE} another cycle instance already has (complete, failed or abandoned, with any staging) is
-     * refused, so a second trigger for the date neither posts nor charges interest again. Its own rerun is not refused.
+     * refused, so a second trigger for the date neither posts nor charges interest again. A rerun is not refused.
      */
     @CobolSource(program = "CLOSEFIL", note = "CardDemo.ca7 SCHID 030: one occurrence of the nightly cycle per day")
     static void checkOneCyclePerDate(JobRepository repository, JdbcTemplate jdbc, JobParameters parameters)
             throws InvalidJobParametersException {
-        JobInstance own = repository.getJobInstance(JOB, parameters);
-        String date = parameters.getString(CYCLE_DATE);
-        List<Long> instances = jdbc.queryForList("select distinct e.job_instance_id from batch.batch_job_execution e "
-                + "join batch.batch_job_instance i on i.job_instance_id = e.job_instance_id "
-                + "join batch.batch_job_execution_params p on p.job_execution_id = e.job_execution_id "
-                + "where i.job_name = ? and p.parameter_name = ? and p.parameter_value = ? and p.identifying = 'Y' "
-                + "order by e.job_instance_id", Long.class, JOB, CYCLE_DATE, date);
-        for (long id : instances) {
-            if (own != null && id == own.getInstanceId()) {
-                continue;
-            }
-            JobExecution last = repository.getLastJobExecution(repository.getJobInstance(id));
-            throw new InvalidJobParametersException(CYCLE_DATE + " " + date + " already has cycle instance " + id
-                    + " (" + (last == null ? "no execution" : last.getStatus()) + "): a business date is cycled once; "
-                    + "its identifying parameters: " + (last == null ? "" : last.getJobParameters()
-                    .getIdentifyingParameters()));
+        if (repository.getJobInstance(JOB, parameters) != null) {
+            return;
         }
+        String date = parameters.getString(CYCLE_DATE);
+        for (Map.Entry<Long, String> cycle : cyclesOf(jdbc, date).entrySet()) {
+            JobExecution last = repository.getLastJobExecution(repository.getJobInstance(cycle.getKey()));
+            throw new InvalidJobParametersException(CYCLE_DATE + " " + date + " already has cycle instance "
+                    + cycle.getKey() + " (" + cycle.getValue() + "): a business date is cycled once; its identifying "
+                    + "parameters: " + (last == null ? "" : last.getJobParameters().getIdentifyingParameters()));
+        }
+    }
+
+    /** The NIGHTLY instances whose identifying {@code CYCLE-DATE} is {@code date}, with their latest status. */
+    @CobolSource(program = "CLOSEFIL", note = "CardDemo.ca7 SCHID 030: the day's occurrence of the nightly cycle")
+    static Map<Long, String> cyclesOf(JdbcTemplate jdbc, String date) {
+        Map<Long, String> cycles = new LinkedHashMap<>();
+        jdbc.query("select i.job_instance_id, (select x.status from batch.batch_job_execution x "
+                + "where x.job_instance_id = i.job_instance_id order by x.job_execution_id desc limit 1) as status "
+                + "from batch.batch_job_instance i where i.job_name = ? and exists (select 1 "
+                + "from batch.batch_job_execution e join batch.batch_job_execution_params p "
+                + "on p.job_execution_id = e.job_execution_id where e.job_instance_id = i.job_instance_id "
+                + "and p.parameter_name = ? and p.parameter_value = ? and p.identifying = 'Y') "
+                + "order by i.job_instance_id", rs -> {
+                    cycles.put(rs.getLong(1), rs.getString(2));
+                }, JOB, CYCLE_DATE, date);
+        return cycles;
     }
 
     /**
