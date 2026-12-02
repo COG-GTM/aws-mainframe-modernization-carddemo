@@ -31,7 +31,7 @@ public final class BinaryNumber {
         if (!signed && value < 0) {
             throw new IllegalArgumentException("unsigned COMP value exceeds 18 digits");
         }
-        if (Math.abs(value) > CobolNumericId.max(digits)) {
+        if (value == Long.MIN_VALUE || Math.abs(value) > CobolNumericId.max(digits)) {
             throw new IllegalArgumentException("COMP value " + value + " has more digits than PIC 9(" + digits + ")");
         }
         return BigDecimal.valueOf(value, scale);

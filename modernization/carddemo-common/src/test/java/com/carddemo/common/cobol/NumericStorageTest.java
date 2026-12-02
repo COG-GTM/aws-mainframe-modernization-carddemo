@@ -50,6 +50,8 @@ class NumericStorageTest {
         assertThat(BinaryNumber.decode(hex("03e7"), 0, 3, 0, false)).isEqualTo(new BigDecimal("999"));
         assertThatThrownBy(() -> BinaryNumber.decode(hex("03e8"), 0, 3, 0, false))
                 .hasMessageContaining("more digits than PIC 9(3)");
+        assertThatThrownBy(() -> BinaryNumber.decode(hex("8000000000000000"), 0, 12, 2, true))
+                .hasMessageContaining("more digits");
         byte[] out = new byte[8];
         BinaryNumber.encode(new BigDecimal("-10.009"), 12, 2, true, out, 0);
         assertThat(HexFormat.of().formatHex(out)).isEqualTo("fffffffffffffc18");
