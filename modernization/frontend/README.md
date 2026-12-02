@@ -8,8 +8,8 @@ npx playwright install chromium   # once, for npm run e2e
 npm run dev          # http://127.0.0.1:5173, proxies /api/v1/** to the services on 127.0.0.1 (api-routes.json)
 npm run lint && npm run typecheck && npm test && npm run build
 npm run e2e          # Playwright smoke against the Vite dev server
+(cd .. && docker compose up -d --build --wait)   # full stack; `web` serves the SPA on 127.0.0.1:8080
 BASE_URL=http://127.0.0.1:8080 npm run e2e   # ...or against the Compose `web` service
-docker compose -f compose.web.yml up -d --build --wait
 ```
 
 ## Layout
@@ -21,7 +21,7 @@ docker compose -f compose.web.yml up -d --build --wait
 | `src/components/` | `BmsScreen` (header, message line, PF-key bar), `BmsField`, `usePfKeys` |
 | `src/screens/registry.ts` | Screens → routes, transaction ids, roles, PF3 target |
 | `src/screens/<MAPSET>/` | Migrated screens, each function tagged `@cobol <PROGRAM> <PARAGRAPH>` |
-| `nginx/`, `Dockerfile`, `compose.web.yml` | The Compose `web` service: static build plus `/api/v1/**` proxy |
+| `nginx/`, `Dockerfile` | The `web` service in `modernization/docker-compose.yml`: static build plus `/api/v1/**` proxy |
 
 `npm run check:generated` fails when generated files are stale; run `npm run gen` after changing a BMS map or a spec.
 

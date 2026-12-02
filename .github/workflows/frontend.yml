@@ -3,10 +3,10 @@ name: frontend
 on:
   pull_request:
     branches: [main, "migrations/**"]
-    paths: ["modernization/frontend/**", "modernization/api/**", "modernization/.dockerignore", "app/bms/**", ".github/workflows/frontend.yml"]
+    paths: ["modernization/frontend/**", "modernization/api/**", "modernization/.dockerignore", "modernization/docker-compose.yml", "app/bms/**", ".github/workflows/frontend.yml"]
   push:
     branches: [main, "migrations/**"]
-    paths: ["modernization/frontend/**", "modernization/api/**", "modernization/.dockerignore", "app/bms/**", ".github/workflows/frontend.yml"]
+    paths: ["modernization/frontend/**", "modernization/api/**", "modernization/.dockerignore", "modernization/docker-compose.yml", "app/bms/**", ".github/workflows/frontend.yml"]
 
 defaults:
   run:
@@ -43,24 +43,29 @@ jobs:
           cache-dependency-path: modernization/frontend/package-lock.json
       - run: npm ci
       - run: npx playwright install --with-deps chromium
-      - name: Start the Compose web service
-        run: docker compose -f compose.web.yml up -d --build --wait
-      - name: nginx proxies /api/v1 and masks identifiers
+      - name: Start the full Compose stack (clean checkout, no .env)
+        working-directory: modernization
+        run: docker compose up -d --build --wait --wait-timeout 900
+      - name: nginx proxies /api/v1 to the services and masks identifiers
+        working-directory: modernization
         run: |
-          # The smoke stubs auth-service in the browser, so check the proxy itself: a known prefix reaches
-          # proxy_pass (502, no upstream yet) rather than the SPA, and unknown API paths get the 404 envelope.
-          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1:8080/api/v1/auth/signon)" = 502
+          # The smoke stubs sign-on in the browser (auth-service has no sign-on endpoint yet), so check the
+          # proxy itself: a known prefix is answered by its service (not 502, not the SPA), unknown API paths
+          # get nginx's 404 envelope, and identifiers are masked in the access log.
+          code="$(curl -s -o /tmp/signon.out -w '%{http_code}' -X POST http://127.0.0.1:8080/api/v1/auth/signon)"
+          echo "auth-service answered $code"; test "$code" != 502; ! grep -qi '<!doctype html' /tmp/signon.out
           curl -s http://127.0.0.1:8080/api/v1/nope | grep -q '"code":"NOTFND"'
           curl -s http://127.0.0.1:8080/api/v1/auth-extra | grep -q '"code":"NOTFND"'
           curl -s -o /dev/null 'http://127.0.0.1:8080/x/41000000001?card=4100000000000001'
-          docker compose -f compose.web.yml logs web | grep -F '"GET /x/****?card=****"'
+          docker compose logs web | grep -F '"GET /x/****?card=****"'
       - name: Playwright smoke against Compose
         run: npx playwright test
         env:
           BASE_URL: http://127.0.0.1:8080
       - name: Compose logs
         if: failure()
-        run: docker compose -f compose.web.yml logs
+        working-directory: modernization
+        run: docker compose logs --no-color
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -68,4 +73,5 @@ jobs:
           path: modernization/frontend/playwright-report
           if-no-files-found: ignore
       - if: always()
-        run: docker compose -f compose.web.yml down
+        working-directory: modernization
+        run: docker compose down -v

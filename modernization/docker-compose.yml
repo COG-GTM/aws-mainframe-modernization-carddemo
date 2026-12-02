@@ -1,4 +1,4 @@
-# CardDemo local stack (ADR-0011): PostgreSQL 16 + the five services. Ports bind to 127.0.0.1 only (L39).
+# CardDemo local stack (ADR-0011): PostgreSQL 16 + the five services + the `web` frontend on 8080. Ports bind to 127.0.0.1 only (L39).
 # No credential is committed: the postgres entrypoint writes random (or .env) passwords into the
 # carddemo-secrets volume, and each service mounts only its own sub-directory (L36).
 #   docker compose up -d --build --wait      # every container healthy
@@ -171,6 +171,17 @@ services:
       timeout: 5s
       retries: 12
       start_period: 120s
+
+  # SPA + /api/v1/** reverse proxy (frontend/nginx, ADR-0011). nginx resolves each upstream per request,
+  # so it starts without waiting for the services and answers 502 for one that is down.
+  web:
+    image: carddemo/web:local
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${WEB_PORT:-8080}:8080"
 
 volumes:
   carddemo-pgdata:
