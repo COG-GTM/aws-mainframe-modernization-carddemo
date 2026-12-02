@@ -1,0 +1,20 @@
+name: architecture
+
+on:
+  pull_request:
+    branches: [main, "migrations/**"]
+  push:
+    branches: [main, "migrations/**"]
+
+jobs:
+  architecture:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Architecture doc and ADRs match the inventory
+        run: python3 scripts/architecture/check_architecture.py
+      - name: Unit tests
+        run: python3 -m unittest discover -s scripts/architecture -p "test_*.py" -v
