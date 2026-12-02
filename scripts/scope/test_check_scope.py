@@ -119,6 +119,16 @@ class CheckScope(unittest.TestCase):
         errors, _ = cs.check(INV, GOOD.replace("## 1. Scope", "```\n## 1. Scope\n```\n## 1b. Other"))
         self.assertTrue(errors)
 
+    def test_fence_between_tables_still_ends_the_first_table(self):
+        self.assertEqual(cs.check(INV, GOOD.replace("\n| Proc |", "```\nx\n```\n| Proc |", 1))[0], [])
+
+    def test_html_comment_hides_a_table(self):
+        self.assert_only_jobs_missing(GOOD.replace(self.job_table(), "<!--\n" + self.job_table() + "-->\n"))
+
+    def test_only_the_first_scope_section_counts(self):
+        text = GOOD.replace(self.job_table(), "") + "\n## 2. Other\n\n## 1. Scope\n\n" + self.job_table()
+        self.assert_only_jobs_missing(text)
+
     def test_tables_in_code_fences_do_not_count(self):
         job_table = "| Job | Disposition |\n|---|---|\n| POSTTRAN | Port |\n"
         errors, _ = cs.check(INV, GOOD.replace(job_table, "```\n" + job_table + "```\n"))

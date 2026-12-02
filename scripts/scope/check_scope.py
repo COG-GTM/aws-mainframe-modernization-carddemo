@@ -41,27 +41,38 @@ SCOPE_HEADING = re.compile(r"^## 1\. Scope(?:[ \t]+#+)?[ \t]*$")
 
 
 def section_one(text):
-    """The lines of "## 1. Scope", up to the next level-2 heading, outside fenced code blocks.
+    """The lines of the first "## 1. Scope", up to the next level-2 heading, outside fenced code
+    blocks and HTML comments, which are replaced by a blank line so they still end a table.
 
     A fence closes only on a line of the same character, at least as long, with nothing after it;
-    an unclosed fence runs to the end of the document, as in CommonMark.
+    an unclosed fence or comment runs to the end of the document, as in CommonMark.
     """
-    body, fence, inside = [], None, False
+    body, fence, comment, state = [], None, False, "before"
     for line in text.splitlines():
         if fence:
             stripped = line.strip()
             if stripped.startswith(fence) and set(stripped) == {fence[0]} and len(line) - len(line.lstrip(" ")) < 4:
                 fence = None
             continue
+        if comment:
+            comment = "-->" not in line
+            continue
         m = FENCE.match(line)
         if m and not (m.group(1)[0] == "`" and "`" in line[m.end():]):
             fence = m.group(1)
+        elif line.lstrip(" ").startswith("<!--"):
+            comment = "-->" not in line[line.index("<!--") + 4:]
+        elif line.startswith("## "):
+            if state == "inside":
+                state = "after"
+            elif state == "before" and SCOPE_HEADING.match(line):
+                state = "inside"
             continue
-        if line.startswith("## "):
-            inside = bool(SCOPE_HEADING.match(line))
-            continue
-        if inside:
+        elif state == "inside":
             body.append(line)
+            continue
+        if state == "inside":
+            body.append("")
     return "\n".join(body)
 
 
