@@ -1,0 +1,50 @@
+{
+  "name": "carddemo-frontend",
+  "private": true,
+  "version": "0.1.0",
+  "description": "CardDemo React front end: one screen per BMS mapset (ADR-0003)",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "lint": "eslint . --max-warnings 0",
+    "typecheck": "tsc -b --noEmit",
+    "test": "vitest run",
+    "e2e": "playwright test",
+    "gen:bms": "node scripts/gen-bms.mjs",
+    "gen:api": "node scripts/gen-api.mjs",
+    "gen": "npm run gen:bms && npm run gen:api",
+    "check:generated": "node scripts/gen-bms.mjs --check && node scripts/gen-api.mjs --check"
+  },
+  "dependencies": {
+    "openapi-fetch": "0.17.0",
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+    "react-router-dom": "6.30.6"
+  },
+  "devDependencies": {
+    "@eslint/js": "9.39.5",
+    "@playwright/test": "1.49.1",
+    "@testing-library/jest-dom": "6.9.1",
+    "@testing-library/react": "16.3.3",
+    "@testing-library/user-event": "14.6.1",
+    "@types/node": "20.19.43",
+    "@types/react": "18.3.32",
+    "@types/react-dom": "18.3.7",
+    "@vitejs/plugin-react": "4.7.0",
+    "eslint": "9.39.5",
+    "eslint-plugin-react-hooks": "5.2.0",
+    "eslint-plugin-react-refresh": "0.4.24",
+    "globals": "15.15.0",
+    "jsdom": "25.0.1",
+    "openapi-typescript": "7.13.0",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.74.0",
+    "vite": "5.4.21",
+    "vitest": "2.1.9"
+  }
+}

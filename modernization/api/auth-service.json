@@ -1,0 +1,106 @@
+{
+  "openapi": "3.0.1",
+  "info": {
+    "title": "CardDemo auth-service",
+    "version": "0.1.0",
+    "description": "Contract seed committed by the frontend scaffold (s2.3) for COSGN00C sign-on. auth-service replaces this file with its springdoc /v3/api-docs output (ADR-0003); the frontend client is regenerated from whatever is committed here."
+  },
+  "paths": {
+    "/api/v1/auth/signon": {
+      "post": {
+        "operationId": "processEnterKey",
+        "summary": "COSGN00C PROCESS-ENTER-KEY / READ-USER-SEC-FILE: verify user id and password, issue a session token",
+        "tags": ["COSGN00C"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/SignonRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Signed on",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/SignonResponse" }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION: user id or password blank",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelope" }
+              }
+            }
+          },
+          "401": {
+            "description": "SIGNON_FAILED: wrong password or user not found",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelope" }
+              }
+            }
+          },
+          "500": {
+            "description": "IOERR: unable to verify the user",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelope" }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "SignonRequest": {
+        "type": "object",
+        "required": ["userId", "password"],
+        "properties": {
+          "userId": { "type": "string", "maxLength": 8, "description": "COSGN0A USERID (SEC-USR-ID X(08))" },
+          "password": { "type": "string", "maxLength": 8, "description": "COSGN0A PASSWD (SEC-USR-PWD X(08))" }
+        }
+      },
+      "SignonResponse": {
+        "type": "object",
+        "required": ["token", "userId", "userType", "expiresAt"],
+        "properties": {
+          "token": { "type": "string", "description": "RS256 JWT: sub = user id, typ = A|U, tv = token version" },
+          "userId": { "type": "string", "maxLength": 8 },
+          "userType": { "type": "string", "enum": ["A", "U"], "description": "SEC-USR-TYPE" },
+          "expiresAt": { "type": "string", "format": "date-time" }
+        }
+      },
+      "FieldError": {
+        "type": "object",
+        "required": ["field", "message"],
+        "properties": {
+          "field": { "type": "string" },
+          "message": { "type": "string" }
+        }
+      },
+      "ErrorEnvelope": {
+        "type": "object",
+        "description": "architecture.md section 9",
+        "required": ["status", "code", "message"],
+        "properties": {
+          "status": { "type": "integer" },
+          "code": {
+            "type": "string",
+            "enum": ["NOTFND", "DUPREC", "CHANGED", "VALIDATION", "SIGNON_FAILED", "NOTAUTH", "NOTOPEN", "IOERR", "ABEND"]
+          },
+          "message": { "type": "string" },
+          "program": { "type": "string" },
+          "paragraph": { "type": "string" },
+          "fieldErrors": { "type": "array", "items": { "$ref": "#/components/schemas/FieldError" } },
+          "traceId": { "type": "string" }
+        }
+      }
+    }
+  }
+}
