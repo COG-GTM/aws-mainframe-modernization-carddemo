@@ -5,6 +5,7 @@ import com.carddemo.common.traceability.NoCobolSource;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -72,13 +73,23 @@ public final class Sysout {
         return sysout;
     }
 
-    /** The file a DD names, through any symbolic links in its directory (the file itself may not exist yet). */
+    /**
+     * The file a DD names: its deepest existing ancestor resolved as the file system resolves it (symbolic links
+     * before {@code ..}), then the not-yet-created rest.
+     */
     private static Path canonical(String reference) {
-        Path path = Path.of(reference).toAbsolutePath().normalize();
+        Path path = Path.of(reference).toAbsolutePath();
+        Path existing = path;
+        while (existing != null && !Files.exists(existing)) {
+            existing = existing.getParent();
+        }
+        if (existing == null) {
+            return path.normalize();
+        }
         try {
-            return path.getParent().toRealPath().resolve(path.getFileName());
+            return existing.toRealPath().resolve(existing.relativize(path)).normalize();
         } catch (IOException e) {
-            return path;
+            return path.normalize();
         }
     }
 }
