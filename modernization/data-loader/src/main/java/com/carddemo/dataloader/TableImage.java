@@ -1,5 +1,6 @@
 package com.carddemo.dataloader;
 
+import com.carddemo.common.cobol.record.DecodeMode;
 import com.carddemo.common.cobol.record.DecodedRecord;
 import com.carddemo.common.cobol.record.FieldLayout;
 import com.carddemo.common.cobol.record.RecordCodec;
@@ -41,12 +42,16 @@ final class TableImage {
     byte[] encode(Object[] row, String recordKey, SourceForms forms) {
         byte[] out = encodeColumns(row);
         for (FieldLayout field : codec.layout().fields()) {
-            if (!excepted.contains(field.key()) && applies(field, row)) {
-                String form = forms.form(recordKey, field.key());
-                if (!form.equals(SourceForms.ENCODED)) {
-                    System.arraycopy(SourceForms.bytes(form, field.length(), codec.codePage()), 0, out,
-                            field.offset(), field.length());
-                }
+            if (excepted.contains(field.key())) {
+                continue;
+            }
+            String form = forms.form(recordKey, field.key());
+            if (form.equals(SourceForms.ENCODED)) {
+                continue;
+            }
+            byte[] bytes = SourceForms.bytes(form, field.length(), codec.codePage());
+            if (applies(field, row) || sameNumber(field, row, out, bytes)) {
+                System.arraycopy(bytes, 0, out, field.offset(), field.length());
             }
         }
         return out;
@@ -68,6 +73,9 @@ final class TableImage {
             if (applies(field, row)) {
                 forms.put(field.key(), same ? SourceForms.ENCODED
                         : SourceForms.classify(source, field.offset(), field.length(), codec.codePage()));
+            } else if (!same && isNumber(field)) {
+                // e.g. a positive amount without an overpunch: same value, so kept only while the value is unchanged
+                forms.put(field.key(), SourceForms.classify(source, field.offset(), field.length(), codec.codePage()));
             } else if (!same) {
                 throw new LoadException("key " + recordKey + " field " + field.key()
                         + ": the stored value cannot be unloaded to the same bytes (g-roundtrip)");
@@ -118,6 +126,39 @@ final class TableImage {
             });
         }
         return codec.encode(values);
+    }
+
+    /** Key fields' bytes in key column order: the KSDS order of the records in the file's code page. */
+    byte[] keyBytes(byte[] record) {
+        java.io.ByteArrayOutputStream key = new java.io.ByteArrayOutputStream();
+        for (Column column : table.keyColumns()) {
+            FieldLayout field = codec.layout().fields().stream().filter(f -> f.key().equals(column.field()))
+                    .findFirst().orElseThrow();
+            key.write(record, field.offset(), field.length());
+        }
+        return key.toByteArray();
+    }
+
+    private boolean isNumber(FieldLayout field) {
+        Integer c = columnOfField.get(field.key());
+        return c != null && Set.of(Column.Rule.NUMBER, Column.Rule.MONEY).contains(table.columns().get(c).rule());
+    }
+
+    /** Whether {@code bytes} in {@code field} of {@code record} decode to the row's (non-zero) number. */
+    private boolean sameNumber(FieldLayout field, Object[] row, byte[] record, byte[] bytes) {
+        if (!isNumber(field)) {
+            return false;
+        }
+        byte[] candidate = record.clone();
+        System.arraycopy(bytes, 0, candidate, field.offset(), field.length());
+        try {
+            BigDecimal decoded = codec.decode(candidate, DecodeMode.LENIENT).getDecimal(field.key());
+            Object value = row[columnOfField.get(field.key())];
+            BigDecimal stored = value instanceof BigDecimal d ? d : BigDecimal.valueOf(((Number) value).longValue());
+            return decoded != null && decoded.compareTo(stored) == 0;
+        } catch (RuntimeException e) {
+            return false;
+        }
     }
 
     /** A form applies to a field with no column, a NULL text or date column, or a zero number or money column. */
