@@ -153,6 +153,9 @@ def check_curated(prog, curated):
             errs.append(f"{prog.name}: citation {m.group(0)} outside 1-{prog.n}")
     for m in FILE_CITE_RX.finditer(curated):
         path = os.path.join(sf.ROOT, m.group(1))
+        if not os.path.realpath(path).startswith(os.path.realpath(sf.ROOT) + os.sep):
+            errs.append(f"{prog.name}: cited file {m.group(1)} is outside the checkout")
+            continue
         if not os.path.isfile(path):
             errs.append(f"{prog.name}: cited file {m.group(1)} does not exist")
             continue

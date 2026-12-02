@@ -113,6 +113,11 @@ class Checker(unittest.TestCase):
         errs = br.check_curated(self.p, self.curated + "\nSee app/cpy/CSMSG01Y.cpy:9999.\n")
         self.assertTrue(any("outside" in e for e in errs), errs)
 
+    def test_file_citation_outside_checkout_is_rejected(self):
+        errs = br.check_curated(self.p, self.curated + "\nSee app/../../etc/passwd:1.\n")
+        self.assertTrue(any("outside the checkout" in e for e in errs))
+        self.assertFalse(any("outside 1-" in e for e in errs))
+
     def test_invented_message_is_reported(self):
         bad = self.curated + ("\n| Paragraph | Rule | Message | Source |\n|---|---|---|---|\n"
                               "| MAIN-PARA | x | `This text is not in the source` | "
