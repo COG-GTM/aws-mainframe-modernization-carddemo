@@ -29,8 +29,8 @@ input. Every argument is validated before any step runs (L23); unknown options a
 
 | Mainframe | Framework | Process exit code |
 |---|---|---|
-| `MOVE n TO RETURN-CODE` in a step | `ReturnCode.set(contribution, n)`; step exit code `RC000n` (usable in flow `on("RC0004")` like `COND=`) | — |
-| Job condition code (MAXCC) | highest return code over the **latest execution of every step of the instance**, so a restart keeps the codes of steps it skipped; job exit code `RCnnnn` | 0 / 4 / 8 / 12 |
+| `MOVE n TO RETURN-CODE` in a step | `ReturnCode.set(contribution, n)`; the step stays `COMPLETED` (default flow transitions keep working) with exit description `RC000n`; `COND=` tests are a `JobExecutionDecider` on `ReturnCode.of(stepExecution)` | — |
+| Job condition code (MAXCC) | highest return code over the **latest execution of every step of the instance**, so a restart keeps the codes of steps it skipped; job exit code `RCnnnn` | 0 / 4 / 8 / 12 (a RETURN-CODE above 255 exits as 255, never wrapping to 0) |
 | `CALL 'CEE3ABD' USING ABCODE` (`9999-ABEND-PROGRAM`) | `throw BatchAbendException.cee3abd(abcode, program, paragraph)`; step and job `FAILED`, exit code `ABEND` | 16 |
 | Unhandled condition (LE U4038) | any other exception; logged as `U4038` | 16 |
 | JCL error (job not started) | unknown job, invalid arguments, completed instance: `JOB <name> NOT RUN RC=16: <reason>` | 16 |
@@ -44,6 +44,9 @@ Every abend is logged at ERROR as `JOB <job> STEP <step> ABEND U<code> PROGRAM <
 |---|---|
 | Resubmit from the failed step (`RESTART=stepname`) | Relaunch with the same identifying parameters: completed steps are skipped, the failed step runs again |
 | Checkpoint/restart inside a program | Chunk steps (`JclJobs.chunk`) checkpoint reader position and output length per committed chunk; `DatasetReader` resumes after the last committed record and `GenerationOutput` truncates its file to the last committed length |
+| Relative GDG input (`BASE(0)`, `BASE(-1)`) | Resolved once per job instance and recorded in `batch.dataset_generation_use`; a restart reads the same absolute generation even if newer ones were cataloged since |
+| Corrected input on restart | A rebound file DD must keep the records already committed (the restart skips that many); only the records after the failure point may change |
+| Concurrent instances of one job | Readers and outputs hold per-execution state: declare `DatasetReader` and `GenerationOutput` as `@StepScope` beans |
 | Run date of the job | `RUN-TIMESTAMP` frozen in the job execution context on the first execution and reused by every restart (L15) |
 | IDCAMS step that failed | One transaction per IDCAMS step: a failed REPRO leaves the target unchanged and the restart repeats it |
 
@@ -55,7 +58,8 @@ Every abend is logged at ERROR as `JOB <job> STEP <step> ABEND U<code> PROGRAM <
 | `DSN=base(+1),DISP=(NEW,CATLG,DELETE)` | `GenerationOutput`: allocates `G<nnnn>V00` as a `PENDING` file under `carddemo.batch.datasets-root/<base>/`, cataloged when the step completes. A failed step leaves it `PENDING` (invisible to readers) so the restart can resume it, instead of deleting it |
 | `DSN=base(+1)` read by a later step of the same job | Resolves to the generation that job instance allocated (`GdgCatalog.ownGeneration`) |
 | `DSN=base(0)`, `base(-1)` | Newest / previous **cataloged** generation (`GdgCatalog.resolve`) |
-| LIMIT reached, SCRATCH | Oldest cataloged generation becomes `ROLLED_OFF` and its file is deleted |
+| LIMIT reached, SCRATCH | Oldest cataloged generation becomes `ROLLED_OFF`; its file is deleted after the catalog change commits |
+| Dataset storage | Compose mounts the `carddemo-datasets` volume at `/var/lib/carddemo/datasets` (`CARDDEMO_BATCH_DATASETS_ROOT`), so generations survive container recreation |
 | IEBGENER copy to `base(+1)` (DEFGDGD) | `DatasetReader` → `GenerationOutput` |
 
 Seeded bases:

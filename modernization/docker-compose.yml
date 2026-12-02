@@ -156,6 +156,7 @@ services:
         MAVEN_MIRROR_URL: ${MAVEN_MIRROR_URL:-}
     environment:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/carddemo
+      CARDDEMO_BATCH_DATASETS_ROOT: /var/lib/carddemo/datasets
     volumes:
       - type: volume
         source: carddemo-secrets
@@ -163,6 +164,9 @@ services:
         read_only: true
         volume:
           subpath: batch
+      - type: volume
+        source: carddemo-datasets
+        target: /var/lib/carddemo/datasets
     ports:
       - "127.0.0.1:${BATCH_SERVICE_PORT:-8085}:8085"
     healthcheck:
@@ -175,3 +179,4 @@ services:
 volumes:
   carddemo-pgdata:
   carddemo-secrets:
+  carddemo-datasets:

@@ -23,5 +23,7 @@ RUN --mount=type=cache,target=/root/.m2,sharing=locked \
 FROM eclipse-temurin:21-jre
 RUN useradd --system --uid 10001 --user-group --no-create-home --shell /usr/sbin/nologin carddemo
 COPY --from=build /app.jar /app/app.jar
+# batch-service datasets volume mount point (ADR-0010); a new named volume takes this ownership.
+RUN mkdir -p /var/lib/carddemo/datasets && chown 10001:10001 /var/lib/carddemo/datasets
 USER 10001
 ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75", "-jar", "/app/app.jar"]
