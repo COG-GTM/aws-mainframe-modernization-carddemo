@@ -306,7 +306,7 @@ public final class DataUnloader {
 
     /**
      * A batch output's rows (TRANSACT) as ASCII records in key order, read on {@code connection}, which the caller
-     * owns (transaction-service reads them under its unload-and-reset lock). {@code dataDir} is {@code app/data}.
+     * owns (transaction-service's TRANBKP unload). {@code dataDir} is {@code app/data}.
      */
     @CobolSource(program = "TRANBKP", note = "STEP05R REPRO INFILE(FILEIN): the KSDS in key order")
     public static List<byte[]> outputRecords(Connection connection, Dataset dataset, Path dataDir)

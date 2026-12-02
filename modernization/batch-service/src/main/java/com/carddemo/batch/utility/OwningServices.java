@@ -14,8 +14,8 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 
 /**
- * {@link SystemOfRecord} over the owning services' {@code POST /internal/v1/bulk-loads/{table}} and
- * {@code .../unload-and-reset} (account-service: customers, accounts, card_xref; card-service: cards;
+ * {@link SystemOfRecord} over the owning services' {@code /internal/v1/bulk-loads/{table}} (POST loads, GET unloads)
+ * and {@code .../delete} (account-service: customers, accounts, card_xref; card-service: cards;
  * transaction-service: transactions). Records travel base64 encoded.
  */
 @Component
@@ -56,16 +56,37 @@ public class OwningServices implements SystemOfRecord {
     }
 
     @Override
-    @CobolSource(program = "TRANBKP", note = "STEP05R REPRO to BKUP(+1), STEP05 DELETE CLUSTER")
-    public List<byte[]> unloadAndReset(Dataset.Table table) {
-        Records unloaded = client(table).post()
-                .uri("/internal/v1/bulk-loads/{table}/unload-and-reset", table.name())
+    @CobolSource(program = "TRANBKP", note = "STEP05R REPRO INFILE(FILEIN)")
+    public List<byte[]> unload(Dataset.Table table) {
+        Records unloaded = client(table).get()
+                .uri("/internal/v1/bulk-loads/{table}", table.name())
                 .retrieve()
                 .body(Records.class);
         if (unloaded == null) {
-            throw new IllegalStateException("unload and reset of " + table.qualified() + " returned no records");
+            throw new IllegalStateException("unload of " + table.qualified() + " returned no records");
         }
         return unloaded.records().stream().map(Base64.getDecoder()::decode).toList();
+    }
+
+    /** The delete API's answer. */
+    @CobolSource(program = "TRANBKP", note = "STEP05 DELETE CLUSTER")
+    record Deleted(int deleted) {
+    }
+
+    @Override
+    @CobolSource(program = "TRANBKP", note = "STEP05 DELETE CLUSTER: the rows in TRANSACT.BKUP(+1)")
+    public int delete(Dataset.Table table, List<byte[]> records) {
+        Records body = new Records(records.stream().map(Base64.getEncoder()::encodeToString).toList());
+        Deleted deleted = client(table).post()
+                .uri("/internal/v1/bulk-loads/{table}/delete", table.name())
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(body)
+                .retrieve()
+                .body(Deleted.class);
+        if (deleted == null) {
+            throw new IllegalStateException("delete from " + table.qualified() + " returned no result");
+        }
+        return deleted.deleted();
     }
 
     /** The owning service's client with the job's BATCH token, resolved on first use like INTCALC's. */

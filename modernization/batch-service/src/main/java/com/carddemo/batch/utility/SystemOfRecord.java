@@ -20,6 +20,9 @@ public interface SystemOfRecord {
     /** REPRO {@code records} (ASCII copybook records) into {@code table}; keys already stored are kept. */
     Result load(Dataset.Table table, List<byte[]> records);
 
-    /** TRANBKP: the table's rows in key order, deleted in the same transaction. */
-    List<byte[]> unloadAndReset(Dataset.Table table);
+    /** TRANBKP STEP05R: the table's rows in key order. */
+    List<byte[]> unload(Dataset.Table table);
+
+    /** TRANBKP STEP05: deletes the rows with the keys of {@code records}; idempotent. Returns the rows deleted. */
+    int delete(Dataset.Table table, List<byte[]> records);
 }

@@ -8,6 +8,9 @@ import com.carddemo.batch.framework.BatchCommandLine;
 import com.carddemo.batch.framework.BatchJobRunner;
 import com.carddemo.batch.framework.BatchRunResult;
 import com.carddemo.batch.utility.SystemOfRecord;
+import com.carddemo.batch.framework.GdgCatalog;
+import com.carddemo.batch.framework.Generation;
+import com.carddemo.batch.tranbkp.TranBkpJobConfiguration;
 import com.carddemo.common.testsupport.CarddemoPaths;
 import com.carddemo.common.testsupport.CarddemoPostgres;
 import com.carddemo.dataloader.Dataset;
@@ -74,11 +77,23 @@ class HousekeepingJobsIT {
             return new Result(inserted, duplicates);
         }
 
+        boolean failDeletes;
+
         @Override
-        public List<byte[]> unloadAndReset(Dataset.Table table) {
-            List<byte[]> records = new ArrayList<>(rows.values());
-            rows.clear();
-            return records;
+        public List<byte[]> unload(Dataset.Table table) {
+            return new ArrayList<>(rows.values());
+        }
+
+        @Override
+        public int delete(Dataset.Table table, List<byte[]> records) {
+            if (failDeletes) {
+                throw new IllegalStateException("transaction-service unavailable");
+            }
+            int deleted = 0;
+            for (byte[] record : records) {
+                deleted += rows.remove(new String(record, 0, 16, StandardCharsets.ISO_8859_1)) == null ? 0 : 1;
+            }
+            return deleted;
         }
     }
 
@@ -100,6 +115,9 @@ class HousekeepingJobsIT {
     @Autowired
     Transactions tables;
 
+    @Autowired
+    GdgCatalog catalog;
+
     /** A DALYTRAN sample line (the same 350-byte layout as TRAN-RECORD) under transaction id {@code id}. */
     static byte[] tran(int sample, String id) throws IOException {
         List<String> lines = Files.readAllLines(CarddemoPaths.find("app/data/ASCII/dailytran.txt"),
@@ -117,10 +135,15 @@ class HousekeepingJobsIT {
     }
 
     BatchRunResult run(String job, String... args) {
+        return runInstance(job, UUID.randomUUID().toString(), args);
+    }
+
+    /** Runs (or restarts, if it failed) the instance of {@code job} identified by {@code run}. */
+    BatchRunResult runInstance(String job, String run, String... args) {
         String[] all = new String[args.length + 2];
         all[0] = "--job=" + job;
         System.arraycopy(args, 0, all, 1, args.length);
-        all[args.length + 1] = "--param=RUN=" + UUID.randomUUID();
+        all[args.length + 1] = "--param=RUN=" + run;
         return runner.run(BatchCommandLine.parse(new DefaultApplicationArguments(all)));
     }
 
@@ -147,6 +170,44 @@ class HousekeepingJobsIT {
         assertThat(Files.readAllBytes(combined)).isEqualTo(concat(one, duplicate, two, three));
         assertThat(combine.returnCode()).as("duplicate key 1 is not loaded").isEqualTo(8);
         assertThat(tables.rows.values()).containsExactly(one, two, three);
+    }
+
+    @Test
+    void tranbkpRestartedAfterAFailedDeleteOnlyDeletesTheBackedUpRows() throws IOException {
+        byte[] one = tran(0, "0000000000000011");
+        byte[] three = tran(2, "0000000000000013");
+        tables.rows.clear();
+        tables.load(Datasets.TRANSACTIONS, List.of(three, one));
+        String base = TranBkpJobConfiguration.BACKUP.substring(0, TranBkpJobConfiguration.BACKUP.length() - 4);
+        int generationsBefore = catalog.generations(base).size();
+        String run = UUID.randomUUID().toString();
+
+        tables.failDeletes = true;
+        BatchRunResult failed;
+        try {
+            failed = runInstance("TRANBKP", run);
+        } finally {
+            tables.failDeletes = false;
+        }
+
+        assertThat(failed.returnCode()).as("STEP05 failed after STEP05R cataloged the backup").isNotZero();
+        Generation backup = catalog.resolve(base, 0).orElseThrow();
+        assertThat(backup.status()).isEqualTo(Generation.Status.CATALOGED);
+        byte[] backedUp = Files.readAllBytes(backup.path());
+        assertThat(backedUp).isEqualTo(concat(one, three));
+        assertThat(tables.rows).hasSize(2);
+
+        byte[] postedAfterUnload = tran(1, "0000000000000012");
+        tables.load(Datasets.TRANSACTIONS, List.of(postedAfterUnload));
+
+        BatchRunResult restarted = runInstance("TRANBKP", run);
+
+        assertThat(restarted.returnCode()).isZero();
+        assertThat(restarted.execution().getJobInstanceId()).isEqualTo(failed.execution().getJobInstanceId());
+        assertThat(catalog.generations(base)).hasSize(generationsBefore + 1);
+        assertThat(catalog.resolve(base, 0).orElseThrow().id()).isEqualTo(backup.id());
+        assertThat(Files.readAllBytes(backup.path())).isEqualTo(backedUp);
+        assertThat(tables.rows.values()).containsExactly(postedAfterUnload);
     }
 
     @Test

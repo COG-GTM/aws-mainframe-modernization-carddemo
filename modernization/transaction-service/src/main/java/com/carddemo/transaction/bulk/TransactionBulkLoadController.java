@@ -6,7 +6,7 @@ import javax.sql.DataSource;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.web.bind.annotation.RestController;
 
-/** {@link BulkLoadEndpoint} for schema {@code transaction}: batch-service loads transactions (COMBTRAN, CBIMPORT; TRANBKP unload-and-reset) here (ADR-0004). */
+/** {@link BulkLoadEndpoint} for schema {@code transaction}: batch-service loads transactions (COMBTRAN, CBIMPORT; TRANBKP unload and delete) here (ADR-0004). */
 @RestController
 @CobolSource(program = "COMBTRAN", note = "STEP10 REPRO into TRANSACT; also CBIMPORT's loads and TRANBKP's reset")
 public class TransactionBulkLoadController extends BulkLoadEndpoint {

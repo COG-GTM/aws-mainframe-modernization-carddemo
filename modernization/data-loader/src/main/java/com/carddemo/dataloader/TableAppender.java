@@ -52,6 +52,11 @@ public final class TableAppender {
                 SourceFormat.ASCII, new HashMap<>());
     }
 
+    /** The table keys of {@code records} (ASCII copybook records), as the load would store them. */
+    public List<String> keys(List<byte[]> records) {
+        return records.stream().map(r -> DataLoader.keyOf(dataset.table(), codec.decode(r))).toList();
+    }
+
     /** {@code copybookDir}, normalized; the loader reads {@code <data>/../cpy}, so the directory must be named cpy. */
     public static Path checkCopybookDir(Path copybookDir) {
         Path dir = copybookDir.toAbsolutePath().normalize();

@@ -24,7 +24,7 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.web.client.RestClient;
 import tools.jackson.databind.JsonNode;
 
-/** batch-service's REPRO into TRANSACT (COMBTRAN, CBIMPORT) and TRANBKP's unload-and-reset over {@code /internal/v1}. */
+/** batch-service's REPRO into TRANSACT (COMBTRAN, CBIMPORT) and TRANBKP's unload and keyed delete over {@code /internal/v1}. */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class BulkLoadIT {
 
@@ -88,18 +88,27 @@ class BulkLoadIT {
     }
 
     @Test
-    void unloadAndResetReturnsTheRowsInKeyOrderAndEmptiesTheTable() throws Exception {
+    void unloadReturnsTheRowsInKeyOrderAndDeleteRemovesOnlyThoseKeys() throws Exception {
         String one = tran(0, "0000000000000001");
         String three = tran(2, "0000000000000003");
         load(three, one);
 
-        JsonNode unloaded = client().post().uri("/internal/v1/bulk-loads/transactions/unload-and-reset")
-                .retrieve().body(JsonNode.class);
-
+        JsonNode unloaded = client().get().uri("/internal/v1/bulk-loads/transactions").retrieve().body(JsonNode.class);
         List<String> records = unloaded.path("records").valueStream()
                 .map(n -> new String(Base64.getDecoder().decode(n.asString()), StandardCharsets.ISO_8859_1)).toList();
         assertThat(records).containsExactly(one, three);
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM transactions", Long.class)).isZero();
+
+        load(tran(1, "0000000000000002"));
+        Map<String, List<String>> backup = Map.of("records", records.stream().map(BulkLoadIT::b64).toList());
+        JsonNode deleted = client().post().uri("/internal/v1/bulk-loads/transactions/delete")
+                .contentType(MediaType.APPLICATION_JSON).body(backup).retrieve().body(JsonNode.class);
+        JsonNode replay = client().post().uri("/internal/v1/bulk-loads/transactions/delete")
+                .contentType(MediaType.APPLICATION_JSON).body(backup).retrieve().body(JsonNode.class);
+
+        assertThat(deleted.path("deleted").asInt()).isEqualTo(2);
+        assertThat(replay.path("deleted").asInt()).isZero();
+        assertThat(jdbc.queryForList("SELECT tran_id FROM transactions", String.class))
+                .containsExactly("0000000000000002");
     }
 
     @Test

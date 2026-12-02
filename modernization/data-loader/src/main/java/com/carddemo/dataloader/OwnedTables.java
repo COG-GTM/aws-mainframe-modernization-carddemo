@@ -5,12 +5,11 @@ import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
-import java.sql.Statement;
 import java.util.List;
 
 /**
  * IDCAMS on a KSDS of record, run by the service that owns its table on its own connection (ADR-0004): REPRO into it
- * (the s3.3 conversion rules, existing keys kept) and TRANBKP's unload-and-reset (architecture.md §11.1). The caller
+ * (the s3.3 conversion rules, existing keys kept) and TRANBKP's unload and keyed delete (architecture.md §11.1). The caller
  * commits or rolls back.
  */
 @CobolSource(program = "COMBTRAN", note = "STEP10 REPRO into TRANSACT; also CBIMPORT's loads and TRANBKP's reset")
@@ -42,30 +41,42 @@ public final class OwnedTables {
         return new TableAppender(dataset(table), copybookDir).append(connection, records);
     }
 
-    /**
-     * TRANBKP STEP05R and STEP05 in one transaction: {@code LOCK TABLE ... IN SHARE ROW EXCLUSIVE MODE}, so a
-     * concurrent insert commits either before (and is backed up) or after (and stays), then the rows in key order,
-     * then every row and the dataset's source forms deleted.
-     */
-    @CobolSource(program = "TRANBKP", note = "STEP05R REPRO to BKUP(+1), STEP05 DELETE CLUSTER")
-    public static List<byte[]> unloadAndReset(Connection connection, Dataset.Table table, Path copybookDir)
+    /** TRANBKP STEP05R: REPRO FILEIN, the rows of a batch output table (TRANSACT) in key order. */
+    @CobolSource(program = "TRANBKP", note = "STEP05R REPRO INFILE(FILEIN): the KSDS in key order")
+    public static List<byte[]> unload(Connection connection, Dataset.Table table, Path copybookDir)
             throws SQLException {
+        return DataUnloader.outputRecords(connection, output(table),
+                TableAppender.checkCopybookDir(copybookDir).resolveSibling("data"));
+    }
+
+    /**
+     * TRANBKP STEP05 (DELETE CLUSTER) after the backup is cataloged: deletes exactly the rows whose keys are in
+     * {@code records}, the backup. A row stored after the unload survives, and a repeat deletes nothing more.
+     */
+    @CobolSource(program = "TRANBKP", note = "STEP05 DELETE CLUSTER: the rows in TRANSACT.BKUP(+1)")
+    public static int delete(Connection connection, Dataset.Table table, List<byte[]> records, Path copybookDir)
+            throws SQLException {
+        Dataset dataset = output(table);
+        if (table.keyColumns().size() != 1) {
+            throw new IllegalArgumentException(table.qualified() + " does not have a single key column");
+        }
+        List<String> keys = new TableAppender(dataset, copybookDir).keys(records);
+        int deleted = 0;
+        try (PreparedStatement delete = connection.prepareStatement(
+                "DELETE FROM " + table.qualified() + " WHERE " + table.keyColumns().get(0).name() + " = ?")) {
+            for (String key : keys) {
+                delete.setString(1, key);
+                deleted += delete.executeUpdate();
+            }
+        }
+        return deleted;
+    }
+
+    private static Dataset output(Dataset.Table table) {
         Dataset dataset = dataset(table);
         if (!Datasets.BATCH_OUTPUTS.contains(dataset)) {
             throw new IllegalArgumentException(table.qualified() + " is not reset by a batch job");
         }
-        try (Statement lock = connection.createStatement()) {
-            lock.execute("LOCK TABLE " + table.qualified() + " IN SHARE ROW EXCLUSIVE MODE");
-        }
-        List<byte[]> records = DataUnloader.outputRecords(connection, dataset,
-                TableAppender.checkCopybookDir(copybookDir).resolveSibling("data"));
-        try (Statement delete = connection.createStatement();
-             PreparedStatement forms = connection.prepareStatement(
-                     "DELETE FROM " + DataLoader.formsTable(dataset) + " WHERE dataset = ?")) {
-            delete.executeUpdate("DELETE FROM " + table.qualified());
-            forms.setString(1, dataset.name());
-            forms.executeUpdate();
-        }
-        return records;
+        return dataset;
     }
 }

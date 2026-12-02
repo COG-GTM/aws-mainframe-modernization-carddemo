@@ -19,6 +19,7 @@ import javax.sql.DataSource;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -31,7 +32,9 @@ import org.springframework.web.server.ResponseStatusException;
  * <ul>
  *   <li>{@code POST /internal/v1/bulk-loads/{table}}: REPRO the records into the table. Idempotent: a key already
  *       stored is kept and returned in {@code duplicateKeys} (the batch job ends RC 8), so a replay changes nothing.
- *   <li>{@code POST /internal/v1/bulk-loads/{table}/unload-and-reset}: TRANBKP's backup and reset of TRANSACT.
+ *   <li>{@code GET /internal/v1/bulk-loads/{table}}: TRANBKP STEP05R's unload of TRANSACT in key order.
+ *   <li>{@code POST /internal/v1/bulk-loads/{table}/delete}: TRANBKP STEP05, run once the backup is cataloged: deletes
+ *       the rows with the keys of the records sent (the backup). Idempotent; rows stored since the unload stay.
  * </ul>
  * Records are copybook records in ASCII, each base64 encoded.
  */
@@ -50,6 +53,11 @@ public abstract class BulkLoadEndpoint {
     public record Loaded(int inserted, List<String> duplicateKeys) {
     }
 
+    /** Response body: rows deleted. */
+    @CobolSource(program = "TRANBKP", note = "STEP05 DELETE CLUSTER")
+    public record Deleted(int deleted) {
+    }
+
     private final DataSource dataSource;
     private final String schema;
     private final Path copybookDir;
@@ -65,14 +73,7 @@ public abstract class BulkLoadEndpoint {
     @CobolSource(program = "COMBTRAN", note = "STEP10 REPRO into TRANSACT; CBIMPORT 4000-FINALIZE")
     public Loaded load(@PathVariable String table, @Valid @RequestBody Records body) {
         Dataset.Table target = owned(table);
-        List<byte[]> records = new ArrayList<>(body.records().size());
-        for (String record : body.records()) {
-            try {
-                records.add(Base64.getDecoder().decode(record));
-            } catch (IllegalArgumentException e) {
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "records must be base64");
-            }
-        }
+        List<byte[]> records = decode(body);
         try (Connection connection = dataSource.getConnection()) {
             connection.setAutoCommit(false);
             try {
@@ -95,27 +96,59 @@ public abstract class BulkLoadEndpoint {
         }
     }
 
-    @PostMapping("/internal/v1/bulk-loads/{table}/unload-and-reset")
+    @GetMapping("/internal/v1/bulk-loads/{table}")
     @InternalApi(callers = ServiceTokens.BATCH)
-    @CobolSource(program = "TRANBKP", note = "STEP05R REPRO to BKUP(+1), STEP05 DELETE CLUSTER")
-    public Records unloadAndReset(@PathVariable String table) {
-        Dataset.Table target = owned(table);
-        if (target != com.carddemo.dataloader.Datasets.TRANSACTIONS) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, table + " is not reset by a batch job");
+    @CobolSource(program = "TRANBKP", note = "STEP05R REPRO INFILE(FILEIN): the KSDS in key order")
+    public Records unload(@PathVariable String table) {
+        Dataset.Table target = resettable(table);
+        try (Connection connection = dataSource.getConnection()) {
+            connection.setReadOnly(true);
+            List<byte[]> records = OwnedTables.unload(connection, target, copybookDir);
+            return new Records(records.stream().map(Base64.getEncoder()::encodeToString).toList());
+        } catch (SQLException e) {
+            throw new IllegalStateException("unload of " + target.qualified() + " failed", e);
         }
+    }
+
+    @PostMapping("/internal/v1/bulk-loads/{table}/delete")
+    @InternalApi(callers = ServiceTokens.BATCH)
+    @CobolSource(program = "TRANBKP", note = "STEP05 DELETE CLUSTER: the rows in TRANSACT.BKUP(+1)")
+    public Deleted delete(@PathVariable String table, @Valid @RequestBody Records body) {
+        Dataset.Table target = resettable(table);
+        List<byte[]> records = decode(body);
         try (Connection connection = dataSource.getConnection()) {
             connection.setAutoCommit(false);
             try {
-                List<byte[]> records = OwnedTables.unloadAndReset(connection, target, copybookDir);
+                int deleted = OwnedTables.delete(connection, target, records, copybookDir);
                 connection.commit();
-                return new Records(records.stream().map(Base64.getEncoder()::encodeToString).toList());
+                return new Deleted(deleted);
             } catch (SQLException | RuntimeException e) {
                 connection.rollback();
                 throw e;
             }
         } catch (SQLException e) {
-            throw new IllegalStateException("unload and reset of " + target.qualified() + " failed", e);
+            throw new IllegalStateException("delete from " + target.qualified() + " failed", e);
         }
+    }
+
+    private Dataset.Table resettable(String table) {
+        Dataset.Table target = owned(table);
+        if (target != com.carddemo.dataloader.Datasets.TRANSACTIONS) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, table + " is not reset by a batch job");
+        }
+        return target;
+    }
+
+    private static List<byte[]> decode(Records body) {
+        List<byte[]> records = new ArrayList<>(body.records().size());
+        for (String record : body.records()) {
+            try {
+                records.add(Base64.getDecoder().decode(record));
+            } catch (IllegalArgumentException e) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "records must be base64");
+            }
+        }
+        return records;
     }
 
     private Dataset.Table owned(String table) {
