@@ -48,6 +48,17 @@ class PostgresInitScriptIT {
     }
 
     @Test
+    void roleCannotConnectToMaintenanceDatabases() {
+        var c = CarddemoPostgres.container();
+        for (String db : new String[] {"postgres", "template1"}) {
+            String url = c.getJdbcUrl().replace("/" + CarddemoPostgres.DATABASE, "/" + db);
+            assertThatThrownBy(() -> DriverManager.getConnection(url, CarddemoPostgres.username("auth"),
+                    CarddemoPostgres.password("auth")).close())
+                    .hasMessageContaining("permission denied for database " + db);
+        }
+    }
+
+    @Test
     void roleCannotReadAnotherServicesTables() throws SQLException {
         try (Connection account = connect("account")) {
             account.createStatement().execute("create table if not exists account.ledger_probe (id int)");
