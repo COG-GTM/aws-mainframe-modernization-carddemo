@@ -99,6 +99,8 @@ class GoldenSetIT {
         String url = CarddemoPostgres.container().getJdbcUrl();
         ENV.put("CARDDEMO_DB_URL", url);
         for (String service : CarddemoPostgres.SERVICES) {
+            // set both, so a host's own *_DB_USER cannot point the loader at a role the test database lacks
+            ENV.put(service.toUpperCase(Locale.ROOT) + "_DB_USER", CarddemoPostgres.username(service));
             ENV.put(service.toUpperCase(Locale.ROOT) + "_DB_PASSWORD", CarddemoPostgres.password(service));
             Path migrations = CarddemoPaths.find("modernization/" + service + "-service/src/main/resources/db/migration");
             Flyway.configure()
