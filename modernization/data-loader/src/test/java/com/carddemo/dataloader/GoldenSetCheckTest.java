@@ -77,6 +77,35 @@ class GoldenSetCheckTest {
     }
 
     @Test
+    void anOverlongLineIsReportedAsAMismatch() throws IOException {
+        write("reference/LS", "AB\n".getBytes(StandardCharsets.ISO_8859_1));
+        write("actual/LS", "ABC\n".getBytes(StandardCharsets.ISO_8859_1));
+        Path layout = Files.writeString(dir.resolve("TWO.cpy"), "       01  TWO-REC  PIC X(2).\n");
+
+        assertThat(check(spec("LS\tLS\tLS\t2\t" + layout + "\tTWO-REC"))).isEqualTo(DataLoaderCli.MISMATCH);
+        assertThat(report).contains("Java file: a line is longer than LRECL 2");
+    }
+
+    @Test
+    void identifiersAreNotPrintedOnlyAmounts() throws IOException {
+        RecordCodec codec = RecordCodec.of(CopybookParser.parse(dataDivision(), "OUT-ACCT-REC"), CodePage.ASCII);
+        write("reference/OUTFILE", outRecord("1.00"));
+        write("actual/OUTFILE", codec.encode(DecodedRecord.empty(codec.layout()).set("OUT-ACCT-ID", 2L)
+                .set("OUT-ACCT-CURR-BAL", new BigDecimal("1.00"))));
+
+        assertThat(check(spec("OUT\tOUTFILE\tFB\t107\t" + CBACT01C + "\tOUT-ACCT-REC")))
+                .isEqualTo(DataLoaderCli.MISMATCH);
+        assertThat(report).contains("field OUT-ACCT-REC.OUT-ACCT-ID (bytes 1-11) number differs");
+    }
+
+    @Test
+    void aSpecListingADatasetTwiceIsRejected() throws IOException {
+        String row = "OUT\tOUTFILE\tFB\t107\t" + CBACT01C + "\tOUT-ACCT-REC";
+
+        assertThat(check(spec(row + "\n" + row))).isEqualTo(DataLoaderCli.LOAD_FAILED);
+    }
+
+    @Test
     void aMissingOutputFails() throws IOException {
         write("reference/OUTFILE", outRecord("1.00"));
 

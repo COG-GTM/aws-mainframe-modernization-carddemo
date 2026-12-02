@@ -83,6 +83,9 @@ public final class GoldenSetCheck {
             if (c.length != 6 || !Set.of("FB", "LS", "VB").contains(c[2])) {
                 throw new IllegalArgumentException(spec + ": bad line: " + line);
             }
+            if (outputs.stream().anyMatch(o -> o.dataset().equals(c[0]) || o.file().equals(c[1]))) {
+                throw new IllegalArgumentException(spec + ": dataset or file listed twice: " + line);
+            }
             outputs.add(new Output(c[0], c[1], c[2], Integer.parseInt(c[3]), root.resolve(c[4]),
                     List.of(c[5].split(","))));
         }
@@ -141,8 +144,8 @@ public final class GoldenSetCheck {
                 got.addAll(FixedLengthFile.split(trim(actual, output.lrecl()), output.lrecl()));
             }
             case "LS" -> {
-                List<LineSequentialFile.Line> a = LineSequentialFile.read(reference, output.lrecl());
-                List<LineSequentialFile.Line> b = LineSequentialFile.read(actual, output.lrecl());
+                List<LineSequentialFile.Line> a = lines(reference, output.lrecl(), differences, "reference");
+                List<LineSequentialFile.Line> b = lines(actual, output.lrecl(), differences, "Java");
                 for (int i = 0; i < Math.min(a.size(), b.size()); i++) {
                     if (a.get(i).physicalLength() != b.get(i).physicalLength()
                             || !Arrays.equals(a.get(i).terminator(), b.get(i).terminator())) {
@@ -169,6 +172,16 @@ public final class GoldenSetCheck {
                         .allMatch(i -> Arrays.equals(expected.get(i), got.get(i)))
                 : Arrays.equals(reference, actual);
         return new Result(output, got.size(), identical, masked, differences);
+    }
+
+    private static List<LineSequentialFile.Line> lines(byte[] bytes, int lrecl, List<String> differences,
+                                                       String side) {
+        try {
+            return LineSequentialFile.read(bytes, lrecl);
+        } catch (IllegalArgumentException e) {
+            differences.add(side + " file: a line is longer than LRECL " + lrecl);
+            return List.of();
+        }
     }
 
     private static byte[] trim(byte[] bytes, int lrecl) {
@@ -240,18 +253,24 @@ public final class GoldenSetCheck {
         }
     }
 
-    /** Numbers are shown decoded; text is not (it may be PII), only that it differs. */
+    /**
+     * Amounts (numbers with decimals) are shown decoded; identifiers, other numbers and text are not (they may identify
+     * a customer or card), only that they differ. Invalid bytes are never shown.
+     */
     private static String values(RecordCodec codec, FieldLayout field, byte[] expected, byte[] actual) {
         if (field.picture() == null || !field.picture().isNumeric()) {
             return "text differs";
         }
-        return "expected " + number(codec, field, expected) + ", Java " + number(codec, field, actual);
+        if (field.picture().scale() == 0) {
+            return "number differs";
+        }
+        return "expected " + amount(codec, field, expected) + ", Java " + amount(codec, field, actual);
     }
 
-    private static String number(RecordCodec codec, FieldLayout field, byte[] record) {
+    private static String amount(RecordCodec codec, FieldLayout field, byte[] record) {
         try {
             Object value = codec.decode(record, DecodeMode.LENIENT).get(field.key());
-            return value instanceof BigDecimal d ? d.toPlainString() : String.valueOf(value);
+            return value instanceof BigDecimal d ? d.toPlainString() : "(invalid " + field.usage() + ")";
         } catch (RuntimeException e) {
             return "(invalid " + field.usage() + ")";
         }
