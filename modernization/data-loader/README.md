@@ -71,7 +71,8 @@ sequential, read as the same per-schema roles.
 secrets=$(mktemp -d)
 for s in auth account card transaction batch; do docker compose cp "postgres:/run/secrets/carddemo/$s" "$secrets/"; done
 out=$(mktemp -d)   # the files hold the sample PII: owner-only, outside the checkout, never app/data
-# a dataset unloads in the --source it was loaded from, so each unload follows its own load
+# a dataset unloads in the --source it was loaded from, so each unload follows its own load;
+# --replace clears the tables (posted transactions too): run this against a local sample database only
 java -jar data-loader/target/data-loader.jar --source=EBCDIC --replace --sample-users --secrets-dir="$secrets"
 java -jar data-loader/target/data-loader.jar --source=EBCDIC --sample-users --secrets-dir="$secrets" --unload="$out"
 java -jar data-loader/target/data-loader.jar --source=ASCII --replace --secrets-dir="$secrets"
