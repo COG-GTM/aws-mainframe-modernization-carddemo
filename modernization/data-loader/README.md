@@ -31,7 +31,8 @@ rm -rf "$secrets"
 
 Each schema is written as its own role `carddemo_<service>` (override with `<SERVICE>_DB_USER`), so the loader needs no
 cross-schema grants. Exit codes: 0 loaded and reconciled, 8 reconciliation mismatch, 12 load stopped (stderr says
-whether nothing was committed or some schemas were and the load must be rerun with `--replace`), 16 usage error.
+whether nothing was committed or data may be committed, after a commit, a failed commit whose outcome is unknown, or a
+failed reconciliation read, in which case rerun with `--replace`), 16 usage error.
 
 ## What goes where
 
