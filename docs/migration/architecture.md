@@ -130,9 +130,9 @@ Extra tables (not VSAM): `account.account_postings` (posting ledger, unique `tra
 
 | COBOL unit of work | Records | Target |
 |---|---|---|
-| COBIL00C `WRITE-TRANSACT-FILE` then `UPDATE-ACCTDAT-FILE` (C1) | TRANSACT + ACCTDAT | transaction-service writes the transaction **and** an outbox row in one local transaction, then calls account-service `POST /internal/v1/postings` (account id in the body) (idempotent by TRAN-ID, L16: a replay succeeds only if account, amount, date and posting type all match; any difference is 409). A relay retries pending outbox rows; a reconciliation query lists postings without a transaction and the reverse (L17). |
-| CBTRN02C `2700-UPDATE-TCATBAL`, `2800-UPDATE-ACCOUNT-REC`, `2900-WRITE-TRANSACTION-FILE` (C2) | TCATBALF + ACCTDAT + TRANSACT | Same posting path: TCATBAL + TRANSACT + outbox locally, account delta through the idempotent posting API. |
-| CBACT04C `1050-UPDATE-ACCOUNT`, `1300-B-WRITE-TX` | ACCTDAT + SYSTRAN | Account: account-service `POST /internal/v1/interest-cycles` (account id in the body) keyed by (account, cycle month = PARM-DATE `yyyyMM`): a replay with the same PARM-DATE returns the stored result, another PARM-DATE in the same month is 409, so a month is charged once (L15, L22). Interest transactions: written to the `SYSTRAN(+1)` generation by batch-service, not posted; COMBTRAN inserts them into TRANSACT. No outbox. On restart the generation is rebuilt from the start; already-applied cycles return their stored interest amounts, so the deterministic TRAN-IDs (L15) and records come out identical without charging twice. The generation is cataloged only when the step completes. |
+| COBIL00C `WRITE-TRANSACT-FILE` then `UPDATE-ACCTDAT-FILE` (C1) | TRANSACT + ACCTDAT | transaction-service writes the transaction **and** an outbox row in one local transaction, then calls account-service `POST /internal/v1/postings` (account id in the body) (idempotent by TRAN-ID, L16: a replay succeeds only if account, amount, date and posting type all match; any difference is 409). A relay retries pending outbox rows. Reconciliation compares only the transactions that carry an outbox row (bill payments, POSTTRAN postings) with the ledger, both ways (L17); COTRN02C entries and COMBTRAN-loaded interest rows have no posting and are not compared. |
+| CBTRN02C `2700-UPDATE-TCATBAL`, `2800-UPDATE-ACCOUNT-REC`, `2900-WRITE-TRANSACTION-FILE` (C2) | TCATBALF + ACCTDAT + TRANSACT | Same posting path: TCATBAL + TRANSACT + outbox locally, account delta through the idempotent posting API. The transaction-service posting endpoint is idempotent by TRAN-ID too: a replay with identical content returns the stored result without a second TCATBAL update, any difference is 409, so a POSTTRAN chunk replayed after a lost checkpoint does not abend on the unique key. |
+| CBACT04C `1050-UPDATE-ACCOUNT`, `1300-B-WRITE-TX` | ACCTDAT + SYSTRAN | Account: account-service `POST /internal/v1/interest-cycles` (account id in the body) keyed by (account, cycle month = PARM-DATE `yyyyMM`): a replay with the same PARM-DATE returns the stored result, another PARM-DATE in the same month is 409, so a month is charged once (L15, L22). Interest transactions: written to the `SYSTRAN(+1)` generation by batch-service, not posted; COMBTRAN inserts them into TRANSACT. No outbox. INTCALC is the one job that does not resume mid-step: on restart its step re-reads TCATBALF from the start (reader state not saved) and rebuilds the generation. The run timestamp is resolved once per job instance and kept in its parameters, and already-applied cycles return their stored interest amounts, so TRAN-IDs (L15), amounts and both timestamps come out identical without charging twice. The generation is cataloged only when the step completes. |
 | COACTUPC `9600-WRITE-PROCESSING` (C3) | ACCTDAT + CUSTDAT | One local transaction in account-service (co-located). |
 
 ## 6. Program allocation
@@ -215,7 +215,7 @@ Detail in [ADR-0005](../adr/0005-cics-to-rest-mapping.md), [ADR-0006](../adr/000
 | CICS / COBOL construct | Target |
 |---|---|
 | COMMAREA `CARDDEMO-COMMAREA` (COCOM01Y) | `CDEMO-USER-ID` / `CDEMO-USER-TYPE` → claims of the signed session token (JWT). Customer/account/card keys → request DTO fields and router state; never in URLs. `CDEMO-FROM-PROGRAM` / `CDEMO-FROM-TRANID` → React Router `location.state.from` (back target for PF3). `CDEMO-LAST-MAP*` → not needed. |
-| Pseudo-conversational `RETURN TRANSID` + `RECEIVE MAP` / `SEND MAP` | Stateless REST: first display (`EIBCALEN = 0` / `CDEMO-PGM-ENTER`) = `GET`; ENTER on a re-entered screen (`CDEMO-PGM-REENTER`) = `POST`/`PUT`/`DELETE`. No server session. |
+| Pseudo-conversational `RETURN TRANSID` + `RECEIVE MAP` / `SEND MAP` | Stateless REST: first display (`EIBCALEN = 0` / `CDEMO-PGM-ENTER`) = a read: `GET`, or the safe `POST …/lookup` when the key is an account or card number (§7); ENTER on a re-entered screen (`CDEMO-PGM-REENTER`) = the read again or `POST`/`PUT`/`DELETE` for a change. No server session. |
 | `SEND MAP … ERASE` with `WS-MESSAGE` / `ERRMSGO` | Response body field `message` (info) or the error envelope (`message`, `fieldErrors`). |
 | Cursor positioning (`MOVE -1 TO …L`) | `fieldErrors[0].field` → React focuses that input. |
 | `READ … UPDATE` + `REWRITE` | JPA `@Version`; the read (GET or lookup) returns `version`, PUT requires it; mismatch → 409 `CHANGED` with the COBOL text (L18). |
@@ -231,7 +231,7 @@ Detail in [ADR-0005](../adr/0005-cics-to-rest-mapping.md), [ADR-0006](../adr/000
 | `INQUIRE` (COMEN01C checks a program is installed) | Menu entry for an extension program is disabled. |
 | PF keys | Default: ENTER = submit, PF3 = back to `from` (or menu), PF4 = clear, PF5 = save/confirm delete, PF7/PF8 = page back/forward, PF12 = cancel. Each screen follows its program's `EVALUATE EIBAID`, which wins over the default: on PF3, COUSR02C `UPDATE-USER-INFO` runs before going back, so its PF3 saves. Buttons plus `F3`… keyboard shortcuts. |
 | BMS attributes (protected, bright, colour) | Read-only inputs, emphasis and error styling; no 3270 colours. |
-| `CEMT SET FILE CLOSED/OPEN` (CLOSEFIL/OPENFIL) | Batch window: `batch.batch_window` flag naming the closed files (CLOSEFIL closes TRANSACT, CCXREF, ACCTDAT, CXACAIX, USRSEC). While set, every online request that reads or writes a closed file returns 503 `NOTOPEN`, as a CICS file request on a closed file fails; CUSTDAT and CARDDAT stay available. |
+| `CEMT SET FILE CLOSED/OPEN` (CLOSEFIL/OPENFIL) | Batch window: rows in `batch.batch_window`, one per running flow execution, naming the closed files (CLOSEFIL closes TRANSACT, CCXREF, ACCTDAT, CXACAIX, USRSEC); OPENFIL deletes only its own flow's row, so a file reopens when no running flow holds it. While set, every online request that reads or writes a closed file returns 503 `NOTOPEN`, as a CICS file request on a closed file fails; CUSTDAT and CARDDAT stay available. |
 
 ## 9. Error envelope and RESP codes
 
@@ -305,14 +305,16 @@ Flows (from `app/scheduler/CardDemo.controlm` and `CardDemo.ca7`):
 | `dailyPosting` (CA-7) | CLOSEFIL → POSTTRAN → WAITSTEP → OPENFIL | cron, daily |
 | `weeklyDisclosureGroupsRefresh` | CLOSEFIL → DISCGRP → WAITSTEP → OPENFIL | cron, Saturday 23:00 |
 | `monthlyInterestCalculation` | CLOSEFIL → INTCALC → COMBTRAN → WAITSTEP → OPENFIL | cron, monthly |
-| `statements` (CA-7) | CREASTMT | after monthly interest |
+| `statements` (CA-7) | CLOSEFIL → CREASTMT → WAITSTEP → OPENFIL (TXT2PDF1 deferred) | after `monthlyInterestCalculation` |
 | `goldenChain` (verification) | POSTTRAN → TRANBKP → INTCALC → COMBTRAN → TRANREPT → CREASTMT | CLI only |
 
 Cron is off by default in the `local` profile. CLI: `java -jar batch-service.jar --job=POSTTRAN --dd=DALYTRAN=… --parm=…`
 exits with the job's return code. Financial and load jobs (POSTTRAN, INTCALC, COMBTRAN, TRANBKP, CREASTMT and the
 load jobs) are keyed by business date (INTCALC by cycle month), so a second launch for a period that already **completed** is refused (L22).
 Relaunching a `FAILED` or `STOPPED` instance with the same parameters (CLI, HTTP or the flow) is a Spring Batch
-restart from the last committed chunk; idempotent posting keys make the replayed chunk safe. Report and extract
+restart from the last committed chunk (INTCALC restarts its step from the beginning, §5.2). Every write a chunk makes is
+idempotent by its key, so replaying a chunk whose commit succeeded before the checkpoint failed is safe. Clock values
+are resolved once per job instance and reused on restart. Report and extract
 jobs (TRANREPT, PRTCATBL, READ*, CBEXPORT) are keyed by their run parameters plus a request id, so two TRANREPT
 requests with different date windows on the same day both run.
 

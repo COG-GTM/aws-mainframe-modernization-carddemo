@@ -11,7 +11,8 @@ Navigation is `XCTL` driven by menu options (COMEN02Y, COADM02Y) and PF keys.
 ## Decision
 - COMMAREA → request DTOs plus a signed session token. User id and type are JWT claims (ADR-0008); selected keys
   are request fields and router state (account and card numbers never in a URL); `CDEMO-FROM-PROGRAM` is React Router `location.state.from`.
-- First display (`EIBCALEN = 0`, `CDEMO-PGM-ENTER`) is a `GET`; ENTER on a re-entered screen is `POST`/`PUT`/`DELETE`.
+- First display (`EIBCALEN = 0`, `CDEMO-PGM-ENTER`) is a read: `GET`, or a side-effect-free `POST …/lookup` when the
+  key is an account or card number; ENTER on a re-entered screen is `POST`/`PUT`/`DELETE`.
   No server-side conversation state.
 - `XCTL` and PF-key navigation → React routes (architecture.md §7). ENTER submit, PF3 back, PF4 clear,
   PF5 save/delete, PF7/PF8 page, PF12 cancel by default; each is a button with the function key as shortcut. The

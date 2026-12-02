@@ -27,7 +27,9 @@ Rules:
    outbox in transaction-service and an idempotent posting API in account-service keyed by TRAN-ID alone (one ledger
    row per TRAN-ID that records the posting type, as TRANSACT's unique key requires). A replay succeeds only if
    account, amount, date and type all match; the same TRAN-ID with any difference → 409 and no second debit (L16).
-   A reconciliation query and repair job cover the outbox window (L17). CBACT04C is different: it rewrites the
+   The transaction-service side is idempotent by TRAN-ID in the same way, so a replayed batch chunk is safe.
+   A reconciliation query (transactions that have an outbox row vs. the ledger) and a repair job cover the outbox
+   window (L17). CBACT04C is different: it rewrites the
    account through an interest-cycle API keyed by (account, cycle month) and writes its transactions to the
    `SYSTRAN` dataset, which COMBTRAN inserts into TRANSACT.
 5. batch-service reads and loads domain data through chunked, keyset-paged internal endpoints.

@@ -16,7 +16,8 @@ branch had no scheduler and never built TRANBKP/PRTCATBL (prior-work-lessons §8
   = return code), and `POST /api/v1/batch/jobs/{name}` for role A.
 - Financial and load job instances are keyed by business date (INTCALC by cycle month, matching the account-service
   interest-cycle key, so two PARM-DATEs in one month cannot both charge), so a completed period runs once (L22); relaunching
-  a failed or stopped instance with the same parameters restarts it from the last committed chunk; report and extract
+  a failed or stopped instance with the same parameters restarts it from the last committed chunk (INTCALC instead
+  restarts its step from the beginning with the same frozen run timestamp, see architecture.md §5.2); report and extract
   jobs (TRANREPT, PRTCATBL, READ*, CBEXPORT) are keyed by their parameters plus a request id, so same-day requests
   with different windows do not collide. Parameters are resolved once and shared by
   steps (L15). Datasets and GDG generations live on a volume, cataloged in `batch.dataset_generation`, each with an
