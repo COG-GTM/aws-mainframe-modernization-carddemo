@@ -1,0 +1,20 @@
+name: inventory
+
+on:
+  pull_request:
+    branches: [main, "migrations/**"]
+  push:
+    branches: [main, "migrations/**"]
+
+jobs:
+  inventory:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Inventory is current and complete
+        run: python3 scripts/inventory/build_inventory.py --check
+      - name: Unit tests
+        run: python3 -m unittest discover -s scripts/inventory -p "test_*.py" -v
