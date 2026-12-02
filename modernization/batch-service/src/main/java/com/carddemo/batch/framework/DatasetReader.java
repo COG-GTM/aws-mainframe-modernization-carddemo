@@ -8,10 +8,11 @@ import org.springframework.batch.infrastructure.item.support.AbstractItemCountin
 
 /**
  * Sequential input DD read as raw records (decode them with {@code RecordCodec}). The read count is checkpointed
- * with each chunk, so a restart resumes after the last committed record.
+ * with each chunk, so a restart resumes after the last committed record. It holds per-execution state, so declare it
+ * as a {@code @StepScope} bean.
  */
 @NoCobolSource(reason = "Sequential file READ of an input DD; the program logic lives in the processor")
-public final class DatasetReader extends AbstractItemCountingItemStreamItemReader<byte[]> {
+public class DatasetReader extends AbstractItemCountingItemStreamItemReader<byte[]> {
 
     private final String ddName;
     private final String defaultReference;

@@ -21,7 +21,7 @@ import org.springframework.stereotype.Component;
 
 /**
  * Applied to every CardDemo job and step by {@link JclJobs}: freezes the run timestamp per job instance (reused on
- * restart, L15), turns each step's {@code RETURN-CODE} into its exit code ({@code RC0004}) or {@code ABEND}, and ends
+ * restart, L15), records each step's {@code RETURN-CODE} ({@code RC0004}) or abend in its exit description, and ends
  * the job with MAXCC over the latest execution of every step of the instance, so a restart keeps the codes of the
  * steps it skipped. Abends are logged with their code, program, paragraph and step.
  */
@@ -65,13 +65,13 @@ public class JclJobListener implements JobExecutionListener, StepExecutionListen
         if (step.getStatus() == BatchStatus.COMPLETED) {
             int rc = ReturnCode.of(step);
             log.info("JOB {} STEP {} ENDED RC={}", job, step.getStepName(), String.format("%04d", rc));
-            return new ExitStatus(ReturnCode.exitCode(rc));
+            return ExitStatus.COMPLETED.addExitDescription(ReturnCode.exitCode(rc));
         }
         BatchAbendException abend = BatchAbendException.of(
                 step.getFailureExceptions().isEmpty() ? null : step.getFailureExceptions().get(0), step.getStepName());
         log.error("JOB {} STEP {} ABEND {} PROGRAM {} PARAGRAPH {} - {}", job, step.getStepName(),
                 abend.abendCodeText(), abend.program(), abend.paragraph(), abend.getMessage());
-        return new ExitStatus(ReturnCode.ABEND_EXIT_CODE, abend.getMessage());
+        return ExitStatus.FAILED.addExitDescription(ReturnCode.ABEND_EXIT_CODE + " " + abend.getMessage());
     }
 
     @Override

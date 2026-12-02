@@ -2,6 +2,7 @@ package com.carddemo.batch.framework;
 
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import org.springframework.batch.core.configuration.annotation.StepScope;
 import org.springframework.batch.core.job.Job;
 import org.springframework.batch.core.step.Step;
 import org.springframework.batch.core.step.StepContribution;
@@ -32,21 +33,36 @@ class SampleJobConfiguration {
     private static final Pattern ABEND = Pattern.compile("ABEND=(\\d{4})");
 
     @Bean
-    Job sampleJob(JclJobs jcl, Idcams idcams, GdgCatalog catalog, DatasetResolver resolver, JdbcTemplate jdbc) {
+    @StepScope
+    GenerationOutput sampleSysut2(GdgCatalog catalog) {
+        return new GenerationOutput(catalog, BASE, "SYSUT2");
+    }
+
+    @Bean
+    @StepScope
+    DatasetReader sampleSysut1(DatasetResolver resolver) {
+        return new DatasetReader("SYSUT1", null, RecordFormat.FB, LRECL, resolver);
+    }
+
+    /** A flow job, so default {@code next()} transitions are exercised with the RC-carrying steps. */
+    @Bean
+    Job sampleJob(JclJobs jcl, Idcams idcams, JdbcTemplate jdbc, GenerationOutput sampleSysut2,
+                  DatasetReader sampleSysut1) {
         ClusterStore work = new JdbcWorkDataset(jdbc, WORK);
-        GenerationOutput sysut2 = new GenerationOutput(catalog, BASE, "SYSUT2");
+        GenerationOutput sysut2 = sampleSysut2;
         Step copy = jcl.<byte[], byte[]>chunk("STEP10", CHUNK)
-                .reader(new DatasetReader("SYSUT1", null, RecordFormat.FB, LRECL, resolver))
+                .reader(sampleSysut1)
                 .processor(SampleJobConfiguration::validate)
                 .writer(sysut2::write)
                 .stream(sysut2)
                 .listener(sysut2)
                 .build();
         return jcl.job(JOB)
-                .start(idcams.deleteDefine("STEP05", work))
+                .flow(idcams.deleteDefine("STEP05", work))
                 .next(copy)
                 .next(idcams.repro("STEP15", "INFILE", BASE + "(+1)", RecordFormat.FB, LRECL, work))
                 .next(jcl.tasklet("STEP20", SampleJobConfiguration::finish).build())
+                .end()
                 .build();
     }
 
