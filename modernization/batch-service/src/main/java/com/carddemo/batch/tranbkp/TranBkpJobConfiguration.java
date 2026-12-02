@@ -33,8 +33,8 @@ import org.springframework.context.annotation.Configuration;
  * keeps it and does not unload again.</li>
  * <li>STEP05 (IDCAMS DELETE CLUSTER and ALTERNATEINDEX, {@code IF MAXCC LE 08 THEN SET MAXCC = 0}): deletes from
  * {@code transaction.transactions} exactly the rows in that backup, by key, through transaction-service. A posting
- * stored after the unload survives; a restart after a failed delete reruns only this step against the same
- * generation. The AIX (TRANIDX) is the transaction-service {@code proc_ts} index and goes with its rows.</li>
+ * stored after the unload survives; a restart after a failed delete reruns only this step against the file STEP05R
+ * wrote, whatever FILEOUT is bound to then. The AIX (TRANIDX) is the transaction-service {@code proc_ts} index and goes with its rows.</li>
  * <li>STEP10 (IDCAMS DEFINE CLUSTER, COND=(4,LT)): the cluster's table is defined by Flyway, so there is nothing
  * left to define.</li>
  * </ul>
@@ -48,6 +48,7 @@ public class TranBkpJobConfiguration {
     public static final String BACKUP = "AWS.M2.CARDDEMO.TRANSACT.BKUP(+1)";
     static final int LRECL = 350;
     private static final String FILEOUT = "FILEOUT";
+    private static final String BACKUP_WRITTEN = "TRANBKP.STEP05R.FILEOUT";
 
     @Bean
     Job tranBkpJob(JclJobs jcl, Idcams idcams, GdgCatalog catalog, SystemOfRecord tables) {
@@ -69,15 +70,18 @@ public class TranBkpJobConfiguration {
     static RepeatStatus backup(StepContribution contribution, GdgCatalog catalog, SystemOfRecord tables) {
         var step = contribution.getStepExecution();
         String reference = DatasetOutput.reference(step, FILEOUT, BACKUP);
-        if (GdgCatalog.isRelativeReference(reference) && catalog.ownGeneration(base(reference),
-                step.getJobExecution().getJobInstanceId()).filter(g -> g.status() == Generation.Status.CATALOGED)
-                .isPresent()) {
+        var cataloged = GdgCatalog.isRelativeReference(reference)
+                ? catalog.ownGeneration(base(reference), step.getJobExecution().getJobInstanceId())
+                        .filter(g -> g.status() == Generation.Status.CATALOGED)
+                : java.util.Optional.<Generation>empty();
+        if (cataloged.isPresent()) {
+            remember(step, cataloged.get().path());
             return RepeatStatus.FINISHED;
         }
         List<byte[]> records = tables.unload(Datasets.TRANSACTIONS);
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         records.forEach(r -> out.writeBytes(RecordFormat.FB.encode(r, LRECL)));
-        DatasetOutput.write(catalog, step, FILEOUT, BACKUP, out.toByteArray());
+        remember(step, DatasetOutput.write(catalog, step, FILEOUT, BACKUP, out.toByteArray()));
         contribution.incrementWriteCount(records.size());
         if (records.isEmpty()) {
             ReturnCode.set(contribution, ReturnCode.WARNING);
@@ -85,14 +89,18 @@ public class TranBkpJobConfiguration {
         return RepeatStatus.FINISHED;
     }
 
-    /** STEP05: IDCAMS {@code DELETE ... CLUSTER}, limited to the rows STEP05R backed up to FILEOUT. */
+    /**
+     * STEP05: IDCAMS {@code DELETE ... CLUSTER}, limited to the rows STEP05R backed up. It reads the file STEP05R
+     * wrote, kept in the job's execution context, so a restart that rebinds FILEOUT still deletes only those rows.
+     */
     @CobolSource(program = "TRANBKP", note = "STEP05 DELETE CLUSTER, DELETE ALTERNATEINDEX")
     static RepeatStatus delete(StepContribution contribution, GdgCatalog catalog, SystemOfRecord tables) {
         var step = contribution.getStepExecution();
-        String reference = DatasetOutput.reference(step, FILEOUT, BACKUP);
-        Path backup = GdgCatalog.isRelativeReference(reference)
-                ? catalog.resolveReference(reference, step.getJobExecution().getJobInstanceId())
-                : Path.of(reference);
+        String written = step.getJobExecution().getExecutionContext().getString(BACKUP_WRITTEN, null);
+        if (written == null) {
+            throw new IllegalStateException("STEP05R recorded no backup; nothing is deleted");
+        }
+        Path backup = Path.of(written);
         byte[] data = JobFiles.read(FILEOUT, backup);
         List<byte[]> records = new ArrayList<>(data.length / LRECL);
         for (int at = 0; at + LRECL <= data.length; at += LRECL) {
@@ -100,6 +108,10 @@ public class TranBkpJobConfiguration {
         }
         contribution.incrementWriteCount(records.isEmpty() ? 0 : tables.delete(Datasets.TRANSACTIONS, records));
         return RepeatStatus.FINISHED;
+    }
+
+    private static void remember(org.springframework.batch.core.step.StepExecution step, Path backup) {
+        step.getJobExecution().getExecutionContext().putString(BACKUP_WRITTEN, backup.toString());
     }
 
     private static String base(String reference) {

@@ -200,7 +200,7 @@ class HousekeepingJobsIT {
         byte[] postedAfterUnload = tran(1, "0000000000000012");
         tables.load(Datasets.TRANSACTIONS, List.of(postedAfterUnload));
 
-        BatchRunResult restarted = runInstance("TRANBKP", run);
+        BatchRunResult restarted = runInstance("TRANBKP", run, "--dd=FILEOUT=" + DATASETS.resolve("rebound"));
 
         assertThat(restarted.returnCode()).isZero();
         assertThat(restarted.execution().getJobInstanceId()).isEqualTo(failed.execution().getJobInstanceId());
