@@ -143,16 +143,23 @@ public class ReadAcctJobConfiguration {
             });
         }
 
-        /** The file a path names: its real path, or its directory's real path (resolved by the OS) plus its name. */
+        /**
+         * The file a path names: the real path (resolved by the OS) of its nearest existing ancestor, plus the
+         * components that do not exist yet (none of them can be a link).
+         */
         private static Path identity(Path path) {
-            Path absolute = path.toAbsolutePath();
+            Path existing = path.toAbsolutePath();
+            java.util.Deque<Path> missing = new java.util.ArrayDeque<>();
             try {
-                if (Files.exists(absolute)) {
-                    return absolute.toRealPath();
+                while (existing.getParent() != null && !Files.exists(existing)) {
+                    missing.push(existing.getFileName());
+                    existing = existing.getParent();
                 }
-                Path dir = absolute.getParent();
-                return dir != null && Files.isDirectory(dir) ? dir.toRealPath().resolve(absolute.getFileName())
-                        : absolute.normalize();
+                Path identity = existing.toRealPath();
+                for (Path name : missing) {
+                    identity = identity.resolve(name);
+                }
+                return identity.normalize();
             } catch (IOException e) {
                 throw new UncheckedIOException(path.toString(), e);
             }
