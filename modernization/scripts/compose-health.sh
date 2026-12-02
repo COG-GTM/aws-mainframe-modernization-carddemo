@@ -3,6 +3,13 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+# Port overrides may live in .env (read by Compose); the environment wins, as in Compose.
+if [[ -f .env ]]; then
+  while IFS='=' read -r key value; do
+    [[ "$key" =~ ^[A-Z_]+_PORT$ && -n "$value" && -z "${!key:-}" ]] && export "$key=$value"
+  done < <(grep -E '^[A-Z_]+_PORT=' .env)
+fi
+
 declare -A ports=(
   [auth-service]="${AUTH_SERVICE_PORT:-8081}"
   [account-service]="${ACCOUNT_SERVICE_PORT:-8082}"
