@@ -358,8 +358,9 @@ lock (`BatchCycleLock`) refuses a cycle while another runs (NOT RUN RC 16). KSDS
 the cycle rewrote them (TCATBALF and ACCTDATA after POSTTRAN, TRANSACT after COMBTRAN) are unloaded from their owning
 services into `datasets/NIGHTLY/I<instance>/` just before that job; XREFFILE, CUSTFILE, TRANTYPE, TRANCATG and DISCGRP
 are DDs of the cycle (the cron trigger reads them from `carddemo.batch.schedule.nightly.inputs`). Example:
-`--job=NIGHTLY --param=CYCLE-DATE=2022-07-18 --param=DALYTRAN-INSTANCE=<id> --dd=XREFFILE=… --dd=CUSTFILE=…
---dd=TRANTYPE=… --dd=TRANCATG=… --dd=DISCGRP=…`.
+`--job=NIGHTLY --param=CYCLE-DATE=2022-07-29 --param=DALYTRAN-INSTANCE=<id> --dd=XREFFILE=… --dd=CUSTFILE=…
+--dd=TRANTYPE=… --dd=TRANCATG=… --dd=DISCGRP=…` (2022-07-29 is July 2022's month-end business day, so INTCALC
+and CREASTMT run; another date runs them with `--carddemo.batch.schedule.monthly-cycle=<day>`).
 
 Cron is off by default in the `local` profile. CLI: `java -jar batch-service.jar --job=POSTTRAN --dd=DALYREJS=… --parm=…` (DALYTRAN is staged by data-loader)
 exits with the job's return code. Financial and load jobs (POSTTRAN, INTCALC, COMBTRAN, TRANBKP, CREASTMT and the
