@@ -189,14 +189,18 @@ public class IntCalcJobConfiguration {
             String rec = codePage.decode(r, 0, 28);
             if (!digits(rec.substring(0, 11)) || !digits(rec.substring(13, 17))) {
                 throw new BatchAbendException(999, Cbact04c.PROGRAM, "1000-TCATBALF-GET-NEXT",
-                        "NON-NUMERIC KEY: " + rec.substring(0, 17), null);
+                        "NON-NUMERIC KEY: " + printable(rec.substring(0, 17)), null);
             }
             try {
                 ZonedDecimal.decode(rec.substring(17, 28), 2, true);
             } catch (IllegalArgumentException e) {
                 throw new BatchAbendException(999, Cbact04c.PROGRAM, "1000-TCATBALF-GET-NEXT",
-                        "INVALID TRAN-CAT-BAL FOR KEY " + rec.substring(0, 17) + ": " + e.getMessage(), e);
+                        "INVALID TRAN-CAT-BAL FOR KEY " + printable(rec.substring(0, 17)), e);
             }
+        }
+
+        private static String printable(String field) {
+            return field.replaceAll("[^\\x20-\\x7E]", "?");
         }
 
         private static boolean digits(String field) {
