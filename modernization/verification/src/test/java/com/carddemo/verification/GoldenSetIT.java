@@ -181,6 +181,14 @@ class GoldenSetIT {
                 batch.add("--dd=" + k.dd() + "=" + input.resolve("ASCII").resolve(k.asciiFile()));
             }
         }
+        // input DDs are opened INPUT by the COBOL program: the Java job must leave them unchanged
+        Map<Path, byte[]> inputs = new java.util.LinkedHashMap<>();
+        for (Ksds k : job.ksds()) {
+            if (k.asciiFile() != null) {
+                Path file = input.resolve("ASCII").resolve(k.asciiFile());
+                inputs.put(file, Files.readAllBytes(file));
+            }
+        }
         job.outputs().forEach(dd -> batch.add("--dd=" + dd + "=" + javaOut.resolve(dd)));
         batch.addAll(job.javaArgs());
         Map<String, String> batchEnv = Map.of(
@@ -191,6 +199,10 @@ class GoldenSetIT {
         GnuCobol.Run javaRun = GnuCobol.exec(batch, batchEnv, null, work);
         Files.writeString(root.resolve("java.log"), javaRun.output(), StandardCharsets.UTF_8);
         assertThat(javaRun.exitCode()).as("Java " + job.job() + " RC:\n" + tail(javaRun.output())).isZero();
+        for (Map.Entry<Path, byte[]> in : inputs.entrySet()) {
+            assertThat(in.getKey()).as("Java " + job.job() + " changed its input " + in.getKey().getFileName())
+                    .isRegularFile().hasBinaryContent(in.getValue());
+        }
         dataLoader(8, "--source=ASCII", "--data-dir=" + data, "--unload=" + javaOut);
         dataLoader("--source=ASCII", "--data-dir=" + data, "--unload=" + javaOut, "--unload-outputs");
 
