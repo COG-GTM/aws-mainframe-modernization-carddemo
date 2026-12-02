@@ -82,6 +82,16 @@ public record BatchCommandLine(String job, String parm, Map<String, String> para
 
     /** Parses the Spring Boot option arguments; {@code --sysin} names a file whose content becomes {@code SYSIN}. */
     public static BatchCommandLine parse(ApplicationArguments args) {
+        if (!args.getNonOptionArgs().isEmpty()) {
+            throw new IllegalArgumentException("unexpected argument " + args.getNonOptionArgs().get(0)
+                    + " (use --name=value)");
+        }
+        for (String name : OPTIONS) {
+            List<String> values = args.getOptionValues(name);
+            if (values != null && (values.isEmpty() || values.stream().anyMatch(String::isEmpty))) {
+                throw new IllegalArgumentException("--" + name + " needs a value (use --" + name + "=...)");
+            }
+        }
         for (String name : args.getOptionNames()) {
             if (!OPTIONS.contains(name) && !name.startsWith("spring.") && !name.startsWith("logging.")
                     && !name.startsWith("carddemo.") && !name.startsWith("server.")) {

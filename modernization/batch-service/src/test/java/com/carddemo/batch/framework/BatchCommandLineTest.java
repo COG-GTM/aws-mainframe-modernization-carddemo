@@ -42,6 +42,10 @@ class BatchCommandLineTest {
         assertThatThrownBy(() -> parse("--job=POSTTRAN", "--parm=" + "9".repeat(101))).hasMessageContaining("JCL limit");
         assertThatThrownBy(() -> parse("--job=POSTTRAN", "--sysin=/no/such/file")).hasMessageContaining("cannot be read");
         assertThatThrownBy(() -> parse("--job=POSTTRAN", "--dds=X=1")).hasMessageContaining("unknown option --dds");
+        assertThatThrownBy(() -> parse("--job=POSTTRAN", "--sysin", "/tmp/sysin"))
+                .hasMessageContaining("unexpected argument /tmp/sysin");
+        assertThatThrownBy(() -> parse("--job=POSTTRAN", "--dd")).hasMessageContaining("--dd needs a value");
+        assertThatThrownBy(() -> parse("--job=POSTTRAN", "--parm=")).hasMessageContaining("--parm needs a value");
     }
 
     @Test
@@ -57,6 +61,9 @@ class BatchCommandLineTest {
         assertThat(ReturnCode.fromExitStatus(new ExitStatus("ABEND"))).isEqualTo(16);
         assertThat(ReturnCode.fromExitStatus(ExitStatus.STOPPED)).isEqualTo(16);
         assertThat(ReturnCode.fromExitStatus(ExitStatus.COMPLETED)).isEqualTo(16);
+        assertThat(ReturnCode.processExitCode(4)).isEqualTo(4);
+        assertThat(ReturnCode.processExitCode(256)).as("8-bit exit status must not wrap to 0").isEqualTo(255);
+        assertThat(ReturnCode.processExitCode(4095)).isEqualTo(255);
     }
 
     private static BatchCommandLine parse(String... args) {

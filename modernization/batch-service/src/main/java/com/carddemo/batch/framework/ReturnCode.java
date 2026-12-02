@@ -8,7 +8,9 @@ import org.springframework.batch.core.step.StepExecution;
 
 /**
  * Mainframe condition codes as process exit codes (ADR-0007, ADR-0010): a step sets its {@code RETURN-CODE}, the job
- * ends with the highest step code (MAXCC), and an abend ends it with {@value #ABEND}.
+ * ends with the highest step code (MAXCC, job exit code {@code RCnnnn}), and an abend ends it with {@value #ABEND}.
+ * Step exit codes stay {@code COMPLETED}/{@code FAILED} so default flow transitions work; the step's code is in its
+ * exit description and {@link #of(StepExecution)}, which a {@code JobExecutionDecider} can test like JCL {@code COND=}.
  */
 @CobolSource(program = "CBTRN02C", note = "MOVE 4 TO RETURN-CODE when rejects were written; MAXCC over the job's steps")
 public final class ReturnCode {
@@ -46,7 +48,7 @@ public final class ReturnCode {
         return step.getExecutionContext().getInt(CONTEXT_KEY, NORMAL);
     }
 
-    /** The exit code a step or job carries for a return code, e.g. {@code RC0004}; usable in flow {@code on(...)}. */
+    /** The exit code a job carries for a return code, e.g. {@code RC0004}; also a completed step's exit description. */
     public static String exitCode(int rc) {
         return String.format("%s%04d", PREFIX, rc);
     }
@@ -61,7 +63,15 @@ public final class ReturnCode {
         return ABEND;
     }
 
-    /** The job's process exit code: its MAXCC when it completed, 16 otherwise. */
+    /**
+     * The process exit status for a return code. POSIX keeps only 8 bits, so a COBOL RETURN-CODE above 255 (up to
+     * 4095) exits as 255 rather than wrapping (RC 256 would otherwise look like success).
+     */
+    public static int processExitCode(int rc) {
+        return Math.min(Math.max(rc, NORMAL), 255);
+    }
+
+    /** The job's return code: its MAXCC when it completed, 16 otherwise. */
     public static int of(JobExecution job) {
         return fromExitStatus(job.getExitStatus());
     }
