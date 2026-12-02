@@ -66,6 +66,10 @@ class RecordCodecTest {
         assertThat(back.view()).containsExactly("EXPORT-CARD-DATA");
         assertThat(back.getLong("EXP-CARD-CVV-CD")).isEqualTo(999L);
 
+        DecodedRecord retagged = new DecodedRecord(back.record(), back.view(), back.values()).set("EXPORT-REC-TYPE", "A");
+        assertThatThrownBy(() -> codec.encode(retagged)).isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("discriminator selects [EXPORT-ACCOUNT-DATA]");
+
         byte[] tooLarge = bytes.clone();
         tooLarge[64] = 0x03;
         tooLarge[65] = (byte) 0xE8;

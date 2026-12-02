@@ -66,10 +66,14 @@ public final class RecordCodec {
         return new DecodedRecord(layout.name(), view, values);
     }
 
+    /** Encodes in the record's view; a discriminator that selects a different view is refused (L6). */
     public byte[] encode(DecodedRecord values) {
-        Set<String> view = values.view().isEmpty()
-                ? selector.select(key -> values.get(key))
-                : values.view();
+        Set<String> selected = selector.select(values::get);
+        Set<String> view = values.view().isEmpty() ? selected : values.view();
+        if (!values.view().isEmpty() && !selected.isEmpty() && !selected.equals(values.view())) {
+            throw new IllegalArgumentException(layout.name() + " values are in view " + values.view()
+                    + " but their discriminator selects " + selected);
+        }
         byte[] out = new byte[layout.length()];
         Arrays.fill(out, codePage.space());
         List<FieldLayout> fields = layout.fields(view);

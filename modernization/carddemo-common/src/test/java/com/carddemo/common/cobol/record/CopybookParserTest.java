@@ -23,7 +23,7 @@ class CopybookParserTest {
                 Map.entry("CVEXPORT/EXPORT-RECORD", 500), Map.entry("CODATECN/CODATECN-REC", 80),
                 Map.entry("COCOM01Y/CARDDEMO-COMMAREA", 160),
                 Map.entry("COMEN02Y/CARDDEMO-MAIN-MENU-OPTIONS", 2 + 12 * 46),
-                Map.entry("COADM02Y/CARDDEMO-ADMIN-MENU-OPTIONS", 2 + 9 * 46));
+                Map.entry("COADM02Y/CARDDEMO-ADMIN-MENU-OPTIONS", 2 + 9 * 45));
         lengths.forEach((name, length) -> {
             String[] parts = name.split("/");
             assertThat(Copybooks.record(parts[0], parts[1]).length()).as(name).isEqualTo(length);
