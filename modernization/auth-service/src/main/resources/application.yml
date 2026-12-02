@@ -38,5 +38,7 @@ management:
           include: readinessState,db
 
 springdoc:
+  # One cached spec; Accept-Language cannot force rebuilds.
+  allowed-locales: en-US
   api-docs:
     path: /v3/api-docs
