@@ -11,6 +11,7 @@ and [`docs/adr/`](../docs/adr/README.md).
 | `card-service` | `card` / 8083 | CARDDATA |
 | `transaction-service` | `transaction` / 8084 | TRANSACT, TCATBALF, DISCGRP, TRANTYPE, TRANCATG |
 | `batch-service` | `batch` / 8085 | GDG catalog, Spring Batch JobRepository |
+| `data-loader` | all five, each as its service role / CLI | Sample-data load (IDCAMS REPRO steps) with g-load reconciliation: [`data-loader/README.md`](data-loader/README.md) |
 
 ## Build and test
 

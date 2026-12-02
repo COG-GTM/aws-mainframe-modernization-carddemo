@@ -285,8 +285,8 @@ Primary key `(job_instance_id, record_seq)`, FK to the rejected `dalytran_input`
 ## 3. Not migrated here
 
 - TRXFL (COSTM01) and EXPORT.DATA (CVEXPORT) are batch work datasets kept as files/bytes (architecture.md §5.1).
-- JPA entities and the dataset loader (which implements rules K, T, N, M, D, S on load and export) are the next
-  steps of this phase.
+- The dataset loader ([`modernization/data-loader`](../../modernization/data-loader/README.md)) applies rules K, T,
+  N, M, D, S on load. JPA entities are the next step of this phase.
 - `account.account_postings` and `transaction.posting_outbox` are not VSAM records; they come with the posting tickets.
   The GDG catalog and batch work datasets (s4.1, `V4__batch_gdg_catalog.sql`) are not VSAM records either. A service table with no copybook is listed in the table below, with its reason, so
   the schema check accepts it without a field mapping:
