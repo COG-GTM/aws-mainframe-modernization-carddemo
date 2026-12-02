@@ -1,10 +1,13 @@
 package com.carddemo.batch.utility;
 
+import com.carddemo.common.security.InternalApiClients;
 import com.carddemo.common.traceability.CobolSource;
 import com.carddemo.dataloader.Dataset;
 import java.util.Base64;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
@@ -24,14 +27,16 @@ public class OwningServices implements SystemOfRecord {
     record Records(List<String> records) {
     }
 
-    private final Map<String, RestClient> clients;
+    private final ObjectProvider<InternalApiClients> internal;
+    private final Map<String, String> urls;
+    private final Map<String, RestClient> clients = new HashMap<>();
 
-    public OwningServices(
+    public OwningServices(ObjectProvider<InternalApiClients> internal,
             @Value("${carddemo.batch.account-service-url:http://localhost:8082}") String accountServiceUrl,
             @Value("${carddemo.batch.card-service-url:http://localhost:8083}") String cardServiceUrl,
             @Value("${carddemo.batch.transaction-service-url:http://localhost:8084}") String transactionServiceUrl) {
-        this.clients = Map.of("account", RestClient.create(accountServiceUrl), "card", RestClient.create(cardServiceUrl),
-                "transaction", RestClient.create(transactionServiceUrl));
+        this.internal = internal;
+        this.urls = Map.of("account", accountServiceUrl, "card", cardServiceUrl, "transaction", transactionServiceUrl);
     }
 
     @Override
@@ -63,11 +68,19 @@ public class OwningServices implements SystemOfRecord {
         return unloaded.records().stream().map(Base64.getDecoder()::decode).toList();
     }
 
-    private RestClient client(Dataset.Table table) {
-        RestClient client = clients.get(table.schema());
-        if (client == null) {
+    /** The owning service's client with the job's BATCH token, resolved on first use like INTCALC's. */
+    private synchronized RestClient client(Dataset.Table table) {
+        String url = urls.get(table.schema());
+        if (url == null) {
             throw new IllegalArgumentException("no owning service for " + table.qualified());
         }
-        return client;
+        return clients.computeIfAbsent(table.schema(), schema -> {
+            InternalApiClients clients = internal.getIfAvailable();
+            if (clients == null) {
+                throw new IllegalStateException(
+                        "carddemo.internal-auth.client-secret is required to call " + schema + "-service /internal/v1");
+            }
+            return clients.forService(url, schema + "-service");
+        });
     }
 }

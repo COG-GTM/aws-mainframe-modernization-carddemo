@@ -20,8 +20,10 @@ public class CarddemoWebAutoConfiguration {
     /** The CLOSEFIL/OPENFIL batch window, when {@code carddemo.batch-window.url} names batch-service. */
     @Bean
     @ConditionalOnExpression("'${carddemo.batch-window.url:}' != ''")
-    BatchWindowFilter batchWindowFilter(BatchWindowProperties properties) {
-        return new BatchWindowFilter(properties, BatchWindowFilter.fromBatchService(properties.url()),
+    BatchWindowFilter batchWindowFilter(BatchWindowProperties properties,
+            org.springframework.beans.factory.ObjectProvider<com.carddemo.common.security.InternalApiClients> internal) {
+        return new BatchWindowFilter(properties,
+                BatchWindowFilter.fromBatchService(properties.url(), internal.getIfAvailable()),
                 java.time.Clock.systemUTC());
     }
 }

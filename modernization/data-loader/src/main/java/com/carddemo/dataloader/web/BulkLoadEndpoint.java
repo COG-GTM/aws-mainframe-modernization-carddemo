@@ -1,5 +1,7 @@
 package com.carddemo.dataloader.web;
 
+import com.carddemo.common.security.InternalApi;
+import com.carddemo.common.security.ServiceTokens;
 import com.carddemo.common.traceability.CobolSource;
 import com.carddemo.dataloader.Dataset;
 import com.carddemo.dataloader.LoadException;
@@ -59,6 +61,7 @@ public abstract class BulkLoadEndpoint {
     }
 
     @PostMapping("/internal/v1/bulk-loads/{table}")
+    @InternalApi(callers = ServiceTokens.BATCH)
     @CobolSource(program = "COMBTRAN", note = "STEP10 REPRO into TRANSACT; CBIMPORT 4000-FINALIZE")
     public Loaded load(@PathVariable String table, @Valid @RequestBody Records body) {
         Dataset.Table target = owned(table);
@@ -93,6 +96,7 @@ public abstract class BulkLoadEndpoint {
     }
 
     @PostMapping("/internal/v1/bulk-loads/{table}/unload-and-reset")
+    @InternalApi(callers = ServiceTokens.BATCH)
     @CobolSource(program = "TRANBKP", note = "STEP05R REPRO to BKUP(+1), STEP05 DELETE CLUSTER")
     public Records unloadAndReset(@PathVariable String table) {
         Dataset.Table target = owned(table);

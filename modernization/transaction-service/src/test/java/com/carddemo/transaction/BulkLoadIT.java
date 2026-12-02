@@ -3,7 +3,9 @@ package com.carddemo.transaction;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.carddemo.common.testsupport.CarddemoPaths;
+import com.carddemo.common.security.ServiceTokens;
 import com.carddemo.common.testsupport.CarddemoPostgres;
+import com.carddemo.common.testsupport.ServiceTokenFixture;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.time.LocalDateTime;
@@ -39,7 +41,9 @@ class BulkLoadIT {
     JdbcTemplate jdbc;
 
     RestClient client() {
-        return RestClient.create("http://localhost:" + port);
+        return RestClient.builder().baseUrl("http://localhost:" + port)
+                .defaultHeaders(h -> h.setBearerAuth(ServiceTokenFixture.valid("transaction-service", ServiceTokens.BATCH)))
+                .build();
     }
 
     /** A DALYTRAN sample line (the TRAN-RECORD layout) under transaction id {@code id}. */

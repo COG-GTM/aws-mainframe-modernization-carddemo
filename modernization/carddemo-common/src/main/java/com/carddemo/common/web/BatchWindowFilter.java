@@ -1,6 +1,8 @@
 package com.carddemo.common.web;
 
 import com.carddemo.common.error.CicsResp;
+import com.carddemo.common.security.InternalApiClients;
+import com.carddemo.common.security.ServiceTokens;
 import com.carddemo.common.traceability.CobolSource;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -99,12 +101,17 @@ public class BatchWindowFilter extends OncePerRequestFilter {
         return cached;
     }
 
-    /** Fetches {@code GET /internal/v1/batch-window/closed-files} from batch-service. */
-    static Supplier<Set<String>> fromBatchService(String url) {
+    /**
+     * Fetches {@code GET /internal/v1/batch-window/closed-files} from batch-service with this service's token
+     * ({@code internal} null: no client secret configured, the call goes without one and is refused).
+     */
+    static Supplier<Set<String>> fromBatchService(String url, InternalApiClients internal) {
         var timeouts = new org.springframework.http.client.SimpleClientHttpRequestFactory();
         timeouts.setConnectTimeout(java.time.Duration.ofSeconds(2));
         timeouts.setReadTimeout(java.time.Duration.ofSeconds(2));
-        var client = org.springframework.web.client.RestClient.builder().baseUrl(url).requestFactory(timeouts).build();
+        var builder = internal != null ? internal.forService(url, ServiceTokens.BATCH_CLIENT).mutate()
+                : org.springframework.web.client.RestClient.builder().baseUrl(url);
+        var client = builder.requestFactory(timeouts).build();
         return () -> {
             String[] files = client.get().uri("/internal/v1/batch-window/closed-files").retrieve().body(String[].class);
             return files == null ? Set.of() : Set.copyOf(List.of(files));

@@ -2,6 +2,7 @@ package com.carddemo.batch.batchwindow;
 
 import com.carddemo.common.error.CicsResp;
 import com.carddemo.common.error.CicsRespException;
+import com.carddemo.common.security.InternalApi;
 import com.carddemo.common.traceability.CobolSource;
 import java.util.List;
 import java.util.Set;
@@ -43,6 +44,7 @@ public class BatchWindowController {
     }
 
     @GetMapping("/internal/v1/batch-window/closed-files")
+    @InternalApi(callers = {"auth-service", "account-service", "transaction-service"})
     @CobolSource(program = "CLOSEFIL", note = "the files online requests must treat as NOTOPEN")
     public Set<String> closedFiles() {
         return window.closedFiles();
