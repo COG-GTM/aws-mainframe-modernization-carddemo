@@ -83,6 +83,7 @@ public final class DataUnloader {
         Map<String, Connection> open = new LinkedHashMap<>();
         try {
             List<Unloaded> unloaded = new ArrayList<>();
+            Map<String, java.util.Set<String>> tables = tablesBySchema(selected());
             for (Dataset dataset : selected()) {
                 String schema = dataset.table() == null ? "batch" : dataset.table().schema();
                 Connection connection = open.get(schema);
@@ -96,9 +97,15 @@ public final class DataUnloader {
                     // a --replace holds truncate locks across schemas: give up rather than wait on it forever
                     try (Statement set = connection.createStatement()) {
                         set.execute("SET lock_timeout = '" + LOCK_TIMEOUT + "'");
+                        // lock before the snapshot: a TRUNCATE committed after it would read as an empty table
+                        set.execute("LOCK TABLE " + String.join(", ", tables.get(schema)) + " IN ACCESS SHARE MODE");
                     }
                 }
                 unloaded.add(unload(dataset, connection));
+            }
+            // every read succeeded: only now replace files, so a failed unload leaves none half-written
+            for (Unloaded u : unloaded) {
+                write(u.path(), u.bytes());
             }
             return unloaded;
         } catch (SQLException e) {
@@ -112,6 +119,25 @@ public final class DataUnloader {
                 }
             }
         }
+    }
+
+    /** The tables each schema's unload reads, schema-qualified. */
+    private static Map<String, java.util.Set<String>> tablesBySchema(List<Dataset> datasets) {
+        Map<String, java.util.Set<String>> tables = new LinkedHashMap<>();
+        for (Dataset d : datasets) {
+            String schema = d.table() == null ? "batch" : d.table().schema();
+            java.util.Set<String> set = tables.computeIfAbsent(schema, k -> new java.util.TreeSet<>());
+            set.add(DataLoader.formsTable(d));
+            switch (d.kind()) {
+                case TABLE, ALIAS, NOT_DATA -> set.add(d.table().qualified());
+                case WORK -> set.add(DataLoader.WORK_TABLE);
+                case STAGING -> {
+                    set.add(DataLoader.STAGING_TABLE);
+                    set.add("batch.batch_job_instance");
+                }
+            }
+        }
+        return tables;
     }
 
     /** The datasets {@link DataLoader} loads for the same options. */
@@ -159,7 +185,6 @@ public final class DataUnloader {
         }
         String file = options.format().directory() + "/" + dataset.file(options.format());
         Path path = options.outDir().resolve(file);
-        write(path, bytes);
         return new Unloaded(dataset, file, path, records.size(), bytes);
     }
 
