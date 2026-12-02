@@ -1,8 +1,38 @@
 # COACTVWC business rules
 
+Account view (transaction `CAVW`, program `COACTVWC`, L143-146; mapset `COACTVW ` map `CACTVWA`, L147-150). Reads the card xref
+by account (CXACAIX, L192-193), the account master (`ACCTDAT `, L184-185) and the customer master and shows account and customer details. Read-only.
+
 ## Business rules
 
-_Not written yet._
+| Paragraph | Rule | Message | Source |
+|---|---|---|---|
+| 0000-MAIN | `HANDLE ABEND LABEL(ABEND-ROUTINE)`; work area initialised; commarea from DFHCOMMAREA or initialised when EIBCALEN = 0. | - | L262-297 |
+| 0000-MAIN | Only ENTER and PF3 are valid; other keys are treated as ENTER. | - | L299-314 |
+| 0000-MAIN | PF3: XCTL to CDEMO-FROM-PROGRAM (default `COMEN01C`), user type forced to `U`, PGM-ENTER. | - | L323-352 |
+| 0000-MAIN | First entry: empty screen with prompt. | `Enter or update id of account to display` | L353-360 |
+| 0000-MAIN | Re-entry: edit; error = resend; else read and show. | `Displaying details of given Account` | L361-374 |
+| 0000-MAIN | Other state: plain text `UNEXPECTED DATA SCENARIO` (ABEND-CODE `0001`). | - | L375-386 |
+| COMMON-RETURN | `RETURN TRANSID('CAVW')` with commarea + program area. | - | L394-406 |
+| 1000-SEND-MAP | Init, vars, attrs, send. | - | L416-427 |
+| 1100-SCREEN-INIT | Clear map, titles, tran/program, date, time. | - | L431-457 |
+| 1200-SETUP-SCREEN-VARS | Account found: status, balance, limits, dates, cycle credit/debit, group. Customer found: id, SSN formatted `999-99-9999` by STRING, FICO, DOB, names, address, phones, government id, EFT account, primary-holder flag. | - | L460-537 |
+| 1300-SETUP-SCREEN-ATTRS | Account filter unprotected, cursor on it; red when invalid; `*` in red when blank. | - | L541-574 |
+| 1400-SEND-SCREEN | Set PGM-REENTER; SEND MAP ERASE FREEKB CURSOR. | - | L577-592 |
+| 2000-PROCESS-INPUTS | Receive, edit, message into commarea. | - | L596-607 |
+| 2100-RECEIVE-MAP | RECEIVE MAP. | - | L610-619 |
+| 2200-EDIT-MAP-INPUTS | `*` or spaces = LOW-VALUES; edit account; blank: | `No input received` | L622-645 |
+| 2210-EDIT-ACCOUNT | Blank: `Account number not provided`. Not numeric **or zero**: | `Account Filter must be a non-zero 11 digit number` | L649-683 |
+| 9000-READ-ACCT | Xref by account, then account master, then customer master by XREF-CUST-ID; stop at first failure. | - | L687-720 |
+| 9200-GETCARDXREF-BYACCT | `READ DATASET('CXACAIX ') RIDFLD(account id X(11))` (no UPDATE). NOTFND: `Account:` + id + ` not found in` + ` Cross ref file. Resp:` + resp + ` Reas:` + resp2. Other: `File Error: ` message. | ` Cross ref file. Resp:` | L723-771 |
+| 9300-GETACCTDATA-BYACCT | READ account master by account id. NOTFND: `Account:` + id + ` not found in` + ` Acct Master file.Resp:` ... Other: file-error message. | ` Acct Master file.Resp:` | L774-821 |
+| 9400-GETCUSTDATA-BYCUST | READ customer master (`CUSTDAT `, L188-189) by customer id `X(9)`. NOTFND: `CustId:` + id + ` not found` + ` in customer master.Resp: ` ... Other: file-error message. | ` in customer master.Resp: ` | L825-870 |
+| SEND-PLAIN-TEXT | SEND TEXT WS-RETURN-MSG, plain RETURN. | - | L877-888 |
+| SEND-LONG-TEXT | SEND TEXT WS-LONG-MSG, plain RETURN (debug aid). | - | L896-907 |
+| ABEND-ROUTINE | Default `UNEXPECTED ABEND OCCURRED.`, SEND ABEND-DATA, HANDLE ABEND CANCEL, `ABEND ABCODE('9999')`. | - | L916-937 |
+
+- The not-found messages built by STRING replace the 88-level texts (`Did not find this account in account card xref file` etc., L129-134), which are never shown.
+- **Assumption:** SSN, DOB and government id are shown unmasked in the source; whether the web port masks them is a security decision outside parity.
 
 <!-- BEGIN GENERATED SOURCE FACTS: do not edit below this line -->
 
