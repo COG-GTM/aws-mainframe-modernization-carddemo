@@ -57,14 +57,16 @@ public final class ReconciliationReport {
 
     private static final Pattern FAILING_ROW = Pattern.compile("(?s)Failing row contains .*");
     private static final Pattern BATCH_ENTRY = Pattern.compile("(?s)(Batch entry \\d+) .*? was aborted");
+    private static final Pattern URL_PASSWORD = Pattern.compile("(?i)(password=)[^&;\\s]*|(//[^/:@\\s]+:)[^@/\\s]+@");
     private static final Pattern CONTROL = Pattern.compile("\\p{Cntrl}");
 
     /**
      * Architecture section 7: logs mask 11-19 digit runs (card and account numbers), keeping the last 4 digits.
-     * pgJDBC's failed batch statement (bound values included) and PostgreSQL's failing-row detail are withheld, and control characters become spaces so data cannot forge lines.
+     * pgJDBC's failed batch statement (bound values included) PostgreSQL's failing-row detail and URL passwords are withheld, and control characters become spaces so data cannot forge lines.
      */
     static String mask(String text) {
         String safe = BATCH_ENTRY.matcher(text).replaceAll("$1 (statement withheld) was aborted");
+        safe = URL_PASSWORD.matcher(safe).replaceAll(m -> m.group(1) != null ? m.group(1) + "***" : m.group(2) + "***@");
         safe = CONTROL.matcher(FAILING_ROW.matcher(safe).replaceAll("(failing row withheld)")).replaceAll(" ");
         return ACCOUNT_OR_CARD_NUMBER.matcher(safe).replaceAll(m -> "*".repeat(m.group().length() - 4) + m.group(1));
     }
