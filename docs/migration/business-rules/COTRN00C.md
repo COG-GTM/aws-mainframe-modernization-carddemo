@@ -1,8 +1,34 @@
 # COTRN00C business rules
 
+List transactions (transaction `CT00`, program `COTRN00C`, L36-37; mapset `COTRN00` map `COTRN0A`). Browses TRANSACT
+(`TRANSACT`, L39) in transaction-id order, 10 per page, with a selection column (`S` = view in COTRN01C) and an optional start id.
+
 ## Business rules
 
-_Not written yet._
+| Paragraph | Rule | Message | Source |
+|---|---|---|---|
+| MAIN-PARA | No commarea: XCTL to `COSGN00C`. First entry: page 1 from the lowest key. ENTER processes; PF3 XCTL to `COMEN01C`; PF7 / PF8 page; other keys: | `Invalid key pressed. Please see below...` (app/cpy/CSMSG01Y.cpy:20-21) | L107-134 |
+| MAIN-PARA | `RETURN TRANSID('CT00')` with the commarea. | - | L138-142 |
+| PROCESS-ENTER-KEY | First non-blank selection of rows 1-10 wins. `S`/`s`: XCTL `COTRN01C` with the selected id (from-tranid/program set, context 0). Other: | `Invalid selection. Valid value is S` | L148-204 |
+| PROCESS-ENTER-KEY | Start key: blank = LOW-VALUES; else must be NUMERIC (`X(16)` all digits), else: | `Tran ID must be Numeric ...` | L206-219 |
+| PROCESS-ENTER-KEY | Page number reset to 0, page forward, search field cleared after success. | - | L221-229 |
+| PROCESS-PF7-KEY | Start key = first id on the page; page > 1: page backward, else: | `You are already at the top of the page...` | L234-255 |
+| PROCESS-PF8-KEY | Start key = last id on the page (HIGH-VALUES if none); next page exists: forward, else: | `You are already at the bottom of the page...` | L257-277 |
+| PROCESS-PAGE-FORWARD | Same algorithm as COUSR00C: STARTBR, skip one unless ENTER/PF7/PF3, READNEXT up to 10, page + 1, look-ahead read sets NEXT-PAGE, ENDBR, send. | - | L279-331 |
+| PROCESS-PAGE-BACKWARD | STARTBR, skip one unless ENTER/PF8, READPREV rows 10 down to 1, look-behind decides page - 1 / page = 1, ENDBR, send. | - | L333-379 |
+| POPULATE-TRAN-DATA | Row n = id, date `MM/DD/YY` from TRAN-ORIG-TS (year = last two digits), description, amount edited `+99999999.99` (L56). Row 1 id saved as first, last filled row as last. | - | L381-448 |
+| INITIALIZE-TRAN-DATA | Row n fields to spaces. | - | L450-508 |
+| STARTBR-TRANSACT-FILE | `EXEC CICS STARTBR DATASET('TRANSACT') RIDFLD(TRAN-ID)` (key `X(16)`). NOTFND / other: | `You are at the top of the page...` / `Unable to lookup transaction...` | L591-622 |
+| READNEXT-TRANSACT-FILE | ENDFILE / other: | `You have reached the bottom of the page...` / `Unable to lookup transaction...` | L624-656 |
+| READPREV-TRANSACT-FILE | ENDFILE / other: | `You have reached the top of the page...` / `Unable to lookup transaction...` | L658-690 |
+| ENDBR-TRANSACT-FILE | ENDBR. | - | L692-698 |
+| RETURN-TO-PREV-SCREEN | XCTL to CDEMO-TO-PROGRAM (default `COSGN00C`). | - | L510-525 |
+| SEND-TRNLST-SCREEN | SEND MAP, ERASE unless SEND-ERASE-NO. | - | L527-552 |
+| RECEIVE-TRNLST-SCREEN | RECEIVE MAP. | - | L554-565 |
+| POPULATE-HEADER-INFO | Titles, tran/program, date, page number, time. | - | L567-589 |
+
+- Lists **all** transactions, not filtered by the signed-on user's account or card. Read-only.
+- `WS-TRAN-AMT` `+99999999.99` holds 8 integer digits; TRAN-AMT `S9(09)V99` values of 100,000,000.00 or more lose the high-order digit on screen (display only).
 
 <!-- BEGIN GENERATED SOURCE FACTS: do not edit below this line -->
 
