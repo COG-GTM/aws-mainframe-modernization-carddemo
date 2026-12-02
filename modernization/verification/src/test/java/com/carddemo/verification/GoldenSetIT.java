@@ -172,7 +172,8 @@ class GoldenSetIT {
         // Java: s3.3 load, s3.4 unload as the job's KSDS input, the job, s3.4 unload of the KSDS state
         dataLoader("--source=ASCII", "--replace", "--data-dir=" + data);
         Path input = root.resolve("java-input");
-        dataLoader(8, "--source=ASCII", "--data-dir=" + data, "--unload=" + input);
+        // before the job the unload must round-trip the samples exactly (reviewed masks only), or the inputs differ
+        dataLoader("--source=ASCII", "--data-dir=" + data, "--unload=" + input);
         List<String> batch = new ArrayList<>(List.of(JAVA, "-jar", jar("batch-service").toString(),
                 "--job=" + job.job(), "--param=GOLDEN=" + job.name()));
         for (Ksds k : job.ksds()) {
