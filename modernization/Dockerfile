@@ -12,6 +12,7 @@ RUN --mount=type=cache,target=/root/.m2,sharing=locked \
     test -n "${SERVICE}"; \
     settings=""; \
     if [ -n "${MAVEN_MIRROR_URL}" ]; then \
+      case "${MAVEN_MIRROR_URL}" in https://*) ;; *) echo "MAVEN_MIRROR_URL must use https://" >&2; exit 1;; esac; \
       printf '<settings><mirrors><mirror><id>mirror</id><mirrorOf>central</mirrorOf><url>%s</url></mirror></mirrors></settings>' \
         "${MAVEN_MIRROR_URL}" > /tmp/settings.xml; \
       settings="-s /tmp/settings.xml"; \
