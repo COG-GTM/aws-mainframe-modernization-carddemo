@@ -346,7 +346,9 @@ staging not yet posted, or `NONE` when nothing is staged). `--param=DALYTRAN-INS
 nothing to post: POSTTRAN is skipped with RC 0 and logged, as CBTRN02C on an empty DALYTRAN posts nothing and ends
 RC 0, and every other job runs as usual, so a month-end date with nothing staged still gets INTCALC and CREASTMT. A
 `CYCLE-DATE` is cycled once: a new cycle for a date that already has a cycle instance (any status, any staging) is
-refused before CLOSEFIL runs, so a second trigger for the date neither posts nor charges interest again. INTCALC and CREASTMT run only when `CYCLE-DATE` is the monthly cycle date
+refused before CLOSEFIL runs, so a second trigger for the date neither posts nor charges interest again; a rerun of
+the date's own cycle is not. The cron trigger starts nothing for a date that already has a cycle (a failed `NONE` cycle
+is rerun by an operator, as any other) nor while a failed POSTTRAN holds a staging it claimed but did not post. INTCALC and CREASTMT run only when `CYCLE-DATE` is the monthly cycle date
 (`carddemo.batch.schedule.monthly-cycle`: `MONTH-END-BUSINESS-DAY`, the default, `MONTH-END` or a day of the month);
 on other nights they are skipped with RC 0 and logged, as CA-7 skips a job not scheduled that day, and COMBTRAN
 restores TRANBKP's backup with an empty SORTIN2. A job that abends or ends above RC 4 fails the cycle with the CICS files still closed;

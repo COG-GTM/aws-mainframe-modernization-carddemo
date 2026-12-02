@@ -65,8 +65,32 @@ public class NightlyCycleScheduler {
                 result.notRunReason() == null ? "" : result.notRunReason());
     }
 
-    /** Starts the cycle of {@code date}, with {@code DALYTRAN-INSTANCE=NONE} when no DALYTRAN staging is left to post. */
+    /**
+     * Starts the cycle of {@code date}, with {@code DALYTRAN-INSTANCE=NONE} when no DALYTRAN staging is left to post.
+     * It does not start one when the date already has a cycle (a repeat fire, or a failed cycle an operator reruns),
+     * nor while a failed POSTTRAN holds a staging it claimed but did not post, whose balances INTCALC would miss.
+     */
+    @CobolSource(program = "CLOSEFIL", note = "CardDemo.ca7 SCHID 030: the nightly cycle's daily occurrence")
+    @CobolSource(program = "POSTTRAN", note = "CA-7 holds the cycle behind an abended POSTTRAN")
     public BatchRunResult startCycle(LocalDate date) {
+        Map<Long, String> cycles = NightlyCycleJobConfiguration.cyclesOf(jdbc, date.toString());
+        if (!cycles.isEmpty()) {
+            Map.Entry<Long, String> cycle = cycles.entrySet().iterator().next();
+            return notStarted(NightlyCycleJobConfiguration.CYCLE_DATE + " " + date + " already has cycle instance "
+                    + cycle.getKey() + " (" + cycle.getValue() + "): the cron trigger neither repeats nor reruns it");
+        }
+        List<Map<String, Object>> held = jdbc.queryForList("select s.job_instance_id, s.posttran_job_instance_id, "
+                + "e.status from batch.dalytran_staging s join batch.batch_job_execution e "
+                + "on e.job_instance_id = s.posttran_job_instance_id where s.posted_at is null "
+                + "and e.job_execution_id = (select max(x.job_execution_id) from batch.batch_job_execution x "
+                + "where x.job_instance_id = s.posttran_job_instance_id) "
+                + "and e.status not in ('COMPLETED', 'ABANDONED') order by s.job_instance_id limit 1");
+        if (!held.isEmpty()) {
+            Map<String, Object> row = held.get(0);
+            return notStarted("DALYTRAN staging " + row.get("job_instance_id") + " is claimed by POSTTRAN job instance "
+                    + row.get("posttran_job_instance_id") + " (" + row.get("status") + ") and not posted: rerun or "
+                    + "abandon it before cycle " + date);
+        }
         List<Long> staged = jdbc.queryForList("select job_instance_id from batch.dalytran_staging "
                 + "where posted_at is null and posttran_job_instance_id is null "
                 + "order by loaded_at desc, job_instance_id desc limit 1", Long.class);
@@ -81,5 +105,10 @@ public class NightlyCycleScheduler {
         Map<String, String> dds = new LinkedHashMap<>();
         NightlyCycleJobConfiguration.INPUT_DDS.forEach(dd -> dds.put(dd, inputs.resolve(INPUT_FILES.get(dd)).toString()));
         return runner.run(new BatchCommandLine(NightlyCycleJobConfiguration.JOB, null, params, dds, null));
+    }
+
+    private static BatchRunResult notStarted(String reason) {
+        log.warn("NIGHTLY cron: cycle not started: {}", reason);
+        return BatchRunResult.notRun(reason);
     }
 }

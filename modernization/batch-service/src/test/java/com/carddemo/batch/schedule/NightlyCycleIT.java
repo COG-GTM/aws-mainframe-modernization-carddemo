@@ -613,18 +613,22 @@ class NightlyCycleIT {
         Map<String, Object> state = services.state();
         assertThat(interestCalls).isPositive();
 
-        // nothing staged again: the same cycle identity, complete, is not run again
+        String held = "CYCLE-DATE 2022-09-30 already has cycle instance " + first.execution().getJobInstanceId()
+                + " (COMPLETED)";
+        // nothing staged again: the cron trigger does not repeat the date's cycle
         BatchRunResult same = cron().startCycle(monthEnd);
         assertThat(same.execution()).isNull();
-        assertThat(same.notRunReason()).contains("already completed");
+        assertThat(same.notRunReason()).contains(held);
 
-        // a staging loaded since: a new identity for the date, refused before anything is closed or claimed
+        // a staging loaded since: neither the cron trigger nor the CLI starts a second cycle for the date
         long staging = stage();
         BatchRunResult staged = cron().startCycle(monthEnd);
         assertThat(staged.execution()).isNull();
         assertThat(staged.returnCode()).isEqualTo(ReturnCode.ABEND);
-        assertThat(staged.notRunReason()).contains("CYCLE-DATE 2022-09-30 already has cycle instance "
-                + first.execution().getJobInstanceId() + " (COMPLETED)");
+        assertThat(staged.notRunReason()).contains(held);
+        BatchRunResult cli = cycle(staging, monthEnd.toString());
+        assertThat(cli.execution()).isNull();
+        assertThat(cli.notRunReason()).contains(held + ": a business date is cycled once");
         assertThat(jdbc.queryForObject("select posttran_job_instance_id from batch.dalytran_staging "
                 + "where job_instance_id = ?", Long.class, staging)).isNull();
 
@@ -633,6 +637,62 @@ class NightlyCycleIT {
         assertThat(services.postedAccounts).isEmpty();
         assertThat(window.closedFiles()).isEmpty();
         assertThat(repository.getJobInstances(NightlyCycleJobConfiguration.JOB, 0, 100)).hasSize(1);
+    }
+
+    @Test
+    void aFailedEmptyCycleIsNotRestartedByCronButByItsRerun() {
+        LocalDate monthEnd = LocalDate.parse("2022-10-31");
+        assertThat(calendar.isCycleDate(monthEnd)).as("October 2022's month-end business day").isTrue();
+        nothingStaged();
+        services.failOnInterestCall = 1;
+        BatchRunResult failed = cron().startCycle(monthEnd);
+        assertThat(failed.returnCode()).isGreaterThan(ReturnCode.WARNING);
+        JobInstance cycle = failed.execution().getJobInstance();
+        assertThat(window.closedFiles()).isNotEmpty();
+
+        services.failOnInterestCall = 0;
+        BatchRunResult again = cron().startCycle(monthEnd);
+        assertThat(again.execution()).isNull();
+        assertThat(again.notRunReason()).contains("CYCLE-DATE 2022-10-31 already has cycle instance "
+                + cycle.getInstanceId() + " (FAILED)");
+        assertThat(repository.getJobExecutions(cycle)).hasSize(1);
+
+        // the operator's rerun repeats the cycle's parameters and restarts it from INTCALC
+        Map<String, String> dds = new LinkedHashMap<>();
+        NightlyCycleScheduler.INPUT_FILES.forEach((dd, file) -> dds.put(dd, inputs.resolve(file).toString()));
+        BatchRunResult rerun = runner.run(new BatchCommandLine("NIGHTLY", null,
+                Map.of(NightlyCycleJobConfiguration.CYCLE_DATE, monthEnd.toString(),
+                        NightlyCycleJobConfiguration.DALYTRAN_INSTANCE, NightlyCycleJobConfiguration.NO_DALYTRAN,
+                        NightlyCycleJobConfiguration.WAIT, "00000000"), dds, null));
+        assertThat(rerun.returnCode()).as(String.valueOf(rerun.notRunReason())).isLessThanOrEqualTo(ReturnCode.WARNING);
+        assertThat(rerun.execution().getJobInstance().getInstanceId()).isEqualTo(cycle.getInstanceId());
+        assertThat(services.cycles).isNotEmpty().allSatisfy((key, interest) -> assertThat(key).endsWith("/202210"));
+        assertThat(window.closedFiles()).isEmpty();
+    }
+
+    @Test
+    void aStagingAFailedPosttranClaimedHoldsTheCron() throws IOException {
+        nothingStaged();
+        long staging = stage();
+        long posttran = jdbc.queryForObject("select nextval('batch.batch_job_instance_seq')", Long.class);
+        jdbc.update("insert into batch.batch_job_instance (job_instance_id, version, job_name, job_key) "
+                + "values (?, 0, 'POSTTRAN', ?)", posttran, "failed-posttran:" + posttran);
+        long execution = jdbc.queryForObject("select nextval('batch.batch_job_execution_seq')", Long.class);
+        jdbc.update("insert into batch.batch_job_execution (job_execution_id, version, job_instance_id, create_time, "
+                + "status, exit_code) values (?, 0, ?, now(), 'FAILED', 'FAILED')", execution, posttran);
+        jdbc.update("update batch.dalytran_staging set posttran_job_instance_id = ? where job_instance_id = ?",
+                posttran, staging);
+        try {
+            BatchRunResult held = cron().startCycle(LocalDate.parse("2022-11-30"));
+            assertThat(held.execution()).isNull();
+            assertThat(held.notRunReason()).contains("DALYTRAN staging " + staging + " is claimed by POSTTRAN job "
+                    + "instance " + posttran + " (FAILED) and not posted");
+            assertThat(repository.getJobInstances(NightlyCycleJobConfiguration.JOB, 0, 100)).isEmpty();
+            assertThat(window.closedFiles()).isEmpty();
+        } finally {
+            jdbc.update("update batch.batch_job_execution set status = 'ABANDONED' where job_execution_id = ?",
+                    execution);
+        }
     }
 
     @Test
