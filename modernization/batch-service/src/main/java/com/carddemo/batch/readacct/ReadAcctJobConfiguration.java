@@ -122,7 +122,7 @@ public class ReadAcctJobConfiguration {
                 data.get("VBRCFILE").writeBytes(ReadAcctRecords.variable(written.vb1()));
                 data.get("VBRCFILE").writeBytes(ReadAcctRecords.variable(written.vb2()));
                 contribution.incrementReadCount();
-                contribution.incrementWriteCount(3);
+                contribution.incrementWriteCount(4);
             }
             try {
                 outputs.forEach((dd, path) -> write(path, data.get(dd).toByteArray()));
