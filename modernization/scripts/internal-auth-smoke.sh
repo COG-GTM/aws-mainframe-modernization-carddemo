@@ -42,7 +42,7 @@ token() { # audience [extra form fields]
 }
 
 expect "no token on account-service /internal/v1" 401 "$(status "" "$account/internal/v1/smoke")"
-body="$(curl -s "$account/internal/v1/smoke")"
+body="$(curl --noproxy '*' -s "$account/internal/v1/smoke")"
 [[ "$body" == *'"code":"NOTAUTH"'* ]] && echo "ok   401 body is the error envelope" || { echo "FAIL envelope: $body"; fail=1; }
 expect "wrong client secret" 401 "$(status "$(basic "wrong-$RANDOM")" -d grant_type=client_credentials \
   -d audience=account-service "$auth/oauth2/token")"
