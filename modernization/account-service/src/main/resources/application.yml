@@ -16,6 +16,10 @@ spring:
     properties:
       hibernate:
         default_schema: account
+  servlet:
+    multipart:
+      # No upload endpoints: do not parse multipart bodies before routing.
+      enabled: false
   flyway:
     schemas: account
     default-schema: account

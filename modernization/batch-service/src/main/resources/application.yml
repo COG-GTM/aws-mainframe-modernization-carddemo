@@ -15,6 +15,10 @@ spring:
     jdbc:
       initialize-schema: never
       table-prefix: batch.BATCH_
+  servlet:
+    multipart:
+      # No upload endpoints: do not parse multipart bodies before routing.
+      enabled: false
   flyway:
     schemas: batch
     default-schema: batch
