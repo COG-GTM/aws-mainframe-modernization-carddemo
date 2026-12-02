@@ -54,7 +54,7 @@ import org.springframework.scheduling.annotation.EnableScheduling;
  * CLCIFIL   CLOSEFIL: the CICS files stay closed for the whole cycle
  * TRANBKP   TRANSACT -> TRANSACT.BKUP(+1), TRANSACT emptied
  * DISCGRP   disclosure groups refreshed from DD DISCGRP
- * POSTTRAN  the DALYTRAN staging DALYTRAN-INSTANCE (explicit) posted; rejects -> DALYREJS(+1)
+ * POSTTRAN  the DALYTRAN staging DALYTRAN-INSTANCE (explicit) posted; rejects -> DALYREJS(+1); NONE: skipped RC 0
  * INTCALC   monthly cycle date only; PARM-DATE = CYCLE-DATE; TCATBALF / ACCTFILE as POSTTRAN left them -> SYSTRAN(+1)
  * COMBTRAN  BKUP(0) + SYSTRAN(0) (DUMMY when INTCALC did not run) -> TRANSACT.COMBINED(+1) -> TRANSACT
  * CREASTMT  monthly cycle date only; statements of the combined TRANSACT
@@ -64,9 +64,12 @@ import org.springframework.scheduling.annotation.EnableScheduling;
  * </pre>
  * Each job runs as its own job instance ({@link ChainedJobStep}); a job that abends or ends above RC 4 stops the chain
  * with the files still closed. INTCALC and CREASTMT run only when {@code CYCLE-DATE} is the {@link MonthlyCycleCalendar}
- * cycle date; on other nights they are skipped with RC 0 (INTCALC charges interest once per cycle month). Launching the same {@code CYCLE-DATE} and {@code DALYTRAN-INSTANCE} again reruns the
- * cycle from the failed job through that job's own restart. A new cycle is refused while an earlier one is failed, and
- * {@link BatchCycleLock} keeps two cycles from running at once.
+ * cycle date; on other nights they are skipped with RC 0 (INTCALC charges interest once per cycle month).
+ * {@code DALYTRAN-INSTANCE=NONE} runs the cycle with nothing to post: POSTTRAN is skipped with RC 0, as an empty
+ * DALYTRAN posts nothing on z/OS, and every other job runs as usual. Launching the same {@code CYCLE-DATE} and
+ * {@code DALYTRAN-INSTANCE} again reruns the cycle from the failed job through that job's own restart. A
+ * {@code CYCLE-DATE} has one cycle: a new cycle for a date that already has one is refused, whatever its staging. A new
+ * cycle is refused while an earlier one is failed, and {@link BatchCycleLock} keeps two cycles from running at once.
  * <p>
  * KSDS inputs a job reads after an earlier job of the cycle rewrote them (TCATBALF and ACCTDATA after POSTTRAN,
  * TRANSACT after COMBTRAN) are unloaded from their owning services into the cycle's directory just before that job.
@@ -80,6 +83,8 @@ public class NightlyCycleJobConfiguration {
     public static final String JOB = "NIGHTLY";
     public static final String CYCLE_DATE = "CYCLE-DATE";
     public static final String DALYTRAN_INSTANCE = "DALYTRAN-INSTANCE";
+    /** {@code DALYTRAN-INSTANCE} of a cycle with no DALYTRAN staging to post. */
+    public static final String NO_DALYTRAN = "NONE";
     public static final String WAIT = "WAIT";
     /** Identifying parameter of each job the cycle runs: the cycle's job instance. */
     public static final String CYCLE = "CYCLE";
@@ -109,7 +114,7 @@ public class NightlyCycleJobConfiguration {
                 .start(BatchWindowJobConfiguration.closeFiles(jcl, window))
                 .next(new ChainedJobStep(jcl, jobOperator, tranbkp, s -> cycle.command(s, tranbkp)))
                 .next(new ChainedJobStep(jcl, jobOperator, discgrp, s -> cycle.discgrp(s, discgrp)))
-                .next(new ChainedJobStep(jcl, jobOperator, posttran, s -> cycle.posttran(s, posttran)))
+                .next(new ChainedJobStep(jcl, jobOperator, posttran, s -> cycle.posttran(s, posttran), cycle::noDalytran))
                 .next(jcl.tasklet("INTCALCI", (contribution, context) -> cycle.intcalcInputs(contribution)).build())
                 .next(new ChainedJobStep(jcl, jobOperator, intcalc, s -> cycle.intcalc(s, intcalc), cycle::notMonthly))
                 .next(new ChainedJobStep(jcl, jobOperator, combtran, s -> cycle.combtran(s, combtran)))
@@ -143,9 +148,9 @@ public class NightlyCycleJobConfiguration {
                     + parameters.getString(CYCLE_DATE));
         }
         String instance = parameters.getString(DALYTRAN_INSTANCE);
-        if (instance == null || !instance.matches("[0-9]{1,18}")) {
-            throw new InvalidJobParametersException(DALYTRAN_INSTANCE
-                    + " (the data-loader DALYTRAN staging POSTTRAN posts) is required: " + instance);
+        if (instance == null || !(instance.equals(NO_DALYTRAN) || instance.matches("[0-9]{1,18}"))) {
+            throw new InvalidJobParametersException(DALYTRAN_INSTANCE + " (the data-loader DALYTRAN staging POSTTRAN "
+                    + "posts, or " + NO_DALYTRAN + " when nothing is staged) is required: " + instance);
         }
         String codePage = parameters.getString("CODEPAGE");
         if (codePage != null && !codePage.equals("ASCII")) {
@@ -175,6 +180,7 @@ public class NightlyCycleJobConfiguration {
         }
         jcl.requiredDds(INPUT_DDS.toArray(String[]::new)).validate(parameters);
         checkNoFailedCycle(jcl.jobRepository(), parameters);
+        checkOneCyclePerDate(jcl.jobRepository(), jdbc, parameters);
         checkStaging(jcl.jobRepository(), jdbc, parameters);
     }
 
@@ -184,6 +190,9 @@ public class NightlyCycleJobConfiguration {
      */
     static void checkStaging(JobRepository repository, JdbcTemplate jdbc, JobParameters parameters)
             throws InvalidJobParametersException {
+        if (NO_DALYTRAN.equals(parameters.getString(DALYTRAN_INSTANCE))) {
+            return;
+        }
         long staging = Long.parseLong(parameters.getString(DALYTRAN_INSTANCE));
         List<Map<String, Object>> rows = jdbc.queryForList("select posttran_job_instance_id from "
                 + "batch.dalytran_staging where job_instance_id = ?", staging);
@@ -198,6 +207,42 @@ public class NightlyCycleJobConfiguration {
             throw new InvalidJobParametersException("DALYTRAN staging " + staging + " was already claimed by POSTTRAN "
                     + "job instance " + rows.get(0).get("posttran_job_instance_id") + ": it is not posted again");
         }
+    }
+
+    /**
+     * One cycle per business date, as CA-7 schedules one occurrence of the cycle a day: a new cycle whose
+     * {@code CYCLE-DATE} another cycle instance already has (complete, failed or abandoned, with any staging) is
+     * refused, so a second trigger for the date neither posts nor charges interest again. A rerun is not refused.
+     */
+    @CobolSource(program = "CLOSEFIL", note = "CardDemo.ca7 SCHID 030: one occurrence of the nightly cycle per day")
+    static void checkOneCyclePerDate(JobRepository repository, JdbcTemplate jdbc, JobParameters parameters)
+            throws InvalidJobParametersException {
+        if (repository.getJobInstance(JOB, parameters) != null) {
+            return;
+        }
+        String date = parameters.getString(CYCLE_DATE);
+        for (Map.Entry<Long, String> cycle : cyclesOf(jdbc, date).entrySet()) {
+            JobExecution last = repository.getLastJobExecution(repository.getJobInstance(cycle.getKey()));
+            throw new InvalidJobParametersException(CYCLE_DATE + " " + date + " already has cycle instance "
+                    + cycle.getKey() + " (" + cycle.getValue() + "): a business date is cycled once; its identifying "
+                    + "parameters: " + (last == null ? "" : last.getJobParameters().getIdentifyingParameters()));
+        }
+    }
+
+    /** The NIGHTLY instances whose identifying {@code CYCLE-DATE} is {@code date}, with their latest status. */
+    @CobolSource(program = "CLOSEFIL", note = "CardDemo.ca7 SCHID 030: the day's occurrence of the nightly cycle")
+    static Map<Long, String> cyclesOf(JdbcTemplate jdbc, String date) {
+        Map<Long, String> cycles = new LinkedHashMap<>();
+        jdbc.query("select i.job_instance_id, (select x.status from batch.batch_job_execution x "
+                + "where x.job_instance_id = i.job_instance_id order by x.job_execution_id desc limit 1) as status "
+                + "from batch.batch_job_instance i where i.job_name = ? and exists (select 1 "
+                + "from batch.batch_job_execution e join batch.batch_job_execution_params p "
+                + "on p.job_execution_id = e.job_execution_id where e.job_instance_id = i.job_instance_id "
+                + "and p.parameter_name = ? and p.parameter_value = ? and p.identifying = 'Y') "
+                + "order by i.job_instance_id", rs -> {
+                    cycles.put(rs.getLong(1), rs.getString(2));
+                }, JOB, CYCLE_DATE, date);
+        return cycles;
     }
 
     /**
@@ -245,6 +290,18 @@ public class NightlyCycleJobConfiguration {
             }
             String skip = context.getString(MONTHLY_SKIP);
             return skip.isEmpty() ? null : skip;
+        }
+
+        /**
+         * Why POSTTRAN does not run this cycle: {@code DALYTRAN-INSTANCE=NONE}, nothing was staged. CBTRN02C on an
+         * empty DALYTRAN reads end of file at once, posts nothing, writes no reject and ends RC 0; the chain skips it
+         * with RC 0 (no DALYREJS generation is cataloged).
+         */
+        @CobolSource(program = "POSTTRAN", note = "STEP15 DALYTRAN empty: nothing posted, RC 0")
+        @CobolSource(program = "CBTRN02C", paragraph = "1000-DALYTRAN-GET-NEXT", note = "status 10 on the first read")
+        String noDalytran(StepExecution step) {
+            return NO_DALYTRAN.equals(param(step, DALYTRAN_INSTANCE)) ? DALYTRAN_INSTANCE + "=" + NO_DALYTRAN
+                    + ": no DALYTRAN staging to post" : null;
         }
 
         Path dir(StepExecution step) {
