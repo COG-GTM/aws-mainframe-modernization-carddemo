@@ -48,13 +48,14 @@ final class FieldRules {
         return value.signum() == 0 ? BigDecimal.ZERO.setScale(2) : value;
     }
 
+    private static final java.util.Set<String> ZERO_DATES = java.util.Set.of("0000-00-00", "0000000000");
+
     /**
      * Rule D (decision d-card-expiry-date = date-reject): blanks, zeros or LOW-VALUES are NULL, a valid ISO date is a
      * {@link LocalDate}, anything else fails the load naming the key and the field (not the value: it may be a birth date).
      */
     static LocalDate date(String value, String field, String key) {
-        String digits = value.replace("-", "");
-        if (value.isBlank() || value.chars().allMatch(c -> c == 0) || digits.chars().allMatch(c -> c == '0')) {
+        if (value.isBlank() || value.chars().allMatch(c -> c == 0) || ZERO_DATES.contains(value)) {
             return null;
         }
         try {

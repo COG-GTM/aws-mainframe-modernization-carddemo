@@ -27,6 +27,8 @@ class FieldRulesTest {
                 .hasMessageNotContaining("2025-02-29");
         assertThatThrownBy(() -> FieldRules.date("2025-04-31", "F", "K")).isInstanceOf(LoadException.class);
         assertThatThrownBy(() -> FieldRules.date("20250101  ", "F", "K")).isInstanceOf(LoadException.class);
+        assertThatThrownBy(() -> FieldRules.date("----------", "F", "K")).isInstanceOf(LoadException.class);
+        assertThatThrownBy(() -> FieldRules.date("00-0000-00", "F", "K")).isInstanceOf(LoadException.class);
     }
 
     @Test
