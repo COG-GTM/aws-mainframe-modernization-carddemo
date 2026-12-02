@@ -85,6 +85,14 @@ class CheckScope(unittest.TestCase):
         errors, _ = cs.check(INV, text)
         self.assertIn("program CBTRN02C from the inventory is missing from the Program table", errors)
 
+    def test_heading_with_closing_hashes_is_section_one(self):
+        self.assertEqual(cs.check(INV, GOOD.replace("## 1. Scope", "## 1. Scope ##"))[0], [])
+
+    def test_tables_in_code_fences_do_not_count(self):
+        job_table = "| Job | Disposition |\n|---|---|\n| POSTTRAN | Port |\n"
+        errors, _ = cs.check(INV, GOOD.replace(job_table, "```\n" + job_table + "```\n"))
+        self.assertIn("job POSTTRAN from the inventory is missing from the Job table", errors)
+
     def test_aligned_separator_counts_and_malformed_separator_does_not(self):
         aligned = GOOD.replace("| Job | Disposition |\n|---|---|", "| Job | Disposition |\n|:---|:---:|")
         self.assertEqual(cs.check(INV, aligned)[0], [])

@@ -37,9 +37,11 @@ TABLE_FOR = {"program": "Program", "mapset": "Mapset", "job": "Job", "proc": "Pr
 
 
 def section_one(text):
-    """The body of "## 1. Scope", up to the next level-2 heading."""
-    m = re.search(r"^## 1\. Scope\s*$(.*?)(?=^## |\Z)", text, re.M | re.S)
-    return m.group(1) if m else ""
+    """The body of "## 1. Scope", up to the next level-2 heading, without fenced code blocks."""
+    m = re.search(r"^## 1\. Scope\b[^\n]*$(.*?)(?=^## |\Z)", text, re.M | re.S)
+    if not m:
+        return ""
+    return re.sub(r"^(```|~~~).*?^\1[^\n]*$", "", m.group(1), flags=re.M | re.S)
 
 
 def is_separator(line, width):
