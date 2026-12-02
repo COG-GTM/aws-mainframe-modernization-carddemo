@@ -17,7 +17,7 @@ const FUNCTION_KEY = /^F([1-9]|1[0-2])$/;
 
 /**
  * Binds F1-F12 to the screen's `EVALUATE EIBAID` branches. An unbound function key runs `onInvalidKey`,
- * as `WHEN OTHER` does. ENTER is left to the form so browser submit semantics and validation still apply.
+ * as `WHEN OTHER` does. ENTER inside the form is left to its submit; ENTER with no focus runs the ENTER binding.
  */
 export function usePfKeys(bindings: readonly PfKeyBinding[], onInvalidKey?: () => void): void {
   const latest = useRef({ bindings, onInvalidKey });
@@ -25,6 +25,14 @@ export function usePfKeys(bindings: readonly PfKeyBinding[], onInvalidKey?: () =
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
+      // ENTER with nothing focused still is an attention key; inside a field the form submit handles it.
+      if (event.key === 'Enter' && !event.isComposing && (event.target === document.body || event.target === document.documentElement)) {
+        event.preventDefault();
+        const enter = latest.current.bindings.find((b) => b.key === 'ENTER');
+        if (enter && !enter.disabled) enter.action();
+        else latest.current.onInvalidKey?.();
+        return;
+      }
       if (!FUNCTION_KEY.test(event.key) || event.altKey || event.ctrlKey || event.metaKey) return;
       event.preventDefault();
       const binding = latest.current.bindings.find((b) => b.key === event.key);

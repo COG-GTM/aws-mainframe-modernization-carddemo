@@ -59,6 +59,20 @@ describe('PF keys (EVALUATE EIBAID)', () => {
     expect(enter).toHaveBeenCalledOnce();
   });
 
+  it('runs ENTER when nothing has focus', () => {
+    const onEnter = vi.fn();
+    const { invalid } = setup(onEnter);
+    fireEvent.keyDown(document.body, { key: 'Enter' });
+    expect(onEnter).toHaveBeenCalledOnce();
+    expect(invalid).not.toHaveBeenCalled();
+  });
+
+  it('runs WHEN OTHER for ENTER with no focus and no DFHENTER branch', () => {
+    const { invalid } = setup();
+    fireEvent.keyDown(document.body, { key: 'Enter' });
+    expect(invalid).toHaveBeenCalledOnce();
+  });
+
   it('treats ENTER as invalid when the program has no DFHENTER branch', async () => {
     const { invalid } = setup();
     await userEvent.type(screen.getByLabelText('Search'), '{Enter}');
