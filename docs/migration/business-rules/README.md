@@ -15,7 +15,7 @@ Citation format: `Lnnn` or `Lnnn-mmm` is a line range of the program's own sourc
 | [CBACT01C](CBACT01C.md) | batch | `app/cbl/CBACT01C.cbl` | 430 | 17 | 30 | 10 | 3 | incomplete |
 | [CBACT02C](CBACT02C.md) | batch | `app/cbl/CBACT02C.cbl` | 178 | 6 | 9 | 3 | 3 | incomplete |
 | [CBACT03C](CBACT03C.md) | batch | `app/cbl/CBACT03C.cbl` | 178 | 6 | 10 | 3 | 3 | incomplete |
-| [CBACT04C](CBACT04C.md) | batch | `app/cbl/CBACT04C.cbl` | 652 | 23 | 27 | 17 | 5 | incomplete |
+| [CBACT04C](CBACT04C.md) | batch | `app/cbl/CBACT04C.cbl` | 652 | 23 | 27 | 17 | 5 | curated |
 | [CBCUS01C](CBCUS01C.md) | batch | `app/cbl/CBCUS01C.cbl` | 178 | 6 | 10 | 3 | 3 | incomplete |
 | [CBEXPORT](CBEXPORT.md) | batch | `app/cbl/CBEXPORT.cbl` | 582 | 21 | 37 | 22 | 15 | incomplete |
 | [CBIMPORT](CBIMPORT.md) | batch | `app/cbl/CBIMPORT.cbl` | 487 | 16 | 31 | 21 | 8 | incomplete |
