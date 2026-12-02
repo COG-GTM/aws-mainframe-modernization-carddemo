@@ -114,11 +114,30 @@ class CopybookSchemaCheckTest(unittest.TestCase):
                         "CREATE TABLE IF NOT EXISTS tran_types (\n    other                BIGINT NOT NULL\n);\n")
         self.assertEqual([], self.errors())
         path.write_text("ALTER TABLE card.cards ALTER COLUMN active_status SET NOT NULL;\n")
+        card = self.tmp / MIGRATIONS.format("card") / "V10__alter.sql"
+        card.write_text("ALTER TABLE card.cards ALTER COLUMN active_status SET NOT NULL;\n")
+        path.unlink()
         self.assertTrue(any("card.cards: active_status documented null, DDL NOT NULL" in e for e in self.errors()))
+        card.unlink()
         path.write_text("DROP TABLE IF EXISTS transaction.tran_types;\n")
         self.assertTrue(any("tran_types" in e for e in self.errors()))
         path.write_text("CREATE TABLE batch_window (\n    id                   BIGINT NOT NULL\n);\n")
         self.assertTrue(any("transaction.batch_window: table has no section" in e for e in self.errors()))
+
+    def test_statements_apply_in_file_order_and_skip_comments(self):
+        path = self.tmp / MIGRATIONS.format("transaction") / "V10__recreate.sql"
+        path.write_text("DROP TABLE tran_types;\n"
+                        "create table tran_types (type_cd VARCHAR(2) COLLATE \"C\" NOT NULL, description VARCHAR(50));\n"
+                        "/* DROP TABLE tran_categories; */\n")
+        self.assertEqual([], self.errors())
+        path.write_text("alter table tran_types alter column description set not null;\n")
+        self.assertTrue(any("description documented null, DDL NOT NULL" in e for e in self.errors()))
+        path.write_text("CREATE UNLOGGED TABLE scratch (id BIGINT);\n")
+        self.assertTrue(any("is not modelled" in e for e in self.errors()))
+
+    def test_value_literal_is_not_usage(self):
+        self.edit("app/cpy/CVTRA03Y.cpy", "PIC X(50).", "PIC X(50) VALUE 'BINARY'.")
+        self.assertEqual([], self.errors())
 
     def test_usage_change_fails(self):
         self.edit("app/cpy/CVACT01Y.cpy", "ACCT-CURR-BAL                     PIC S9(10)V99.",
@@ -142,6 +161,7 @@ class CopybookSchemaCheckTest(unittest.TestCase):
         self.assertIsNotNone(c.type_rule_error("9(05)", "SMALLINT"))
         self.assertIsNotNone(c.type_rule_error("X(10)", "VARCHAR(12)"))
         self.assertTrue(re.search("unsupported", c.type_rule_error("S9(04)", "INTEGER")))
+        self.assertIsNone(c.type_rule_error("S9(10)V99 COMP-3", "NUMERIC(12,2)"))
 
 
 if __name__ == "__main__":

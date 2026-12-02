@@ -14,12 +14,14 @@ DOC = "docs/migration/copybook-to-schema.md"
 SECTION = re.compile(r"^### (\w+) ([\w, -]+?) → `(\w+)\.(\w+)`\s*$")
 PIC_LINE = re.compile(r"^\s*(\d\d)\s+([\w-]+)(?:\s+PIC\s+([^\s.]+(?:\.\d+)?))?(?:\s+([^.]*))?\.?\s*$")
 USAGE = re.compile(r"\b(COMP(?:UTATIONAL)?(?:-\d)?|BINARY|PACKED-DECIMAL)\b", re.I)
-CREATE = re.compile(r"CREATE TABLE (IF NOT EXISTS )?(?:(\w+)\.)?(\w+) \((.*?)\n\);", re.S)
-ALTER = re.compile(r"ALTER TABLE (?:IF EXISTS )?(?:ONLY )?(?:(\w+)\.)?(\w+)\s+(.*?);", re.S)
-DROP = re.compile(r"DROP TABLE (?:IF EXISTS )?(.*?)(?: CASCADE| RESTRICT)?;", re.S)
+CREATE = re.compile(r"CREATE TABLE (IF NOT EXISTS )?(?:(\w+)\.)?(\w+) ?\((.*)\)", re.I)
+ALTER = re.compile(r"ALTER TABLE (?:IF EXISTS )?(?:ONLY )?(?:(\w+)\.)?(\w+) (.*)", re.I)
+DROP = re.compile(r"DROP TABLE (?:IF EXISTS )?(.*?)(?: CASCADE| RESTRICT)?", re.I)
+TOUCHES_TABLE = re.compile(r"(CREATE|ALTER|DROP)\b[^(]*?\bTABLE\b", re.I)
+TABLE_CONSTRAINT = re.compile(r"(CONSTRAINT|PRIMARY KEY|UNIQUE|CHECK|FOREIGN KEY|EXCLUDE)\b", re.I)
 SPRING_BATCH = re.compile(r"BATCH_(JOB|STEP)_\w+", re.I)
 EXEMPT = re.compile(r"^\| `(\w+)\.(\w+)` \|", re.M)
-COLUMN = re.compile(r"^\s+(\w+)\s+(.*?)(\s+NOT NULL)?(\s+DEFAULT\s+\S+)?(\s+GENERATED .*)?,?$")
+COLUMN = re.compile(r"(\w+) (.*?)( NOT NULL)?(?: DEFAULT \S+)?( GENERATED .*)?", re.I)
 
 
 def norm(s):
@@ -44,7 +46,7 @@ def cobol_records(root, source, records):
                 inside = name == record
                 continue
             if inside and pic:
-                usage = USAGE.search(clauses or "")
+                usage = USAGE.search(re.sub(r"'[^']*'|\"[^\"]*\"", "", clauses or ""))
                 fields.append((name, pic.upper() + (f" {usage.group(1).upper()}" if usage else "")))
     return fields
 
@@ -56,36 +58,62 @@ def migration_version(path):
 def ddl_tables(root):
     """{(schema, table): {column: (type, not_null)}} after applying every service's Flyway scripts in version order.
 
-    ALTER TABLE ADD/DROP COLUMN, ALTER COLUMN TYPE and SET/DROP NOT NULL are applied; any other ALTER TABLE form on a
-    tracked table is reported so the doc cannot silently drift from the deployed schema.
+    Statements run in file order. CREATE/ALTER/DROP TABLE are modelled; any other statement that names a TABLE, and any
+    ALTER TABLE action not handled by alter_column, is reported, so the check fails instead of drifting silently.
     """
     tables, errors = {}, []
     scripts = root.glob("modernization/*-service/src/main/resources/db/migration/V*.sql")
     for sql in sorted(scripts, key=lambda p: (p.relative_to(root).parts[1], migration_version(p))):
-        text = re.sub(r"--[^\n]*", "", sql.read_text())
         default = sql.relative_to(root).parts[1].removesuffix("-service")
-        for if_not_exists, qualifier, name, body in CREATE.findall(text):
-            schema = qualifier or default
-            if SPRING_BATCH.fullmatch(name) or (if_not_exists and (schema, name) in tables):
-                continue
-            cols = {}
-            for line in body.splitlines():
-                if not line.strip() or line.strip().startswith("CONSTRAINT") or line.startswith("        "):
-                    continue
-                col, typ, nn, _, gen = COLUMN.match(line).groups()
-                cols[col] = (norm(typ), bool(nn or gen))
-            tables[(schema, name)] = cols
-        for qualifier, name, actions in ALTER.findall(text):
-            cols = tables.get((qualifier or default, name))
-            if cols is None:
-                continue
-            for action in split_top_level(actions):
-                errors += alter_column(cols, action, f"{sql.name}: ALTER TABLE {name}")
-        for names in DROP.findall(text):
-            for qualified in split_top_level(names):
-                schema, _, name = qualified.rpartition(".")
-                tables.pop((schema or default, name), None)
+        for statement in sql_statements(sql.read_text()):
+            errors += apply_statement(tables, default, statement, sql.name)
     return tables, errors
+
+
+def sql_statements(text):
+    """Top-level statements with comments, string literals and dollar-quoted bodies blanked out."""
+    text = re.sub(r"\$(\w*)\$.*?\$\1\$", "$$", text, flags=re.S)
+    text = re.sub(r"/\*.*?\*/", " ", text, flags=re.S)
+    text = re.sub(r"--[^\n]*", "", text)
+    text = re.sub(r"'(?:[^']|'')*'", "''", text)
+    return [st for st in (" ".join(x.split()) for x in text.split(";")) if st]
+
+
+def apply_statement(tables, default, st, where):
+    m = CREATE.fullmatch(st)
+    if m:
+        if_not_exists, qualifier, name, body = m.groups()
+        key = ((qualifier or default).lower(), name.lower())
+        if SPRING_BATCH.fullmatch(name) or (if_not_exists and key in tables):
+            return []
+        cols, errs = {}, []
+        for item in split_top_level(body):
+            if TABLE_CONSTRAINT.match(item):
+                continue
+            col = COLUMN.fullmatch(item)
+            if not col:
+                errs.append(f"{where}: CREATE TABLE {name}: column '{item}' is not modelled by this check")
+                continue
+            cols[col.group(1).lower()] = (norm(col.group(2)), bool(col.group(3) or col.group(4)))
+        tables[key] = cols
+        return errs
+    m = ALTER.fullmatch(st)
+    if m:
+        qualifier, name, actions = m.groups()
+        cols = tables.get(((qualifier or default).lower(), name.lower()))
+        if cols is None:
+            return []
+        where = f"{where}: ALTER TABLE {name}"
+        return [e for action in split_top_level(actions) for e in alter_column(cols, action, where)]
+    m = DROP.fullmatch(st)
+    if m:
+        for qualified in split_top_level(m.group(1)):
+            schema, _, name = qualified.rpartition(".")
+            tables.pop(((schema or default).lower(), name.lower()), None)
+        return []
+    if TOUCHES_TABLE.match(st):
+        return [f"{where}: '{st[:80]}' is not modelled by this check"]
+    return []
 
 
 def split_top_level(text):
@@ -100,23 +128,23 @@ def split_top_level(text):
 
 
 def alter_column(cols, action, where):
-    m = re.fullmatch(r"ADD COLUMN (\w+) (.*?)( NOT NULL)?( DEFAULT \S+)?", action, re.S)
+    m = re.fullmatch(r"ADD COLUMN (\w+) (.*?)( NOT NULL)?( DEFAULT \S+)?", action, re.S | re.I)
     if m:
-        cols[m.group(1)] = (norm(m.group(2)), bool(m.group(3)))
+        cols[m.group(1).lower()] = (norm(m.group(2)), bool(m.group(3)))
         return []
-    m = re.fullmatch(r"DROP COLUMN (\w+)", action)
+    m = re.fullmatch(r"DROP COLUMN (\w+)", action, re.I)
     if m:
-        cols.pop(m.group(1), None)
+        cols.pop(m.group(1).lower(), None)
         return []
-    m = re.fullmatch(r"ALTER COLUMN (\w+) (?:SET DATA )?TYPE (.*?)(?: USING .*)?", action, re.S)
-    if m and m.group(1) in cols:
-        cols[m.group(1)] = (norm(m.group(2)), cols[m.group(1)][1])
+    m = re.fullmatch(r"ALTER COLUMN (\w+) (?:SET DATA )?TYPE (.*?)(?: USING .*)?", action, re.S | re.I)
+    if m and m.group(1).lower() in cols:
+        cols[m.group(1).lower()] = (norm(m.group(2)), cols[m.group(1).lower()][1])
         return []
-    m = re.fullmatch(r"ALTER COLUMN (\w+) (SET|DROP) NOT NULL", action)
-    if m and m.group(1) in cols:
-        cols[m.group(1)] = (cols[m.group(1)][0], m.group(2) == "SET")
+    m = re.fullmatch(r"ALTER COLUMN (\w+) (SET|DROP) NOT NULL", action, re.I)
+    if m and m.group(1).lower() in cols:
+        cols[m.group(1).lower()] = (cols[m.group(1).lower()][0], m.group(2).upper() == "SET")
         return []
-    if re.match(r"ADD CONSTRAINT|DROP CONSTRAINT|ALTER COLUMN \w+ (SET|DROP) DEFAULT", action):
+    if re.match(r"ADD CONSTRAINT|DROP CONSTRAINT|ALTER COLUMN \w+ (SET|DROP) DEFAULT", action, re.I):
         return []
     return [f"{where}: '{action}' is not modelled by this check; extend alter_column"]
 
@@ -146,6 +174,7 @@ def doc_sections(text):
 
 
 def type_rule_error(pic, typ):
+    pic = USAGE.sub("", pic).strip()
     m = re.fullmatch(r"S9\((\d+)\)V99", pic)
     if m:
         want = f"NUMERIC({int(m.group(1)) + 2},2)"
