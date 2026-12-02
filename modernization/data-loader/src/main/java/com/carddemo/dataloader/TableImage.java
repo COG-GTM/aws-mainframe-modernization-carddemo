@@ -161,8 +161,8 @@ final class TableImage {
     }
 
     /**
-     * A form applies to a field with no column, a NULL column, or a zero number or money column whose source was
-     * uniform (blank, LOW-VALUES, zeros): bytes the stored value cannot tell apart.
+     * A form applies to a field with no column, or to a NULL or zero column whose source was uniform (blank,
+     * LOW-VALUES, zeros): bytes the stored value cannot tell apart. Other forms apply only via {@link #sameValue}.
      */
     private boolean applies(FieldLayout field, Object[] row, String form) {
         Integer c = columnOfField.get(field.key());
@@ -172,9 +172,9 @@ final class TableImage {
         Object value = row[c];
         boolean uniform = Set.of(SourceForms.SPACES, SourceForms.LOW_VALUES, SourceForms.ZEROS).contains(form);
         return switch (table.columns().get(c).rule()) {
-            case TEXT, DATE, TIMESTAMP -> value == null;
-            case NUMBER -> value == null || uniform && ((Number) value).longValue() == 0;
-            case MONEY -> value == null || uniform && ((BigDecimal) value).signum() == 0;
+            case TEXT, DATE, TIMESTAMP -> uniform && value == null;
+            case NUMBER -> uniform && (value == null || ((Number) value).longValue() == 0);
+            case MONEY -> uniform && (value == null || ((BigDecimal) value).signum() == 0);
             case PASSWORD -> false;
         };
     }
