@@ -1,8 +1,42 @@
 # CBSTM03A business rules
 
+Batch account statements (CREASTMT job). All file I/O goes through subprogram CBSTM03B. Loads all transactions into an
+in-memory table, then for each XREF record reads the customer and account and writes a text statement (STMTFILE) and an HTML
+statement (HTMLFILE).
+
 ## Business rules
 
-_Not written yet._
+| Paragraph | Rule | Source |
+|---|---|---|
+| (entry) | Walks PSA/TCB/TIOT control blocks and DISPLAYs `Running JCL : ` job/step and each DD name (` -- valid UCB` / ` -- null UCB`); diagnostic only. Opens STMT-FILE and HTML-FILE output, clears the table. | L266-294 |
+| 0000-START | Dispatch on WS-FL-DD: `TRNXFILE` / `XREFFILE` / `CUSTFILE` / `ACCTFILE` use `ALTER 8100-FILE-OPEN` to open each file in turn; `READTRNX` loads transactions; other = GOBACK. | L296-314 |
+| 1000-MAINLINE | For each XREF record: read customer, read account, write statement header, zero WS-TOTAL-AMT, write the card's transactions. At EOF close the four files via CBSTM03B and close the outputs. | L316-339 |
+| 9999-GOBACK | GOBACK (RC 0). | L341-342 |
+| 1000-XREFFILE-GET-NEXT | CBSTM03B sequential read of `XREFFILE`; RC `00` ok, `10` EOF, other `ERROR READING XREFFILE` + `RETURN CODE: `, abend. | L345-366 |
+| 2000-CUSTFILE-GET | CBSTM03B keyed read of `CUSTFILE` by XREF-CUST-ID; non-`00` `ERROR READING CUSTFILE`, abend. | L368-390 |
+| 3000-ACCTFILE-GET | Keyed read of `ACCTFILE` by XREF-ACCT-ID; non-`00` `ERROR READING ACCTFILE`, abend. | L392-414 |
+| 4000-TRNXFILE-GET | Find the card in the table; write each of its transactions and add TRNX-AMT to WS-TOTAL-AMT `S9(9)V99` (L65). Write total `Z(9).99-` (L142) and closing lines, plus HTML closing tags. | L416-456 |
+| 5000-CREATE-STATEMENT | HTML header; name = first, middle, last (each delimited by space); address lines; line 3 = city, state, country, zip; account id, current balance, FICO; text lines 1-13. | L458-504 |
+| 5100-WRITE-HTML-HEADER | Fixed HTML header lines. | L506-556 |
+| 5200-WRITE-HTML-NMADBS | HTML name, address, account and balance block. | L558-673 |
+| 6000-WRITE-TRANS | One text and one HTML line per transaction: id, description, amount. | L675-724 |
+| 8100-FILE-OPEN | Altered GO TO target. | L726-728 |
+| 8100-TRNXFILE-OPEN | CBSTM03B open TRNXFILE, read the first record, set CR-CNT = 1, then GO TO 0000-START for the next DD; error abends. | L730-763 |
+| 8200-XREFFILE-OPEN | Open XREFFILE; error abend. | L765-781 |
+| 8300-CUSTFILE-OPEN | Open CUSTFILE; error abend. | L783-799 |
+| 8400-ACCTFILE-OPEN | Open ACCTFILE; error abend. | L801-816 |
+| 8500-READTRNX-READ | Group consecutive records by card: new card = next table row (CR-CNT + 1), else TR-CNT + 1; store id and rest of record; read next until RC `10`, then 8599-EXIT stores the last count and dispatches `XREFFILE`; other `ERROR READING TRNXFILE`, abend. | L818-852 |
+| 9100-TRNXFILE-CLOSE | Close via CBSTM03B; error abend. | L856-871 |
+| 9200-XREFFILE-CLOSE | Close; error abend. | L873-887 |
+| 9300-CUSTFILE-CLOSE | Close; error abend. | L889-903 |
+| 9400-ACCTFILE-CLOSE | Close; error abend. | L905-919 |
+| 9999-ABEND-PROGRAM | `CALL 'CEE3ABD'` with no parameters. | L921-923 |
+
+## Residual risks
+
+- Table limits: 51 cards (L226) and 10 transactions per card (L228), no bounds check; TRNXFILE must be sorted by card (TRNXFILE grouping, L819-825).
+- Totals are `S9(9)V99`, no ON SIZE ERROR (L65, L429). A card's transaction count is stored when the next card starts (L822) and, for the last card, at 8599-EXIT (L850).
+- **Assumption:** the port replaces ALTER / GO TO / TIOT logic with straight-line code; only the statement contents are parity-relevant (golden set, prior-work-lessons).
 
 <!-- BEGIN GENERATED SOURCE FACTS: do not edit below this line -->
 
