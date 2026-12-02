@@ -98,12 +98,15 @@ class SourceFormsTest {
     }
 
     @Test
-    void reviewedExceptionsAreTheTwoCvvFieldsAndTheHashedPassword() {
+    void reviewedExceptionsAreTheTwoCvvFieldsTheHashedPasswordAndTheTransactFiller() {
         assertThat(ReviewedException.all()).extracting(ReviewedException::dataset, ReviewedException::field)
                 .containsExactly(org.assertj.core.groups.Tuple.tuple("AWS.M2.CARDDEMO.CARDDATA.PS", "CARD-CVV-CD"),
                         org.assertj.core.groups.Tuple.tuple("AWS.M2.CARDDEMO.EXPORT.DATA.PS", "EXP-CARD-CVV-CD"),
-                        org.assertj.core.groups.Tuple.tuple("AWS.M2.CARDDEMO.USRSEC.PS", "SEC-USR-PWD"));
+                        org.assertj.core.groups.Tuple.tuple("AWS.M2.CARDDEMO.USRSEC.PS", "SEC-USR-PWD"),
+                        org.assertj.core.groups.Tuple.tuple("AWS.M2.CARDDEMO.TRANSACT.VSAM.KSDS", "FILLER@330"));
+        List<Dataset> known = new java.util.ArrayList<>(Datasets.ALL);
+        known.addAll(Datasets.BATCH_OUTPUTS);
         assertThat(ReviewedException.all()).allSatisfy(e ->
-                assertThat(Datasets.ALL).extracting(Dataset::name).contains(e.dataset()));
+                assertThat(known).extracting(Dataset::name).contains(e.dataset()));
     }
 }
