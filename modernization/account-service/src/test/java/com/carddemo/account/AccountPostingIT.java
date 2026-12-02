@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.carddemo.account.domain.Account;
 import com.carddemo.account.domain.AccountRepository;
 import com.carddemo.common.testsupport.CarddemoPostgres;
+import com.carddemo.common.testsupport.ServiceTokenFixture;
 import java.math.BigDecimal;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -27,6 +28,8 @@ class AccountPostingIT {
     static void database(DynamicPropertyRegistry registry) {
         CarddemoPostgres.register(registry, "account");
     }
+
+    private static final String BATCH_TOKEN = ServiceTokenFixture.valid("account-service", "BATCH");
 
     @LocalServerPort
     int port;
@@ -117,6 +120,7 @@ class AccountPostingIT {
     private Reply post(String tranId, long acctId, String amt) {
         String body = "{\"tranId\":\"" + tranId + "\",\"acctId\":" + acctId + ",\"amt\":" + amt + "}";
         return RestClient.create("http://localhost:" + port).post().uri("/internal/v1/postings")
+                .headers(h -> h.setBearerAuth(BATCH_TOKEN))
                 .contentType(MediaType.APPLICATION_JSON).body(body).exchange((request, response) -> new Reply(
                         response.getStatusCode().value(), JsonMapper.builder().build().readTree(response.getBody())));
     }
