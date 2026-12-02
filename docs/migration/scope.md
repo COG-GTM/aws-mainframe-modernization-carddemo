@@ -141,7 +141,7 @@ the CICS programs show when the program is absent (`COMEN01C` `PROCESS-ENTER-KEY
 | DEFGDGD | on demand | Replace | s4.1 | generation store + table unload backups of TRANTYPE, TRANCATG, DISCGRP | unit tests |
 | DALYREJS | on demand | Replace | s4.1 | generation store (DALYREJS base) | unit tests |
 | REPTFILE | on demand | Replace | s4.1 | generation store (TRANREPT base; the LIMIT 5 vs 10 conflict is resolved to DEFGDGB's 5 unless sign-off says otherwise) | unit tests |
-| CLOSEFIL | CA-7, Control-M | Replace | s4.7 | batch-window guard: the nightly flow sets a lock that makes online writes to the files CLOSEFIL closes (TRANSACT, ACCTDAT, CARDDAT, CUSTDAT, CXACAIX) answer "unavailable" until OPENFIL's step, so TRANBKP cannot drop a transaction written after its snapshot | integration test |
+| CLOSEFIL | CA-7, Control-M | Replace | s4.7 | batch-window guard: the nightly flow sets a lock that makes online writes to the files CLOSEFIL closes (TRANSACT, CCXREF, ACCTDAT, CXACAIX, USRSEC) answer "unavailable" until OPENFIL's step, so TRANBKP cannot drop a transaction written after its snapshot | integration test |
 | OPENFIL | CA-7, Control-M | Replace | s4.7 | releases the CLOSEFIL batch-window guard | integration test |
 | WAITSTEP | CA-7, Control-M | Replace | s4.7 | not needed (COBSWAIT) | review |
 | CBADMCDJ | on demand | Drop | - | CICS CSD definitions; routes live in Spring and React | - |
