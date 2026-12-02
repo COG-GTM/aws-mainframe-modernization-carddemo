@@ -5,8 +5,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 class DataLoaderCliTest {
 
@@ -80,5 +83,15 @@ class DataLoaderCliTest {
                 + " was aborted: ERROR: duplicate key")).isEqualTo("Batch entry 3 (statement withheld) was aborted: ERROR: duplicate key");
         assertThat(ReconciliationReport.mask("Batch entry 0 INSERT INTO account.customers VALUES ('X was aborted', '123456789')"
                 + " was aborted: ERROR: check")).isEqualTo("Batch entry 0 (statement withheld) was aborted: ERROR: check");
+    }
+
+    @Test
+    void unloadOverlapCheckResolvesSymlinksBeforeDotDot(@TempDir Path dir) throws Exception {
+        Path real = Files.createDirectories(dir.resolve("real/sub"));
+        Files.createSymbolicLink(dir.resolve("link"), real);
+
+        assertThat(DataLoaderCli.resolved(dir.resolve("link/../EBCDIC")))
+                .isEqualTo(dir.toRealPath().resolve("real/EBCDIC"));
+        assertThat(DataLoaderCli.resolved(dir.resolve("link/new/../x"))).isEqualTo(real.toRealPath().resolve("x"));
     }
 }

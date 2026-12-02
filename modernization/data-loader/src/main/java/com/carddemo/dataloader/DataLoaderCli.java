@@ -126,13 +126,30 @@ public final class DataLoaderCli {
         }
     }
 
+    /**
+     * The path as the OS resolves it: its longest existing prefix by {@link Path#toRealPath} (symlinks, then
+     * {@code ..}), the rest lexically.
+     */
+    static Path resolved(Path path) throws IOException {
+        Path absolute = path.toAbsolutePath();
+        for (int n = absolute.getNameCount(); n > 0; n--) {
+            Path prefix = absolute.getRoot().resolve(absolute.subpath(0, n));
+            if (Files.exists(prefix)) {
+                Path real = prefix.toRealPath();
+                return n == absolute.getNameCount() ? real
+                        : real.resolve(absolute.subpath(n, absolute.getNameCount())).normalize();
+            }
+        }
+        return absolute.normalize();
+    }
+
     /** {@code --unload}: writes the files, then compares each with its source; 8 if any byte differs. */
     @CobolSource(program = "TRANBKP")
     static int unload(DataUnloader.Options options, DataLoader.Connections connections, PrintStream out,
                       PrintStream err) {
-        Path sourceDir = options.dataDir().resolve(options.format().directory()).toAbsolutePath().normalize();
-        Path outDir = options.outDir().resolve(options.format().directory()).toAbsolutePath().normalize();
         try {
+            Path sourceDir = resolved(options.dataDir().resolve(options.format().directory()));
+            Path outDir = resolved(options.outDir().resolve(options.format().directory()));
             if (outDir.equals(sourceDir) || Files.isDirectory(outDir) && Files.isSameFile(outDir, sourceDir)) {
                 err.println("data-loader: --unload must not be the data directory: the unload would overwrite the"
                         + " files it is compared with");
@@ -140,16 +157,25 @@ public final class DataLoaderCli {
             }
             // read before anything is written: a swapped --unload path cannot fake the comparison
             java.util.Map<Path, byte[]> sources = new java.util.HashMap<>();
+            java.util.Set<Path> unreadable = new java.util.HashSet<>();
             try (java.util.stream.Stream<Path> files = Files.list(
                     options.dataDir().resolve(options.format().directory()))) {
-                for (Path f : files.filter(Files::isRegularFile).filter(Files::isReadable).toList()) {
-                    sources.put(f.getFileName(), Files.readAllBytes(f));
+                for (Path f : files.filter(Files::isRegularFile).toList()) {
+                    if (Files.isReadable(f)) {
+                        sources.put(f.getFileName(), Files.readAllBytes(f));
+                    } else {
+                        unreadable.add(f.getFileName());
+                    }
                 }
             }
             List<RoundTripCheck.Result> results = new java.util.ArrayList<>();
             java.util.Map<String, com.carddemo.common.cobol.record.RecordLayout> layouts = new java.util.TreeMap<>();
             for (DataUnloader.Unloaded u : new DataUnloader(options, connections).run()) {
-                byte[] sourceBytes = sources.get(Path.of(u.file()).getFileName());
+                Path name = Path.of(u.file()).getFileName();
+                byte[] sourceBytes = sources.get(name);
+                if (unreadable.contains(name)) {
+                    err.println("data-loader: " + u.file() + " is not readable: reported as missing");
+                }
                 results.add(RoundTripCheck.compare(u.dataset(), DataLoader.codec(u.dataset(), options.dataDir(),
                         options.format(), layouts), options.format(), u.file(), sourceBytes, u.bytes()));
             }
