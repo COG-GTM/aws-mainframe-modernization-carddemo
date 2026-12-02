@@ -46,6 +46,7 @@ CREATE TABLE tran_cat_balances (
     type_cd              VARCHAR(2)    COLLATE "C" NOT NULL,
     cat_cd               SMALLINT      NOT NULL,
     balance              NUMERIC(11,2) NOT NULL,
+    version              BIGINT        NOT NULL DEFAULT 0,
     CONSTRAINT tran_cat_balances_pk PRIMARY KEY (acct_id, type_cd, cat_cd),
     CONSTRAINT tran_cat_balances_acct_id_pic CHECK (acct_id BETWEEN 0 AND 99999999999),
     CONSTRAINT tran_cat_balances_cat_cd_pic CHECK (cat_cd BETWEEN 0 AND 9999)
