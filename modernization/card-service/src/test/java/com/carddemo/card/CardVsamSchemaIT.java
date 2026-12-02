@@ -35,9 +35,9 @@ class CardVsamSchemaIT {
     void load() {
         jdbc.execute("TRUNCATE cards RESTART IDENTITY");
         for (String r : records("carddata.txt")) {
-            jdbc.update("INSERT INTO cards (card_num, acct_id, cvv_cd, embossed_name, expiration_date, active_status)"
-                    + " VALUES (?,?,?,?,?,?)",
-                    key(r, 0, 16), num(r, 16, 11), num(r, 27, 3), text(r, 30, 50), date(r, 80), text(r, 90, 1));
+            jdbc.update("INSERT INTO cards (card_num, acct_id, embossed_name, expiration_date, active_status)"
+                    + " VALUES (?,?,?,?,?)",
+                    key(r, 0, 16), num(r, 16, 11), text(r, 30, 50), date(r, 80), text(r, 90, 1));
         }
     }
 
@@ -49,13 +49,16 @@ class CardVsamSchemaIT {
         assertThat(jdbc.queryForObject("SELECT count(*) FROM cards WHERE expiration_date IS NULL", Long.class))
                 .isZero();
         assertThat(jdbc.queryForObject("SELECT min(version) FROM cards", Long.class)).isZero();
+        // CARD-CVV-CD is not stored (d-cvv-storage, PCI DSS 3.3.1.2).
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM information_schema.columns"
+                + " WHERE table_name = 'cards' AND column_name LIKE '%cvv%'", Long.class)).isZero();
     }
 
     @Test
     void cardaixReturnsDuplicateAccountIdsInInsertionOrder() {
         long acct = jdbc.queryForObject("SELECT acct_id FROM cards ORDER BY card_num LIMIT 1", Long.class);
-        jdbc.update("INSERT INTO cards (card_num, acct_id, cvv_cd) VALUES ('9999999999999999', ?, 1)", acct);
-        jdbc.update("INSERT INTO cards (card_num, acct_id, cvv_cd) VALUES ('0000000000000000', ?, 1)", acct);
+        jdbc.update("INSERT INTO cards (card_num, acct_id) VALUES ('9999999999999999', ?)", acct);
+        jdbc.update("INSERT INTO cards (card_num, acct_id) VALUES ('0000000000000000', ?)", acct);
         assertThat(jdbc.queryForList("SELECT card_num FROM cards WHERE acct_id = ? ORDER BY acct_id, insert_seq",
                 String.class, acct)).hasSize(3).endsWith("9999999999999999", "0000000000000000");
         assertThat(jdbc.queryForObject("SELECT indexdef FROM pg_indexes WHERE indexname = 'cards_acct_aix'",
@@ -64,12 +67,10 @@ class CardVsamSchemaIT {
 
     @Test
     void keyIsUniqueAndByteOrdered() {
-        assertThatThrownBy(() -> jdbc.update("INSERT INTO cards (card_num, acct_id, cvv_cd)"
-                + " SELECT card_num, acct_id, cvv_cd FROM cards LIMIT 1"))
+        assertThatThrownBy(() -> jdbc.update("INSERT INTO cards (card_num, acct_id)"
+                + " SELECT card_num, acct_id FROM cards LIMIT 1"))
                 .isInstanceOf(DataIntegrityViolationException.class);
-        assertThatThrownBy(() -> jdbc.update("UPDATE cards SET cvv_cd = 1000"))
-                .isInstanceOf(DataIntegrityViolationException.class);
-        jdbc.update("INSERT INTO cards (card_num, acct_id, cvv_cd) VALUES ('a', 1, 1), ('B', 1, 1)");
+        jdbc.update("INSERT INTO cards (card_num, acct_id) VALUES ('a', 1), ('B', 1)");
         assertThat(jdbc.queryForList("SELECT card_num FROM cards WHERE card_num IN ('a', 'B') ORDER BY card_num",
                 String.class)).containsExactly("B", "a");
     }

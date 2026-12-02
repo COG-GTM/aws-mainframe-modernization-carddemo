@@ -12,6 +12,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 DOC = "docs/migration/copybook-to-schema.md"
 SECTION = re.compile(r"^### (\w+) ([\w, -]+?) → `(\w+)\.(\w+)`\s*$")
+# Fields deliberately not stored (rule V in the mapping doc), e.g. the CVV under PCI DSS 3.3.1.2.
+NOT_STORED = {"CARD-CVV-CD"}
 PIC_LINE = re.compile(r"^\s*(\d\d)\s+([\w-]+)(?:\s+PIC(?:TURE)?(?:\s+IS)?\s+([^\s.]+(?:\.\d+)?))?(?:\s+([^.]*))?\.?\s*$")
 USAGE = re.compile(r"\b(COMP(?:UTATIONAL)?(?:-\d)?|BINARY|PACKED-DECIMAL)\b", re.I)
 CREATE = re.compile(r"CREATE TABLE (IF NOT EXISTS )?(?:(\w+)\.)?(\w+) ?\((.*)\)", re.I)
@@ -242,7 +244,8 @@ def check(root=ROOT):
             if not note:
                 errors.append(f"{where}: {name} has no conversion note")
             if column == "—":
-                if not name.endswith("FILLER") and not note.startswith("Stored as"):
+                if not name.endswith("FILLER") and not note.startswith("Stored as") and not (
+                        name in NOT_STORED and re.match(r"V\b", note)):
                     errors.append(f"{where}: {name} is not stored; only FILLER or a decomposed field may map to —")
                 continue
             seen.append(column)

@@ -109,6 +109,11 @@ class CopybookSchemaCheckTest(unittest.TestCase):
                   "| `CARD-EMBOSSED-NAME` | `X(50)` | — | — | — | dropped |")
         self.assertTrue(any("CARD-EMBOSSED-NAME is not stored" in e for e in self.errors()))
 
+    def test_only_listed_fields_use_rule_v(self):
+        self.edit(c.DOC, "| `CARD-EMBOSSED-NAME` | `X(50)` | `embossed_name` | `VARCHAR(50)` | null | T |",
+                  "| `CARD-EMBOSSED-NAME` | `X(50)` | — | — | — | V; not stored |")
+        self.assertTrue(any("CARD-EMBOSSED-NAME is not stored" in e for e in self.errors()))
+
     def test_review_round_three_ddl_forms(self):
         path = self.tmp / MIGRATIONS.format("transaction") / "V10__alter.sql"
         path.write_text("ALTER TABLE transactions ALTER COLUMN amt TYPE NUMERIC(11,2) USING COALESCE(amt, ABS(0));\n"

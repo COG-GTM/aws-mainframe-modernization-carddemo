@@ -6,10 +6,11 @@
 -- AIX AWS.M2.CARDDEMO.CARDDATA.VSAM.AIX (KEYS(11 16) = CARD-ACCT-ID, NONUNIQUEKEY; CICS file CARDAIX).
 -- Browsed by COCRDLIC `9500-FILTER-RECORDS`, read by COCRDSLC, rewritten by COCRDUPC `9200-WRITE-PROCESSING`.
 -- Duplicates on the AIX come back in insertion order (L13): secondary index (acct_id, insert_seq).
+-- CARD-CVV-CD is not stored (decision d-cvv-storage = drop-cvv, PCI DSS 3.3.1.2): no screen shows it, CBEXPORT/CBIMPORT
+-- only copy it, and COCRDUPC `9200-WRITE-PROCESSING` rewrites it unset (L31).
 CREATE TABLE cards (
     card_num             VARCHAR(16)   COLLATE "C" NOT NULL,
     acct_id              BIGINT        NOT NULL,
-    cvv_cd               SMALLINT      NOT NULL,
     embossed_name        VARCHAR(50),
     expiration_date      DATE,
     active_status        VARCHAR(1),
@@ -17,7 +18,6 @@ CREATE TABLE cards (
     version              BIGINT        NOT NULL DEFAULT 0,
     CONSTRAINT cards_pk PRIMARY KEY (card_num),
     CONSTRAINT cards_insert_seq_uk UNIQUE (insert_seq),
-    CONSTRAINT cards_acct_id_pic CHECK (acct_id BETWEEN 0 AND 99999999999),
-    CONSTRAINT cards_cvv_cd_pic CHECK (cvv_cd BETWEEN 0 AND 999)
+    CONSTRAINT cards_acct_id_pic CHECK (acct_id BETWEEN 0 AND 99999999999)
 );
 CREATE INDEX cards_acct_aix ON cards (acct_id, insert_seq);
