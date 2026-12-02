@@ -14,6 +14,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
+import java.time.format.ResolverStyle;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -31,8 +32,10 @@ import org.springframework.test.context.DynamicPropertySource;
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE)
 class TransactionVsamSchemaIT {
 
-    private static final DateTimeFormatter FILE_TS = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss.SSSSSS");
-    private static final DateTimeFormatter DB2_TS = DateTimeFormatter.ofPattern("yyyy-MM-dd-HH.mm.ss.SSSSSS");
+    private static final DateTimeFormatter FILE_TS = DateTimeFormatter.ofPattern("uuuu-MM-dd HH:mm:ss.SSSSSS")
+            .withResolverStyle(ResolverStyle.STRICT);
+    private static final DateTimeFormatter DB2_TS = DateTimeFormatter.ofPattern("uuuu-MM-dd-HH.mm.ss.SSSSSS")
+            .withResolverStyle(ResolverStyle.STRICT);
 
     @DynamicPropertySource
     static void database(DynamicPropertyRegistry registry) {
@@ -132,6 +135,8 @@ class TransactionVsamSchemaIT {
         assertThat(parsed("2022-06-10" + " ".repeat(16))).isEqualTo(LocalDateTime.of(2022, 6, 10, 0, 0));
         assertThat(parsed(" ".repeat(26))).isNull();
         assertThat(parsed("2022-02-30" + " ".repeat(16))).isNull();
+        assertThat(parsed("2022-02-30 10:00:00.000000")).isNull();
+        assertThat(parsed("2022-02-30-10.00.00.000000")).isNull();
     }
 
     @Test
