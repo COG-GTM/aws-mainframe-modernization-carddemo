@@ -9,6 +9,7 @@ import java.util.Map;
 import java.util.OptionalLong;
 import java.util.concurrent.ConcurrentHashMap;
 import org.springframework.http.MediaType;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
 import org.springframework.web.client.RestClient;
@@ -30,6 +31,9 @@ public class ServiceTokenClient {
     private record Cached(String token, Instant refreshAt) {
     }
 
+    static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(5);
+    static final Duration READ_TIMEOUT = Duration.ofSeconds(10);
+
     private final RestClient http;
     private final String clientId;
     private final String clientSecret;
@@ -37,7 +41,8 @@ public class ServiceTokenClient {
     private final Map<Key, Cached> cache = new ConcurrentHashMap<>();
 
     public ServiceTokenClient(String tokenUri, String clientId, String clientSecret) {
-        this(RestClient.builder().baseUrl(tokenUri), clientId, clientSecret, Clock.systemUTC());
+        this(RestClient.builder().baseUrl(tokenUri).requestFactory(timeouts()), clientId, clientSecret,
+                Clock.systemUTC());
     }
 
     ServiceTokenClient(RestClient.Builder http, String clientId, String clientSecret, Clock clock) {
@@ -48,6 +53,14 @@ public class ServiceTokenClient {
         this.clientId = clientId;
         this.clientSecret = clientSecret;
         this.clock = clock;
+    }
+
+    /** A hung auth-service fails the caller (e.g. an INTCALC step) instead of blocking it. */
+    private static SimpleClientHttpRequestFactory timeouts() {
+        SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
+        factory.setConnectTimeout(CONNECT_TIMEOUT);
+        factory.setReadTimeout(READ_TIMEOUT);
+        return factory;
     }
 
     public String clientId() {
