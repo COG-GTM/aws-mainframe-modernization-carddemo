@@ -47,6 +47,10 @@ public final class RoundTripCheck {
         Map<String, Integer> excepted = new TreeMap<>();
         List<LineSequentialFile.Line> from;
         List<LineSequentialFile.Line> to;
+        if (source == null) {
+            differences.add("source file is missing: nothing to compare with");
+            return new Result(file, 0, unloaded.length, false, excepted, differences);
+        }
         if (format == SourceFormat.EBCDIC) {
             if (source.length % lrecl != 0 || unloaded.length % lrecl != 0) {
                 differences.add("file length is not a multiple of LRECL " + lrecl);
@@ -55,8 +59,13 @@ public final class RoundTripCheck {
             from = FixedLengthFile.split(source, lrecl).stream().map(r -> new LineSequentialFile.Line(r, lrecl, new byte[0])).toList();
             to = FixedLengthFile.split(unloaded, lrecl).stream().map(r -> new LineSequentialFile.Line(r, lrecl, new byte[0])).toList();
         } else {
-            from = LineSequentialFile.read(source, lrecl);
-            to = LineSequentialFile.read(unloaded, lrecl);
+            try {
+                from = LineSequentialFile.read(source, lrecl);
+                to = LineSequentialFile.read(unloaded, lrecl);
+            } catch (IllegalArgumentException e) {
+                differences.add("a line is longer than LRECL " + lrecl);
+                return new Result(file, 0, unloaded.length, false, excepted, differences);
+            }
         }
         if (from.size() != to.size()) {
             differences.add("source has " + from.size() + " records, unloaded " + to.size());

@@ -68,8 +68,9 @@ dataset the same options would load is written back in its copybook's layout, EB
 sequential, read as the same per-schema roles.
 
 ```bash
-java -jar data-loader/target/data-loader.jar --source=EBCDIC --sample-users --secrets-dir="$secrets" --unload=/tmp/unload
-java -jar data-loader/target/data-loader.jar --source=ASCII --secrets-dir="$secrets" --unload=/tmp/unload
+out=$(mktemp -d)   # the files hold the sample PII: owner-only, outside the checkout, never app/data
+java -jar data-loader/target/data-loader.jar --source=EBCDIC --sample-users --secrets-dir="$secrets" --unload="$out"
+java -jar data-loader/target/data-loader.jar --source=ASCII --secrets-dir="$secrets" --unload="$out"
 ```
 
 - Table rows are written in key order (text keys are `COLLATE "C"`, so byte order as in the KSDS) through the shared
@@ -79,6 +80,9 @@ java -jar data-loader/target/data-loader.jar --source=ASCII --secrets-dir="$secr
 - What a column cannot give back (blank, zero or LOW-VALUES loaded as NULL or 0, FILLER, a negative zero, ASCII line
   length and CR LF / LF) comes from the forms the loader recorded in `<schema>.load_source_form`
   (`docs/migration/copybook-to-schema.md` §3).
+- A dataset unloads only in the `--source` it was loaded from (its raw records and FILLER bytes are in that code
+  page), and only once loaded by this version (it has source forms); otherwise the unload stops and says why.
+  Files are written owner-only and renamed into place.
 - Each file is then compared with the source byte for byte (`g-roundtrip`). Only the fields of
   [`reviewed-byte-exceptions.tsv`](src/main/resources/com/carddemo/dataloader/reviewed-byte-exceptions.tsv) may
   differ, and only by holding their unloaded value; the s4.2 golden-set harness reads the same list

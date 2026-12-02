@@ -138,6 +138,19 @@ class DataUnloaderIT {
         assertThat(codec.decode(records.get(1)).getString("TRAN-SOURCE")).isEqualTo("POS TERM  ");
     }
 
+    @Test
+    void refusesAnotherCodePageAndTheDataDirectory(@TempDir Path out) {
+        assertThat(DataLoaderIT.load("--source=ASCII", "--replace", "--data-dir=" + DATA).exitCode()).isZero();
+
+        DataLoaderIT.Result otherCodePage = DataLoaderIT.load("--source=EBCDIC", "--data-dir=" + DATA, "--unload=" + out);
+        DataLoaderIT.Result overSource = DataLoaderIT.load("--source=ASCII", "--data-dir=" + DATA, "--unload=" + DATA);
+
+        assertThat(otherCodePage.exitCode()).isEqualTo(DataLoaderCli.LOAD_FAILED);
+        assertThat(otherCodePage.err()).contains("loaded from --source=ASCII");
+        assertThat(overSource.exitCode()).isEqualTo(DataLoaderCli.USAGE);
+        assertThat(overSource.err()).contains("must not be the data directory");
+    }
+
     private static int onlyCvvDiffers(String file, CodePage codePage, Path out) throws IOException {
         FieldLayout cvv = codec("CVACT02Y", "CARD-RECORD", codePage).layout().field("CARD-CVV-CD", Set.of());
         List<byte[]> source = FixedLengthFile.split(Files.readAllBytes(DATA.resolve(file)), 150);

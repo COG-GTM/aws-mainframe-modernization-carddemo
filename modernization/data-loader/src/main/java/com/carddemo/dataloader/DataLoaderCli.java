@@ -130,12 +130,19 @@ public final class DataLoaderCli {
     @CobolSource(program = "TRANBKP")
     static int unload(DataUnloader.Options options, DataLoader.Connections connections, PrintStream out,
                       PrintStream err) {
+        Path sourceDir = options.dataDir().resolve(options.format().directory()).toAbsolutePath().normalize();
+        Path outDir = options.outDir().resolve(options.format().directory()).toAbsolutePath().normalize();
         try {
+            if (outDir.equals(sourceDir) || Files.isDirectory(outDir) && Files.isSameFile(outDir, sourceDir)) {
+                err.println("data-loader: --unload must not be the data directory: the unload would overwrite the"
+                        + " files it is compared with");
+                return USAGE;
+            }
             List<RoundTripCheck.Result> results = new java.util.ArrayList<>();
             java.util.Map<String, com.carddemo.common.cobol.record.RecordLayout> layouts = new java.util.TreeMap<>();
             for (DataUnloader.Unloaded u : new DataUnloader(options, connections).run()) {
                 Path source = options.dataDir().resolve(u.file());
-                byte[] sourceBytes = Files.isRegularFile(source) ? Files.readAllBytes(source) : new byte[0];
+                byte[] sourceBytes = Files.isRegularFile(source) ? Files.readAllBytes(source) : null;
                 results.add(RoundTripCheck.compare(u.dataset(), DataLoader.codec(u.dataset(), options.dataDir(),
                         options.format(), layouts), options.format(), u.file(), sourceBytes, u.bytes()));
             }

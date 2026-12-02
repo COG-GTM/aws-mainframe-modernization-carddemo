@@ -12,6 +12,8 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -70,6 +72,9 @@ public final class DataUnloader {
                 Connection connection = open.get(schema);
                 if (connection == null) {
                     connection = connections.open(schema);
+                    // one snapshot per schema: rows and their source forms from the same committed load
+                    connection.setAutoCommit(false);
+                    connection.setTransactionIsolation(Connection.TRANSACTION_REPEATABLE_READ);
                     connection.setReadOnly(true);
                     open.put(schema, connection);
                 }
@@ -100,6 +105,15 @@ public final class DataUnloader {
     private Unloaded unload(Dataset dataset, Connection connection) throws SQLException {
         RecordCodec codec = DataLoader.codec(dataset, options.dataDir(), options.format(), layouts);
         SourceForms forms = forms(connection, formsDataset(dataset));
+        String loaded = forms.form(SourceForms.DATASET, SourceForms.SOURCE_FORMAT);
+        if (loaded.equals(SourceForms.ENCODED)) {
+            throw new LoadException(dataset.name() + ": no source forms recorded (loaded before s3.4?):"
+                    + " reload it with --replace, then unload");
+        }
+        if (!loaded.equals(options.format().name())) {
+            throw new LoadException(dataset.name() + ": loaded from --source=" + loaded
+                    + "; its raw records and source forms are in that code page, so unload with --source=" + loaded);
+        }
         List<String> keys = new ArrayList<>();
         List<byte[]> records = switch (dataset.kind()) {
             case TABLE, ALIAS -> tableRecords(connection, dataset, codec, forms, keys);
@@ -114,19 +128,41 @@ public final class DataUnloader {
         } else {
             List<LineSequentialFile.Line> lines = new ArrayList<>(records.size());
             for (int i = 0; i < records.size(); i++) {
-                lines.add(forms.line(records.get(i), keys.get(i)));
+                LineSequentialFile.Line line = forms.line(records.get(i), keys.get(i));
+                if (line.terminator().length == 0 && i < records.size() - 1) {
+                    // only the last line of a file can end without a newline, wherever key order puts it
+                    line = new LineSequentialFile.Line(line.record(), line.physicalLength(), new byte[] {'\n'});
+                }
+                lines.add(line);
             }
             bytes = LineSequentialFile.write(lines);
         }
         String file = options.format().directory() + "/" + dataset.file(options.format());
         Path path = options.outDir().resolve(file);
+        write(path, bytes);
+        return new Unloaded(dataset, file, path, records.size(), bytes);
+    }
+
+    /**
+     * Writes a new owner-only file next to {@code path} and renames it over {@code path}: the data holds PII (SSNs,
+     * card numbers), and a rename replaces a planted symlink instead of following it.
+     */
+    private static void write(Path path, byte[] bytes) {
         try {
             Files.createDirectories(path.getParent());
-            Files.write(path, bytes);
+            Path tmp = path.getParent().getFileSystem().supportedFileAttributeViews().contains("posix")
+                    ? Files.createTempFile(path.getParent(), ".unload-", ".tmp",
+                            PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")))
+                    : Files.createTempFile(path.getParent(), ".unload-", ".tmp");
+            try {
+                Files.write(tmp, bytes);
+                Files.move(tmp, path, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            } finally {
+                Files.deleteIfExists(tmp);
+            }
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
-        return new Unloaded(dataset, file, path, records.size(), bytes);
     }
 
     /** ACCDATA is a copy of ACCTDATA: it unloads from the same rows with ACCTDATA's forms. */
@@ -180,7 +216,13 @@ public final class DataUnloader {
                         .map(k -> String.valueOf(row[table.columns().indexOf(k)]))
                         .collect(Collectors.joining("|"));
                 keys.add(key);
-                records.add(image.encode(row, key, forms));
+                try {
+                    records.add(image.encode(row, key, forms));
+                } catch (IllegalArgumentException e) {
+                    // the codec's message quotes the value (PII): name the row, not the data
+                    throw new LoadException(dataset.name() + " row " + keys.size() + " in key order: a stored value"
+                            + " or source form does not fit its field in code page " + codec.codePage(), e);
+                }
             }
         }
         return records;

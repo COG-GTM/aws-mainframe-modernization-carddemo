@@ -188,6 +188,7 @@ public final class DataLoader {
             }
         }
         List<SourceForms.Form> forms = new ArrayList<>(SourceForms.compress(observed));
+        forms.add(new SourceForms.Form(SourceForms.DATASET, SourceForms.SOURCE_FORMAT, options.format().name()));
         if (p.dataset().kind() == Kind.NOT_DATA && !p.records().isEmpty()) {
             forms.add(new SourceForms.Form(SourceForms.DATASET, SourceForms.PLACEHOLDER_RECORDS,
                     Integer.toString(p.records().size())));
