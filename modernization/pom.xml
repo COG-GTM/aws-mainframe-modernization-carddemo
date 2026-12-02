@@ -26,6 +26,7 @@
     <module>transaction-service</module>
     <module>batch-service</module>
     <module>data-loader</module>
+    <module>verification</module>
   </modules>
 
   <properties>

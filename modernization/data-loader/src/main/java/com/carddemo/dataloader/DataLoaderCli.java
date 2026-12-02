@@ -45,6 +45,10 @@ public final class DataLoaderCli {
               --sample-users          also load USRSEC into auth.users (local only: well-known demo passwords)
               --unload=DIR            unload instead (s3.4): write each loaded dataset back to DIR/<EBCDIC|ASCII>/<file>
                                       in --source's layout and compare it byte for byte with the source (g-roundtrip)
+              --unload-outputs        with --unload: write the batch output datasets (TRANSACT) instead, canonically
+                                      encoded in key order; nothing to compare them with (s4.2 golden set)
+              --golden=SPEC           compare batch outputs instead (s4.2 g-harness): every dataset listed in SPEC
+                                      under --reference=DIR (GnuCOBOL) with --actual=DIR (Java), bytes and fields
             Each schema is written as its own role, carddemo_<service> (override with <SERVICE>_DB_USER).
             """;
 
@@ -63,11 +67,16 @@ public final class DataLoaderCli {
         boolean replace = false;
         boolean sampleUsers = false;
         Path unloadDir = null;
+        boolean outputs = false;
+        Path golden = null;
+        Path reference = null;
+        Path actual = null;
         try {
             for (String arg : args) {
                 String value = arg.contains("=") ? arg.substring(arg.indexOf('=') + 1) : null;
                 String name = arg.contains("=") ? arg.substring(0, arg.indexOf('=')) : arg;
-                boolean flag = List.of("--replace", "--sample-users", "--help", "-h").contains(name);
+                boolean flag = List.of("--replace", "--sample-users", "--unload-outputs", "--help",
+                        "-h").contains(name);
                 if (flag && value != null) {
                     throw new IllegalArgumentException(name + " takes no value");
                 }
@@ -82,6 +91,10 @@ public final class DataLoaderCli {
                     case "--replace" -> replace = true;
                     case "--sample-users" -> sampleUsers = true;
                     case "--unload" -> unloadDir = Path.of(value);
+                    case "--unload-outputs" -> outputs = true;
+                    case "--golden" -> golden = Path.of(value);
+                    case "--reference" -> reference = Path.of(value);
+                    case "--actual" -> actual = Path.of(value);
                     case "--help", "-h" -> {
                         out.print(USAGE_TEXT);
                         return OK;
@@ -91,6 +104,12 @@ public final class DataLoaderCli {
             }
             if (sampleUsers && format == SourceFormat.ASCII) {
                 throw new IllegalArgumentException("--sample-users needs --source=EBCDIC (USRSEC has no ASCII copy)");
+            }
+            if (outputs && unloadDir == null) {
+                throw new IllegalArgumentException("--unload-outputs needs --unload=DIR");
+            }
+            if (golden != null && (reference == null || actual == null)) {
+                throw new IllegalArgumentException("--golden needs --reference=DIR and --actual=DIR");
             }
             if (unloadDir != null && replace) {
                 throw new IllegalArgumentException("--replace does not apply to --unload");
@@ -103,10 +122,17 @@ public final class DataLoaderCli {
             err.print(USAGE_TEXT);
             return USAGE;
         }
+        if (golden != null) {
+            return GoldenSetCheck.run(golden, reference, actual, out, err);
+        }
         String jdbcUrl = url == null ? "jdbc:postgresql://localhost:5432/carddemo" : url;
         Path secretsDir = secrets;
         DataLoader.Connections connections = schema -> DriverManager.getConnection(jdbcUrl,
                 userFor(schema, env), passwordFor(schema, env, secretsDir));
+        if (outputs) {
+            return unloadOutputs(new DataUnloader.Options(dataDir, format, sampleUsers, unloadDir, true), connections,
+                    out, err);
+        }
         if (unloadDir != null) {
             return unload(new DataUnloader.Options(dataDir, format, sampleUsers, unloadDir), connections, out, err);
         }
@@ -141,6 +167,21 @@ public final class DataLoaderCli {
             }
         }
         return absolute.normalize();
+    }
+
+    /** {@code --unload-outputs}: writes the batch output datasets; there is no source to compare them with. */
+    @CobolSource(program = "TRANBKP", note = "REPRO TRANSACT KSDS to a sequential copy")
+    static int unloadOutputs(DataUnloader.Options options, DataLoader.Connections connections, PrintStream out,
+                             PrintStream err) {
+        try {
+            for (DataUnloader.Unloaded u : new DataUnloader(options, connections).run()) {
+                out.printf("unloaded %s: %d records to %s%n", u.dataset().name(), u.records(), u.file());
+            }
+            return OK;
+        } catch (LoadException | UncheckedIOException e) {
+            err.println("data-loader: unload stopped: " + ReconciliationReport.mask(e.getMessage()));
+            return LOAD_FAILED;
+        }
     }
 
     /** {@code --unload}: writes the files, then compares each with its source; 8 if any byte differs. */

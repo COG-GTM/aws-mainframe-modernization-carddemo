@@ -160,6 +160,17 @@ public final class Datasets {
             new Dataset(E + "EXPORT.DATA.PS", E + "EXPORT.DATA.PS", null, "CVEXPORT", "EXPORT-RECORD", "CBEXPORT",
                     Kind.WORK, null, EXPORT_WORK));
 
+    /**
+     * TRANSACT KSDS as a batch output: no sample file loads it, so it is only unloaded ({@code --unload-outputs}), in
+     * the encoding GnuCOBOL writes for the golden-set harness (s4.2): ASCII line sequential, one 350-byte TRAN-RECORD
+     * per line, in key order.
+     */
+    public static final Dataset TRANSACT = new Dataset(E + "TRANSACT.VSAM.KSDS", null, "transact.txt", "CVTRA05Y",
+            "TRAN-RECORD", "TRANBKP", Kind.TABLE, TRANSACTIONS, null);
+
+    /** Datasets written by batch jobs and unloaded for the golden-set comparison, never loaded. */
+    public static final List<Dataset> BATCH_OUTPUTS = List.of(TRANSACT);
+
     private Datasets() {
     }
 

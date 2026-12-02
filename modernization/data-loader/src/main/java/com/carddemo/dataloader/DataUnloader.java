@@ -58,7 +58,13 @@ public final class DataUnloader {
      * @param outDir      files go to {@code <outDir>/<EBCDIC|ASCII>/<source file name>}
      */
     @NoCobolSource(reason = "unloader options")
-    public record Options(Path dataDir, SourceFormat format, boolean sampleUsers, Path outDir) {
+    /** {@code outputs}: unload {@link Datasets#BATCH_OUTPUTS} (no source forms, canonical encoding) instead. */
+    public record Options(Path dataDir, SourceFormat format, boolean sampleUsers, Path outDir, boolean outputs) {
+
+        public Options(Path dataDir, SourceFormat format, boolean sampleUsers, Path outDir) {
+            this(dataDir, format, sampleUsers, outDir, false);
+        }
+
     }
 
     /** One file written. */
@@ -158,7 +164,7 @@ public final class DataUnloader {
 
     /** The datasets {@link DataLoader} loads for the same options. */
     List<Dataset> selected() {
-        return Datasets.ALL.stream()
+        return (options.outputs() ? Datasets.BATCH_OUTPUTS : Datasets.ALL).stream()
                 .filter(d -> d.file(options.format()) != null)
                 .filter(d -> d.table() != Datasets.USERS || options.sampleUsers())
                 .toList();
@@ -168,7 +174,13 @@ public final class DataUnloader {
         RecordCodec codec = DataLoader.codec(dataset, options.dataDir(), options.format(), layouts);
         SourceForms forms = forms(connection, dataset);
         String loaded = forms.form(SourceForms.DATASET, SourceForms.SOURCE_FORMAT);
-        if (loaded.equals(SourceForms.ENCODED)) {
+        boolean output = Datasets.BATCH_OUTPUTS.contains(dataset);
+        if (output && !loaded.equals(SourceForms.ENCODED)) {
+            throw new LoadException(dataset.name() + ": batch output has load source forms; it is never loaded");
+        }
+        if (output) {
+            loaded = options.format().name();
+        } else if (loaded.equals(SourceForms.ENCODED)) {
             throw new LoadException(dataset.name() + ": no source forms recorded (loaded before s3.4?):"
                     + " reload it with --replace, then unload");
         }
@@ -198,7 +210,10 @@ public final class DataUnloader {
         } else {
             List<LineSequentialFile.Line> lines = new ArrayList<>(records.size());
             for (int i = 0; i < records.size(); i++) {
-                LineSequentialFile.Line line = forms.line(records.get(i), keys.get(i));
+                // a batch output has no loaded line forms: full LRECL lines, as GnuCOBOL writes with COB_LS_FIXED
+                LineSequentialFile.Line line = Datasets.BATCH_OUTPUTS.contains(dataset)
+                        ? new LineSequentialFile.Line(records.get(i), records.get(i).length, new byte[] {'\n'})
+                        : forms.line(records.get(i), keys.get(i));
                 if (line.terminator().length == 0 && i < records.size() - 1) {
                     // only the last line of a file can end without a newline, wherever key order puts it
                     line = new LineSequentialFile.Line(line.record(), line.physicalLength(), new byte[] {'\n'});
