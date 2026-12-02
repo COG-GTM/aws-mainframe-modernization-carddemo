@@ -13,8 +13,10 @@ JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 mvn -B -pl data-loader -am package 
 # passwords, outside the checkout, and delete them afterwards (or export AUTH_DB_PASSWORD=... etc. instead):
 secrets=$(mktemp -d)
 for s in auth account card transaction batch; do docker compose cp "postgres:/run/secrets/carddemo/$s" "$secrets/"; done
-java -jar data-loader/target/data-loader.jar --source=EBCDIC --replace --sample-users --secrets-dir="$secrets"
-java -jar data-loader/target/data-loader.jar --source=ASCII --replace --secrets-dir="$secrets"
+# Java 21 (the jar targets it); the URL follows the compose port mapping.
+export CARDDEMO_DB_URL="jdbc:postgresql://localhost:${POSTGRES_PORT:-5432}/carddemo"
+/usr/lib/jvm/java-21-openjdk-amd64/bin/java -jar data-loader/target/data-loader.jar --source=EBCDIC --replace --sample-users --secrets-dir="$secrets"
+/usr/lib/jvm/java-21-openjdk-amd64/bin/java -jar data-loader/target/data-loader.jar --source=ASCII --replace --secrets-dir="$secrets"
 rm -rf "$secrets"
 ```
 
