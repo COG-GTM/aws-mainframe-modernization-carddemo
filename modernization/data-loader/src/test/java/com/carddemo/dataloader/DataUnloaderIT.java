@@ -95,6 +95,7 @@ class DataUnloaderIT {
         fill(records.get(4), accounts.layout(), "ACCT-GROUP-ID", CodePage.EBCDIC.space());
         put(records.get(5), accounts.layout(), "ACCT-CURR-CYC-DEBIT", "00000000000}", CodePage.EBCDIC);
         put(records.get(6), accounts.layout(), "FILLER", "x".repeat(178), CodePage.EBCDIC);
+        put(records.get(7), accounts.layout(), "ACCT-CURR-CYC-CREDIT", "000000012345", CodePage.EBCDIC);
         Files.write(acct, FixedLengthFile.join(records));
         Files.write(data.resolve("EBCDIC/AWS.M2.CARDDEMO.ACCDATA.PS"), FixedLengthFile.join(records));
         Path ascii = data.resolve("ASCII/acctdata.txt");
@@ -111,6 +112,29 @@ class DataUnloaderIT {
             String file = format.equals("EBCDIC") ? "EBCDIC/AWS.M2.CARDDEMO.ACCTDATA.PS" : "ASCII/acctdata.txt";
             assertThat(Files.readAllBytes(out.resolve(file))).isEqualTo(Files.readAllBytes(data.resolve(file)));
         }
+    }
+
+    /** EBCDIC sorts letters before digits: the KSDS order of USRSEC keys survives a COLLATE "C" table. */
+    @Test
+    void ebcdicRecordsUnloadInEbcdicKeyOrder(@TempDir Path dir) throws IOException {
+        Path data = copyOfSampleData(dir);
+        Path usrsec = data.resolve("EBCDIC/AWS.M2.CARDDEMO.USRSEC.PS");
+        RecordCodec users = codec("CSUSR01Y", "SEC-USER-DATA", CodePage.EBCDIC);
+        List<byte[]> records = FixedLengthFile.split(Files.readAllBytes(usrsec), 80);
+        put(records.get(0), users.layout(), "SEC-USR-ID", "AAAAAAAA", CodePage.EBCDIC);
+        put(records.get(1), users.layout(), "SEC-USR-ID", "AAAAAAA1", CodePage.EBCDIC);
+        Files.write(usrsec, FixedLengthFile.join(records));
+        assertThat(DataLoaderIT.load("--source=EBCDIC", "--replace", "--sample-users", "--data-dir=" + data)
+                .exitCode()).isZero();
+
+        DataLoaderIT.Result result = DataLoaderIT.load("--source=EBCDIC", "--sample-users", "--data-dir=" + data,
+                "--unload=" + dir.resolve("out"));
+
+        assertThat(result.exitCode()).as(result.out()).isZero();
+        List<byte[]> unloaded = FixedLengthFile.split(
+                Files.readAllBytes(dir.resolve("out/EBCDIC/AWS.M2.CARDDEMO.USRSEC.PS")), 80);
+        assertThat(users.decode(unloaded.get(0)).getString("SEC-USR-ID")).isEqualTo("AAAAAAAA");
+        assertThat(users.decode(unloaded.get(1)).getString("SEC-USR-ID")).isEqualTo("AAAAAAA1");
     }
 
     /** Once TRANSACT holds rows, its unload is those rows in key order instead of the TRANFILE placeholder. */

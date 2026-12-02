@@ -20,6 +20,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -188,7 +189,10 @@ public final class DataUnloader {
         return new SourceForms(forms);
     }
 
-    /** Rows in VSAM key order: text keys are COLLATE "C" (byte order), so ORDER BY matches the KSDS (L11). */
+    /**
+     * Rows in VSAM key order: the key fields' bytes in the output code page, unsigned, as the KSDS orders them (L11).
+     * COLLATE "C" is ASCII order, which differs from EBCDIC for mixed letters and digits ('A' < '1' in EBCDIC).
+     */
     @CobolSource(program = "TRANBKP", note = "REPRO reads the KSDS sequentially in key order")
     private static List<byte[]> tableRecords(Connection connection, Dataset dataset, RecordCodec codec,
                                              SourceForms forms, List<String> keys) throws SQLException {
@@ -225,7 +229,17 @@ public final class DataUnloader {
                 }
             }
         }
-        return records;
+        Integer[] byKey = new Integer[records.size()];
+        for (int i = 0; i < byKey.length; i++) {
+            byKey[i] = i;
+        }
+        List<byte[]> keyBytes = records.stream().map(image::keyBytes).toList();
+        Arrays.sort(byKey, (a, b) -> Arrays.compareUnsigned(keyBytes.get(a), keyBytes.get(b)));
+        List<String> sortedKeys = Arrays.stream(byKey).map(keys::get).toList();
+        List<byte[]> sorted = Arrays.stream(byKey).map(records::get).collect(Collectors.toList());
+        keys.clear();
+        keys.addAll(sortedKeys);
+        return sorted;
     }
 
     /** TRANFILE seed: the empty TRANSACT is written as the placeholder record(s) it was loaded from (L32). */
