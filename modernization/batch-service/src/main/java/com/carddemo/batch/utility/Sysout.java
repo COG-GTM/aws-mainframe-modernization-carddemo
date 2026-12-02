@@ -1,6 +1,7 @@
 package com.carddemo.batch.utility;
 
 import com.carddemo.batch.framework.BatchCommandLine;
+import com.carddemo.batch.framework.GdgCatalog;
 import com.carddemo.common.traceability.NoCobolSource;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -64,7 +65,7 @@ public final class Sysout {
         step.getJobParameters().parameters().forEach(parameter -> {
             String name = parameter.name();
             if (name.startsWith(BatchCommandLine.DD_PREFIX) && !name.equals(BatchCommandLine.DD_PREFIX + DD)
-                    && parameter.value() instanceof String other && !other.contains("(")
+                    && parameter.value() instanceof String other && !GdgCatalog.isRelativeReference(other)
                     && canonical(other).equals(sysout)) {
                 throw new IllegalStateException("SYSOUT and " + name.substring(BatchCommandLine.DD_PREFIX.length())
                         + " name the same dataset " + sysout);
