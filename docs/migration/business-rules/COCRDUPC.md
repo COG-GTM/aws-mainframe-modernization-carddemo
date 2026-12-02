@@ -1,8 +1,96 @@
 # COCRDUPC business rules
 
+Credit card update (transaction `CCUP`, mapset `COCRDUP` map `CCRDUPA`, L219-226). Fetches one card from
+`CARDDAT` by card number, lets the user change embossed name, active status and expiry month/year, asks for
+F5 confirmation, then locks the record (READ UPDATE), checks it was not changed by someone else, and REWRITEs it.
+
 ## Business rules
 
-_Not written yet._
+### State machine (CCUP-CHANGE-ACTION, L276-292)
+
+| Value | Meaning |
+|---|---|
+| low-values / space | details not fetched: prompt for account + card |
+| `S` | details shown |
+| `E` | changes entered but invalid |
+| `N` | changes valid, waiting for F5 |
+| `C` | changes saved |
+| `L` / `F` | save failed: lock error / rewrite error |
+
+### Entry, keys and navigation
+
+| Paragraph | Rule | Source |
+|---|---|---|
+| 0000-MAIN | `HANDLE ABEND LABEL(ABEND-ROUTINE)` for the whole task. | L370-372 |
+| 0000-MAIN | No commarea, or arriving from the menu (`COMEN01C`) not re-entering: commarea reset, details not fetched. | L388-401 |
+| 0000-MAIN | Valid keys: ENTER, PF3, PF5 only when state is `N`, PF12 only once details were fetched. Any other key is treated as ENTER. | L413-424 |
+| 0000-MAIN | PF3, or state `C`/`L`/`F` when called from the card list: return to the caller (FROM-PROGRAM, default `COMEN01C`; FROM-TRANID default `CM00`). Coming from the list clears CDEMO-ACCT-ID / CDEMO-CARD-NUM. `EXEC CICS SYNCPOINT` then XCTL. | L435-481 |
+| 0000-MAIN | Entry from `COCRDLIC` (or PF12 from it): account and card taken from the commarea as valid keys, record read, state `S`, screen sent. | L482-501 |
+| 0000-MAIN | First entry from the menu: blank search screen, state not fetched. | L502-516 |
+| 0000-MAIN | State `C`/`L`/`F` (not from the list): reset to a fresh search screen. | L517-534 |
+| 0000-MAIN | Otherwise: receive and edit input, decide the action, send the screen. | L535-545 |
+| COMMON-RETURN | `RETURN TRANSID('CCUP')` with CARDDEMO-COMMAREA + program commarea (old and new card values travel in the commarea). | L546-562 |
+
+### Input receive and edits
+
+| Paragraph | Rule | Message | Source |
+|---|---|---|---|
+| 1000-PROCESS-INPUTS, 1100-RECEIVE-MAP | RECEIVE MAP. A field equal to `*` or spaces is treated as empty (low-values) for account, card, name, status, month, year. EXPDAY is taken as is (dark protected field, `app/bms/COCRDUP.bms:142`). | - | L564-639 |
+| 1200-EDIT-MAP-INPUTS | Details not fetched: edit account then card; both blank sets `No input received`. Edits stop here. | `No input received` | L641-667 |
+| 1200-EDIT-MAP-INPUTS | Details fetched: compare `FUNCTION UPPER-CASE` of the new card data with the old; equal = no change (a case-only change of the name is "no change"). No change, or state `N`/`C`, skips the field edits. | `No change detected with respect to values fetched.` | L668-695 |
+| 1200-EDIT-MAP-INPUTS | Otherwise state `E`, run name, status, month, year edits; all pass = state `N`. | - | L696-719 |
+| 1210-EDIT-ACCOUNT | Blank / spaces / zeros = error. Not NUMERIC = error. Only the first error message is kept (WS-RETURN-MSG-OFF test). | `Account number not provided` | L721-760 |
+| 1210-EDIT-ACCOUNT | Not numeric. | `ACCOUNT FILTER,IF SUPPLIED MUST BE A 11 DIGIT NUMBER` | L740-750 |
+| 1220-EDIT-CARD | Blank / zeros = error; not NUMERIC = error. | `Card number not provided` | L762-804 |
+| 1220-EDIT-CARD | Not numeric. | `CARD ID FILTER,IF SUPPLIED MUST BE A 16 DIGIT NUMBER` | L784-794 |
+| 1230-EDIT-NAME | Blank / spaces / zeros = error. | `Card name not provided` | L806-822 |
+| 1230-EDIT-NAME | Every A-Z / a-z is converted to space; anything left (digits, apostrophe, hyphen, period) = error. | `Card name can only contain alphabets and spaces` | L823-840 |
+| 1240-EDIT-CARDSTATUS | Must be `Y` or `N` (upper case only); blank uses the same message. | `Card Active Status must be Y or N` | L845-875 |
+| 1250-EDIT-EXPIRY-MON | Blank/zeros error; otherwise `PIC 9(2)` REDEFINES must be 1-12 (VALID-MONTH, L95). | `Card expiry month must be between 1 and 12` | L877-911 |
+| 1260-EDIT-EXPIRY-YEAR | Blank/zeros error; otherwise `PIC 9(4)` REDEFINES must be 1950-2099 (VALID-YEAR, L99). | `Invalid card expiry year` | L913-946 |
+
+- **Assumption:** the month/year range tests are made on a numeric REDEFINES of an alphanumeric field; non-digit input (e.g. ` 5`) is not NUMERIC-tested first, so its behaviour depends on the compiler's handling of invalid zoned data. The port should reject non-digits with the same message.
+
+### Decide action
+
+| Paragraph | Rule | Source |
+|---|---|---|
+| 2000-DECIDE-ACTION | Not fetched or PF12: if both keys are valid, read the card; found = state `S`. | L948-970 |
+| 2000-DECIDE-ACTION | State `S`: valid change = state `N` (prompt F5); error or no change stays `S`. State `E`: stays. | L971-987 |
+| 2000-DECIDE-ACTION | State `N` + PF5: write processing; lock error = `L`, rewrite error = `F`, changed by someone else = back to `S` (with the fresh values), otherwise `C`. State `N` without PF5: stays. | L988-1010 |
+| 2000-DECIDE-ACTION | State `C`: back to `S`; with no FROM-TRANID the keys are cleared. Any other state: ABEND-CODE `0001`, reason `UNEXPECTED DATA SCENARIO`, ABEND-ROUTINE. | L1011-1033 |
+
+### File access (CARDDAT, key card number `X(16)`)
+
+| Paragraph | Rule | Message | Source |
+|---|---|---|---|
+| 9000-READ-DATA | Old values saved in the commarea: account and card as entered, CVV, name **converted to upper case**, expiry split from `YYYY-MM-DD`, status. | - | L1343-1374 |
+| 9100-GETCARD-BYACCTCARD | `EXEC CICS READ FILE('CARDDAT')` by card number only (no UPDATE); the account number entered is **not** checked against CARD-ACCT-ID. NOTFND flags both keys. | `Did not find cards for this search condition` | L1376-1418 |
+| 9100-GETCARD-BYACCTCARD | Other RESP: `File Error: ` + `READ` + ` on ` + file + ` returned RESP ` ... `,RESP2 ` ... | `File Error: ` | L1402-1412, L134-150 |
+| 9200-WRITE-PROCESSING | `EXEC CICS READ FILE('CARDDAT') UPDATE` by card number. Any RESP other than NORMAL: | `Could not lock record for update` | L1420-1452 |
+| 9300-CHECK-CHANGE-IN-REC | Optimistic check after the lock: CVV, upper-cased name, expiry year/month/day and status must equal the values saved at fetch. Any difference: message, old values refreshed from the file, no rewrite; the record stays locked until the task ends (no UNLOCK in the program). | `Record changed by some one else. Please review` | L1498-1520 |
+| 9200-WRITE-PROCESSING | New record: card number, account `CC-ACCT-ID-N`, CVV from CCUP-NEW-CVV-CD, name as typed (not upper-cased), expiry `YYYY-MM-DD` built with STRING from new year, new month and the screen's day, status. `EXEC CICS REWRITE FILE('CARDDAT')`. RESP not NORMAL: | `Update of record failed` | L1461-1496 |
+
+- **Source fact / residual risk:** CCUP-NEW-CVV-CD is never assigned (only declared at L306 and read at L1464); it holds the INITIALIZE value from L586, so the rewritten CVV is not the card's CVV. **Assumption:** spaces moved through the `9(3)` REDEFINES give 000 on z/OS. Must be a recorded keep/fix decision.
+- The new account id is whatever was typed in the search field, not CARD-ACCT-ID read from the file (L1463).
+- Commit: CICS commits the rewrite at task end (RETURN) or at the SYNCPOINT on exit (L470).
+
+### Screen rules
+
+| Paragraph | Rule | Source |
+|---|---|---|
+| 3000-SEND-MAP | init, values, info message, attributes, send. | L1035-1050 |
+| 3100-SCREEN-INIT | Titles, `CCUP` / `COCRDUPC`, date `MM/DD/YY`, time `HH:MM:SS`. | L1052-1080 |
+| 3200-SETUP-SCREEN-VARS | Keys echoed (zero shown blank). Not fetched: detail fields blank. `S`: old values. Changes made: new values (old expiry day). | L1082-1136 |
+| 3250-SETUP-INFOMSG | Info line by state: `Please enter Account and Card Number`, `Details of selected card shown above`, `Update card details presented above.`, `Changes validated.Press F5 to save`, `Changes committed to database`, `Changes unsuccessful. Please try again`. | L1138-1166 |
+| 3300-SETUP-SCREEN-ATTRS | Not fetched: only keys unprotected. `S`/`E`: keys protected, name/status/month/year unprotected. `N`/`C`: all protected. Cursor on the first field in error; bad fields red, blank required fields show `*` on re-entry. Keys default colour when called from the list. F5 hint bright only when confirmation is pending. | L1168-1322 |
+| 3400-SEND-SCREEN | SEND MAP `CCRDUPA` CURSOR ERASE FREEKB. | L1324-1341 |
+
+### Abend handling
+
+| Paragraph | Rule | Source |
+|---|---|---|
+| ABEND-ROUTINE | Default message `UNEXPECTED ABEND OCCURRED.`, culprit `COCRDUPC`, SEND ABEND-DATA (CSMSG02Y: code `X(4)`, culprit `X(8)`, reason `X(50)`, message `X(72)`, `app/cpy/CSMSG02Y.cpy:21-29`) NOHANDLE ERASE, cancel HANDLE ABEND, `EXEC CICS ABEND ABCODE('9999')`. | L1531-1555 |
 
 <!-- BEGIN GENERATED SOURCE FACTS: do not edit below this line -->
 
