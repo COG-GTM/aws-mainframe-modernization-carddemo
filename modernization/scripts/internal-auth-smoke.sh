@@ -85,7 +85,10 @@ done
 expect "closed-files, card-service token (does not poll)" 403 \
   "$(status "$(bearer "$(service_token card batch-service)")" "$closed")"
 
-batch_job() { docker compose exec -T batch-service java -jar /app/app.jar "--job=$1" > /dev/null; }
+# A fresh SMOKERUN identifies a new job instance, so the script can run again against the same database.
+smoke_run="$(date +%s%N)"
+batch_job() { docker compose exec -T batch-service java -jar /app/app.jar "--job=$1" "--param=SMOKERUN=$smoke_run" \
+  > /dev/null; }
 signon() { curl --noproxy '*' -s -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' \
   -d '{"userId":"SMOKE","password":"SMOKE"}' "$auth/api/v1/auth/signon"; }
 wait_signon() { # 503|open: waits out the 5 s closed-files cache
