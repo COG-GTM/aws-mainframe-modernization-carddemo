@@ -18,7 +18,8 @@ import java.util.Set;
 /**
  * One reviewed byte-identity exception from {@code reviewed-byte-exceptions.tsv}: a copybook field whose bytes the
  * schema deliberately does not keep (decision d-cvv-storage, ADR-0008), so a load followed by an unload writes it as an
- * unset field. The g-roundtrip check here and the s4.2 golden-set harness mask these fields and nothing else.
+ * unset field. The g-roundtrip check here masks these fields and nothing else; the s4.2 golden-set harness masks them
+ * on top of its own golden-set masks (prior-work-lessons section 7.4).
  *
  * @param dataset   dataset name ({@link Dataset#name()})
  * @param record    copybook 01-level record

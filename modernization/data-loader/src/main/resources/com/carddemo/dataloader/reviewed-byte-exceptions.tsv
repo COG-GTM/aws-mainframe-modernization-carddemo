@@ -1,6 +1,7 @@
 # Reviewed byte-identity exceptions: the only copybook fields whose bytes a load followed by an unload (s3.4
-# g-roundtrip) may change, and the only ones the s4.2 golden-set harness may mask when it compares Java batch output
-# with COBOL output through the unloader. Each field unloads as RecordCodec encodes an unset field (zero / spaces).
+# g-roundtrip) may change. The s4.2 golden-set harness masks these whenever it compares Java batch output with COBOL
+# output through the unloader, on top of its own golden-set masks (prior-work-lessons section 7.4). Each field unloads
+# as RecordCodec encodes an unset field (zero / spaces).
 # Columns (tab separated): dataset, copybook record, REDEFINES view (- for the base record), field, unloads as,
 # decision, reason. Read by com.carddemo.dataloader.ReviewedException.
 AWS.M2.CARDDEMO.CARDDATA.PS	CARD-RECORD	-	CARD-CVV-CD	000	d-cvv-storage = drop-cvv	PCI DSS 3.3.1.2: card.cards has no CVV column (copybook-to-schema rule V, L31)

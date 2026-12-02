@@ -92,8 +92,8 @@ rm -rf "$secrets"
   Files are written owner-only and renamed into place.
 - Each file is then compared with the source byte for byte (`g-roundtrip`). Only the fields of
   [`reviewed-byte-exceptions.tsv`](src/main/resources/com/carddemo/dataloader/reviewed-byte-exceptions.tsv) may
-  differ, and only by holding their unloaded value; the s4.2 golden-set harness reads the same list
-  (`ReviewedException.all()`):
+  differ, and only by holding their unloaded value; the s4.2 golden-set harness adds the same list
+  (`ReviewedException.all()`) to its own golden-set masks (prior-work-lessons §7.4):
 
 | Dataset | Field | Unloads as | Why |
 |---|---|---|---|
