@@ -102,14 +102,16 @@ wait_signon() { # 503|open: waits out the 5 s closed-files cache
 }
 code="$(wait_signon open)"
 if [[ "$code" == 503 ]]; then # a batch window is open: leave it alone rather than OPENFIL an operator's CLOSEFIL
-  echo "FAIL sign-on 503 before CLOSEFIL: files already closed, batch-window check skipped"; exit 1
+  echo "FAIL sign-on 503 before CLOSEFIL: files already closed or the closed-files poll fails; check skipped"; exit 1
 fi
 echo "ok   sign-on before CLOSEFIL -> $code"
 batch_job CLOSEFIL
+trap 'batch_job OPENFIL || true' EXIT # reopen even if a check below aborts the script
 code="$(wait_signon 503)"
 expect "sign-on while CLOSEFIL holds USRSEC" 503 "$code"
 body="$(curl --noproxy '*' -s -X POST -H 'Content-Type: application/json' -d '{}' "$auth/api/v1/auth/signon")"
 [[ "$body" == *'"code":"NOTOPEN"'* ]] && echo "ok   503 body is NOTOPEN" || { echo "FAIL NOTOPEN body: $body"; fail=1; }
+trap - EXIT
 batch_job OPENFIL
 code="$(wait_signon open)"
 [[ "$code" != 503 ]] && echo "ok   sign-on after OPENFIL -> $code" || { echo "FAIL sign-on still 503 after OPENFIL"; fail=1; }
