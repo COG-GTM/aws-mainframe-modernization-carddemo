@@ -16,7 +16,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
  * Sample job {@code SAMPLEJB} built only from the framework, shaped like TRANREPT/PRTCATBL:
  * <pre>
  * STEP05 IDCAMS DELETE/DEFINE work cluster          (truncate)
- * STEP10 copy  SYSUT1 -> CARDDEMO.SAMPLE.BKUP(+1)    (chunk 3; record flag 'A' calls CEE3ABD 999)
+ * STEP10 copy  SYSUT1 -> CARDDEMO.SAMPLE.BKUP(+1)    (chunk 3; flag 'A' calls CEE3ABD 999, 'X' throws)
  * STEP15 IDCAMS REPRO BKUP(+1) -> work cluster       (RC 4 when empty)
  * STEP20 program: SYSIN 'ABEND=nnnn' abends, PARM 'RC=nnnn' sets RETURN-CODE
  * </pre>
@@ -70,6 +70,9 @@ class SampleJobConfiguration {
     static byte[] validate(byte[] record) {
         if (record[5] == 'A') {
             throw BatchAbendException.cee3abd(999, "SAMPLEJB", "1000-VALIDATE", "record " + new String(record, 0, 5));
+        }
+        if (record[5] == 'X') {
+            throw new IllegalStateException("unexpected record " + new String(record, 0, 5));
         }
         return record;
     }

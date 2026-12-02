@@ -178,12 +178,21 @@ class BatchFrameworkIT {
     }
 
     @Test
-    void missingInputFileIsAnUnhandledConditionAbend(CapturedOutput output) {
+    void missingInputFileIsNotRun() {
         BatchRunResult result = launch("--dd=SYSUT1=" + DATASETS.resolve("no-such-file"));
 
         assertThat(result.returnCode()).isEqualTo(ReturnCode.ABEND);
+        assertThat(result.execution()).isNull();
+        assertThat(result.notRunReason()).contains("DD.SYSUT1 names no readable file");
+    }
+
+    @Test
+    void uncaughtExceptionIsAnUnhandledConditionAbend(CapturedOutput output) throws IOException {
+        BatchRunResult result = launch("--dd=SYSUT1=" + input("NX"));
+
+        assertThat(result.returnCode()).isEqualTo(ReturnCode.ABEND);
         assertThat(output).contains("STEP STEP10 ABEND U4038 PROGRAM - PARAGRAPH -")
-                .contains("NoSuchFileException");
+                .contains("IllegalStateException");
     }
 
     @Test
