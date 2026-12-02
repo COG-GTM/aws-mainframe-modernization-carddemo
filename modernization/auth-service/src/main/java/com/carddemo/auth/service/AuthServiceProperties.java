@@ -12,7 +12,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  *
  * @param signingKey PEM PKCS#8 RSA private key that signs service JWTs
  * @param clients service clients keyed by short name; {@code batch} is client id {@code batch-service}
- * @param serviceTokenTtl lifetime of a service JWT, at most five minutes
+ * @param serviceTokenTtl lifetime of a service JWT, from one second to five minutes
  */
 @ConfigurationProperties("carddemo.auth")
 @NoCobolSource(reason = "ADR-0008 / architecture §10: auth-service signing key and service clients")
