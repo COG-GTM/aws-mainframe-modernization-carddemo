@@ -141,7 +141,8 @@ final class SourceForms {
     /**
      * The rows to store for the observed forms ({@code recordKey -> item -> form}, only items whose form applies to
      * the record): per item the most common form becomes the dataset default unless it is {@link #ENCODED}, and each
-     * record that differs from that default gets its own row.
+     * record that differs from that default gets its own row. A field's default must be uniform (blank, LOW-VALUES,
+     * zeros): a row added after the load has no form of its own and must not take loaded content.
      */
     static List<Form> compress(Map<String, Map<String, String>> observed) {
         Map<String, Map<String, Integer>> counts = new LinkedHashMap<>();
@@ -154,6 +155,10 @@ final class SourceForms {
                     .max(Map.Entry.<String, Integer>comparingByValue()
                             .thenComparing(e -> e.getKey().equals(ENCODED) ? 1 : 0))
                     .orElseThrow().getKey();
+            if (!item.equals(LINE_LENGTH) && !item.equals(LINE_END)
+                    && !List.of(SPACES, LOW_VALUES, ZEROS).contains(top)) {
+                top = ENCODED;
+            }
             defaults.put(item, top);
             if (!top.equals(ENCODED)) {
                 rows.add(new Form(DATASET, item, top));
