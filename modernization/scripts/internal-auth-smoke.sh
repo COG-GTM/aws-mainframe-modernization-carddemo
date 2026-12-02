@@ -8,7 +8,7 @@ cd "$(dirname "$0")/.."
 # Port overrides may live in .env (read by Compose); the environment wins, as in compose-health.sh.
 if [[ -f .env ]]; then
   while IFS='=' read -r key value; do
-    value="${value%$'\r'}"; value="${value#[\"\']}"; value="${value%[\"\']}"
+    value="${value%$'\r'}"; value="${value%%[[:space:]]#*}"; value="${value#[\"\']}"; value="${value%[\"\']}"
     [[ "$key" =~ ^[A-Z_]+_PORT$ && -n "$value" && -z "${!key:-}" ]] && export "$key=$value"
   done < <(grep -E '^[A-Z_]+_PORT=' .env)
 fi
@@ -28,8 +28,9 @@ with() { # curl-config-line curl-args...
   local config="$1"; shift
   printf '%s\n' "$config" | curl -K - "$@"
 }
-bearer() { printf 'header = "Authorization: Bearer %s"' "$1"; }
-basic() { printf 'user = "batch-service:%s"' "$1"; }
+quoted() { local s="${1//\\/\\\\}"; printf '"%s"' "${s//\"/\\\"}"; } # curl config string: escape \ and "
+bearer() { printf 'header = %s' "$(quoted "Authorization: Bearer $1")"; }
+basic() { printf 'user = %s' "$(quoted "batch-service:$1")"; }
 status() { with "$1" -s -o /dev/null -w '%{http_code}' "${@:2}"; }
 
 token() { # audience [extra form fields]
