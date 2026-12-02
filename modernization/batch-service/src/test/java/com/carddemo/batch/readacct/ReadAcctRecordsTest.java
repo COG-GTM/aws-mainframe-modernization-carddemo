@@ -68,5 +68,11 @@ class ReadAcctRecordsTest {
     void aBadRecordAbends() {
         assertThatThrownBy(() -> new ReadAcctRecords(CodePage.ASCII).process(new byte[10], 7))
                 .isInstanceOf(BatchAbendException.class).hasMessageContaining("record 7");
+        byte[] bad = new byte[ReadAcctRecords.ACCOUNT_LENGTH];
+        java.util.Arrays.fill(bad, (byte) '0');
+        System.arraycopy("0000X0001940{".getBytes(StandardCharsets.ISO_8859_1), 0, bad, 11, 13);
+        assertThatThrownBy(() -> new ReadAcctRecords(CodePage.ASCII).process(bad, 3))
+                .isInstanceOf(BatchAbendException.class).hasMessageContaining("record 3 has an invalid amount")
+                .hasNoCause().satisfies(e -> assertThat(e.getMessage()).doesNotContain("X0001940"));
     }
 }
