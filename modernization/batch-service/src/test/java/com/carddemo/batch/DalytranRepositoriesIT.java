@@ -62,11 +62,8 @@ class DalytranRepositoriesIT {
             inputs.save(input(JOB, seq));
         }
         inputs.save(input(OTHER_JOB, 1));
-        DalytranReject reject = new DalytranReject(new DalytranRecordId(JOB, 2));
-        reject.setRejectTranData(record(2));
-        reject.setFailReason((short) 102);
-        reject.setFailReasonDesc("ACCOUNT RECORD NOT FOUND");
-        rejects.save(reject);
+        rejects.save(reject(3, (short) 103, "TRANSACTION RECEIVED AFTER ACCT EXPIRATION"));
+        rejects.save(reject(1, (short) 102, "OVERLIMIT TRANSACTION"));
 
         assertThat(inputs.findAllByIdJobInstanceIdOrderByIdRecordSeqAsc(JOB))
                 .extracting(i -> i.getId().getRecordSeq()).containsExactly(1, 2, 3);
@@ -74,7 +71,7 @@ class DalytranRepositoriesIT {
         assertThat(first.getRawRecord()).isEqualTo(record(1));
         assertThat(first.getProcTs()).hasSize(26);
         assertThat(rejects.findAllByIdJobInstanceIdOrderByIdRecordSeqAsc(JOB))
-                .extracting(DalytranReject::getFailReason).containsExactly((short) 102);
+                .extracting(DalytranReject::getFailReason).containsExactly((short) 102, (short) 103);
         assertThat(rejects.findAllByIdJobInstanceIdOrderByIdRecordSeqAsc(OTHER_JOB)).isEmpty();
     }
 
@@ -85,6 +82,14 @@ class DalytranRepositoriesIT {
         in.setOrigTs("2022-06-10 09:15:00.000000");
         in.setProcTs("2022-06-10 09:15:00.000000");
         return in;
+    }
+
+    private static DalytranReject reject(int seq, short reason, String desc) {
+        DalytranReject reject = new DalytranReject(new DalytranRecordId(JOB, seq));
+        reject.setRejectTranData(record(seq));
+        reject.setFailReason(reason);
+        reject.setFailReasonDesc(desc);
+        return reject;
     }
 
     private static byte[] record(int seq) {
