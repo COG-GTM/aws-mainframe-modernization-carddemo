@@ -107,7 +107,7 @@ public final class DataLoaderCli {
             return ReconciliationReport.allOk(reports) ? OK : MISMATCH;
         } catch (LoadException e) {
             err.println(e.committed()
-                    ? "data-loader: load stopped after committing; rerun with --replace: " + ReconciliationReport.mask(e.getMessage())
+                    ? "data-loader: load stopped, data may be committed; rerun with --replace: " + ReconciliationReport.mask(e.getMessage())
                     : "data-loader: load stopped, nothing committed: " + ReconciliationReport.mask(e.getMessage()));
             return LOAD_FAILED;
         } catch (UncheckedIOException e) {
