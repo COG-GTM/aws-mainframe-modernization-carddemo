@@ -336,7 +336,7 @@ Flows (from `app/scheduler/CardDemo.controlm` and `CardDemo.ca7`):
 | `categoryBalanceReport` (CA-7 SCHID 031) | CLOSEFIL → PRTCATBL → WAITSTEP → OPENFIL | after `statements` (its OPENFIL triggers the next CLOSEFIL) |
 | `goldenChain` (verification) | POSTTRAN → TRANBKP → INTCALC → COMBTRAN → TRANREPT → CREASTMT | CLI only |
 
-Cron is off by default in the `local` profile. CLI: `java -jar batch-service.jar --job=POSTTRAN --dd=DALYTRAN=… --parm=…`
+Cron is off by default in the `local` profile. CLI: `java -jar batch-service.jar --job=POSTTRAN --dd=DALYREJS=… --parm=…` (DALYTRAN is staged by data-loader)
 exits with the job's return code. Financial and load jobs (POSTTRAN, INTCALC, COMBTRAN, TRANBKP, CREASTMT and the
 load jobs) are keyed by business date (INTCALC by cycle month), so a second launch for a period that already **completed** is refused (L22).
 Relaunching a `FAILED` or `STOPPED` instance with the same parameters (CLI, HTTP or the flow) is a Spring Batch
