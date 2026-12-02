@@ -71,8 +71,9 @@ public final class ReadAcctRecords {
                     money(text, 36), text.substring(48, 58), text.substring(58, 68), text.substring(68, 78),
                     money(text, 78), money(text, 90), text.substring(112, 122));
         } catch (IllegalArgumentException e) {
-            throw new BatchAbendException(999, "CBACT01C", "1000-ACCTFILE-GET-NEXT",
-                    "ACCTFILE record " + recordNumber + " has an invalid amount", e);
+            // the decoder's message quotes the field: name the record only
+            throw BatchAbendException.cee3abd(999, "CBACT01C", "1000-ACCTFILE-GET-NEXT",
+                    "ACCTFILE record " + recordNumber + " has an invalid amount");
         }
     }
 

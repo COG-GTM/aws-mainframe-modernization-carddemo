@@ -1,6 +1,8 @@
 package com.carddemo.batch.readacct;
 
+import com.carddemo.batch.framework.BatchCommandLine;
 import com.carddemo.batch.framework.DatasetResolver;
+import com.carddemo.batch.framework.GdgCatalog;
 import com.carddemo.batch.framework.JclJobs;
 import com.carddemo.batch.framework.RecordFormat;
 import com.carddemo.common.cobol.CodePage;
@@ -8,16 +10,22 @@ import com.carddemo.common.traceability.CobolSource;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.nio.ByteBuffer;
+import java.nio.channels.SeekableByteChannel;
 import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
 import org.springframework.batch.core.job.Job;
 import org.springframework.batch.core.scope.context.ChunkContext;
 import org.springframework.batch.core.step.StepContribution;
@@ -73,11 +81,16 @@ public class ReadAcctJobConfiguration {
             Path acctfile = resolver.resolve(step, "ACCTFILE", null);
             Map<String, Path> outputs = new LinkedHashMap<>();
             for (String dd : OUTPUTS) {
+                String reference = step.getJobParameters().getString(BatchCommandLine.DD_PREFIX + dd);
+                if (reference != null && GdgCatalog.isRelativeReference(reference)) {
+                    throw new IllegalStateException("DD " + dd + " is a cataloged dataset, not a GDG generation: "
+                            + reference);
+                }
                 outputs.put(dd, resolver.resolve(step, dd, null));
             }
             checkDistinct(acctfile, outputs);
-            List<byte[]> accounts = input.read(read(acctfile), ReadAcctRecords.ACCOUNT_LENGTH);
             outputs.values().forEach(Step05::delete);
+            List<byte[]> accounts = input.read(read(acctfile), ReadAcctRecords.ACCOUNT_LENGTH);
             ReadAcctRecords cbact01c = new ReadAcctRecords(codePage);
             Map<String, ByteArrayOutputStream> data = new LinkedHashMap<>();
             OUTPUTS.forEach(dd -> data.put(dd, new ByteArrayOutputStream()));
@@ -157,9 +170,16 @@ public class ReadAcctJobConfiguration {
             Path temp = null;
             try {
                 Files.createDirectories(dir);
-                temp = Files.createTempFile(dir, "." + path.getFileName(), ".new",
-                        PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")));
-                Files.write(temp, bytes);
+                // one exclusive, no-follow open: the temporary entry cannot be swapped between create and write
+                temp = dir.resolve("." + path.getFileName() + "." + UUID.randomUUID() + ".new");
+                try (SeekableByteChannel channel = Files.newByteChannel(temp, Set.of(StandardOpenOption.CREATE_NEW,
+                        StandardOpenOption.WRITE, LinkOption.NOFOLLOW_LINKS),
+                        PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")))) {
+                    ByteBuffer buffer = ByteBuffer.wrap(bytes);
+                    while (buffer.hasRemaining()) {
+                        channel.write(buffer);
+                    }
+                }
                 Files.move(temp, path, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
             } catch (FileAlreadyExistsException e) {
                 throw new UncheckedIOException("cannot replace " + path + " (a directory?)", e);
