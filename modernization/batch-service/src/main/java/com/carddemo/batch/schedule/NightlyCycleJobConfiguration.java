@@ -140,6 +140,17 @@ public class NightlyCycleJobConfiguration {
         if (wait != null && !wait.matches("[0-9]{8}")) {
             throw new InvalidJobParametersException(WAIT + " must be 8 digits of hundredths of a second: " + wait);
         }
+        for (String name : CLOCKS) {
+            String value = parameters.getString(name);
+            try {
+                if (value != null) {
+                    java.time.LocalDateTime.parse(value);
+                }
+            } catch (DateTimeParseException e) {
+                throw new InvalidJobParametersException(name + " must be an ISO local date-time (2022-07-18T00:00:00): "
+                        + value);
+            }
+        }
         for (String name : List.of(TranReptJobConfiguration.START_DATE, TranReptJobConfiguration.END_DATE)) {
             String value = parameters.getString(name);
             if (value != null && !value.matches("\\d{4}-\\d{2}-\\d{2}")) {
@@ -160,11 +171,14 @@ public class NightlyCycleJobConfiguration {
         long staging = Long.parseLong(parameters.getString(DALYTRAN_INSTANCE));
         List<Map<String, Object>> rows = jdbc.queryForList("select posttran_job_instance_id from "
                 + "batch.dalytran_staging where job_instance_id = ?", staging);
+        if (repository.getJobInstance(JOB, parameters) != null) {
+            return; // a rerun: POSTTRAN either completed (and is skipped) or restarts against its own claim
+        }
         if (rows.isEmpty()) {
             throw new InvalidJobParametersException(DALYTRAN_INSTANCE + " " + staging
                     + " is not a data-loader DALYTRAN staging instance");
         }
-        if (repository.getJobInstance(JOB, parameters) == null && rows.get(0).get("posttran_job_instance_id") != null) {
+        if (rows.get(0).get("posttran_job_instance_id") != null) {
             throw new InvalidJobParametersException("DALYTRAN staging " + staging + " was already claimed by POSTTRAN "
                     + "job instance " + rows.get(0).get("posttran_job_instance_id") + ": it is not posted again");
         }
@@ -185,7 +199,8 @@ public class NightlyCycleJobConfiguration {
             if (last != null && last.getStatus() != BatchStatus.COMPLETED && last.getStatus() != BatchStatus.ABANDONED) {
                 throw new InvalidJobParametersException("cycle instance " + instance.getInstanceId() + " ("
                         + last.getJobParameters().getString(CYCLE_DATE) + ") ended " + last.getStatus()
-                        + ": rerun it (or abandon it) before a new cycle");
+                        + ": rerun it (or abandon it) before a new cycle; its identifying parameters: "
+                        + last.getJobParameters().getIdentifyingParameters());
             }
         }
     }
