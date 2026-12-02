@@ -256,4 +256,33 @@ class DataUnloaderIT {
         FieldLayout f = layout.fields().stream().filter(x -> x.name().equals(field)).findFirst().orElseThrow();
         System.arraycopy(codePage.encode(text), 0, record, f.offset(), f.length());
     }
+
+    @Test
+    void unloadLocksInTheReplaceClearOrderSoAConcurrentReplaceFinishes(@TempDir Path out) throws Exception {
+        assertThat(DataLoaderIT.load("--source=EBCDIC", "--replace", "--sample-users", "--data-dir=" + DATA).exitCode())
+                .isZero();
+        try (Connection transactions = DataLoaderIT.connect("transaction");
+             Connection accounts = DataLoaderIT.connect("account")) {
+            transactions.setAutoCommit(false);
+            accounts.setAutoCommit(false);
+            try (Statement first = transactions.createStatement()) {
+                // --replace truncates transaction.transactions first (CLEAR_ORDER) ...
+                first.execute("LOCK TABLE transaction.transactions IN ACCESS EXCLUSIVE MODE");
+            }
+            java.util.concurrent.CompletableFuture<DataLoaderIT.Result> unload =
+                    java.util.concurrent.CompletableFuture.supplyAsync(() -> DataLoaderIT.load("--source=EBCDIC",
+                            "--sample-users", "--data-dir=" + DATA, "--unload=" + out));
+            Thread.sleep(1500);
+            assertThat(unload).isNotDone();
+            try (Statement later = accounts.createStatement()) {
+                // ... then account tables: the waiting unload must not hold them
+                later.execute("SET lock_timeout = '5s'");
+                later.execute("LOCK TABLE account.accounts IN ACCESS EXCLUSIVE MODE");
+            }
+            accounts.commit();
+            transactions.commit();
+            DataLoaderIT.Result result = unload.get(60, java.util.concurrent.TimeUnit.SECONDS);
+            assertThat(result.exitCode()).as(result.out() + result.err()).isZero();
+        }
+    }
 }
