@@ -1,0 +1,47 @@
+# ADR-0004 / ADR-0011. The password is never in this file: it is read from
+# /run/secrets/carddemo/spring.datasource.password (configtree, written by the Compose postgres entrypoint)
+# or from SPRING_DATASOURCE_PASSWORD.
+spring:
+  application:
+    name: batch-service
+  config:
+    import: optional:configtree:/run/secrets/carddemo/
+  datasource:
+    url: jdbc:postgresql://localhost:5432/carddemo
+    username: carddemo_batch
+  batch:
+    job:
+      enabled: false
+    jdbc:
+      initialize-schema: never
+      table-prefix: batch.BATCH_
+  servlet:
+    multipart:
+      # No upload endpoints: do not parse multipart bodies before routing.
+      enabled: false
+  flyway:
+    schemas: batch
+    default-schema: batch
+    create-schemas: false
+
+server:
+  port: 8085
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      group:
+        readiness:
+          include: readinessState,db
+
+springdoc:
+  # One cached spec; Accept-Language cannot force rebuilds.
+  allowed-locales: en-US
+  api-docs:
+    path: /v3/api-docs

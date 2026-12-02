@@ -32,17 +32,17 @@ allocated exactly once, and every `PROGRAM` `PARAGRAPH` reference names a paragr
 | Layer | Choice | Version pin | ADR |
 |---|---|---|---|
 | Language / runtime | Java (Eclipse Temurin) | 21 LTS | [0002](../adr/0002-backend-stack.md) |
-| Framework | Spring Boot (Web, Data JPA, Validation, Security, Actuator, Batch) | the current OSS-supported line, pinned to an exact version in s2.2 (Scaffold the backend): 4.2.x as checked on api.spring.io on 2026-12-01 (OSS support to 2027-12-31; needs Java 17+, so Java 21 fits) | [0002](../adr/0002-backend-stack.md) |
+| Framework | Spring Boot (Web, Data JPA, Validation, Security, Actuator, Batch) | **4.2.0** (pinned in s2.2 as the `spring-boot-starter-parent` of `modernization/pom.xml`; the current OSS-supported line on api.spring.io on 2026-12-01, OSS support to 2027-12-31; needs Java 17+, so Java 21 fits) | [0002](../adr/0002-backend-stack.md) |
 | Batch | Spring Batch (via Boot) | Boot-managed | [0010](../adr/0010-batch-spring-batch-flow-and-triggers.md) |
 | Database | PostgreSQL | 16 | [0004](../adr/0004-domain-services-with-schema-per-service.md), [0012](../adr/0012-data-types-and-persistence-conventions.md) |
 | Migrations | Flyway (one history table per schema) | Boot-managed | [0012](../adr/0012-data-types-and-persistence-conventions.md) |
-| API docs | springdoc-openapi (`/v3/api-docs`), committed spec per service | release compatible with the Boot line, pinned in s2.2 | [0003](../adr/0003-frontend-stack.md) |
+| API docs | springdoc-openapi (`/v3/api-docs`), committed spec per service | **3.2.1** (`springdoc-openapi-starter-webmvc-api`, the line built against Boot 4.2.0) | [0003](../adr/0003-frontend-stack.md) |
 | Build | Maven multi-module, `JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64` | 3.9.x | [0002](../adr/0002-backend-stack.md) |
-| Backend tests | JUnit 5, Spring Boot Test, Testcontainers PostgreSQL (never H2), ArchUnit | Testcontainers ≥ 1.21 | [0013](../adr/0013-verification-golden-set-and-flow-tests.md) |
+| Backend tests | JUnit Jupiter (6.x, Boot-managed), Spring Boot Test, Testcontainers PostgreSQL (never H2), ArchUnit | Testcontainers 2.0.5 (Boot-managed), ArchUnit 1.5.1 | [0013](../adr/0013-verification-golden-set-and-flow-tests.md) |
 | Frontend | React + TypeScript + Vite, React Router | React 18.3, TS 5.x, Vite 5.x, Router 6.x | [0003](../adr/0003-frontend-stack.md) |
 | API client | Generated from the OpenAPI specs (`openapi-typescript` + `openapi-fetch`) | — | [0003](../adr/0003-frontend-stack.md) |
 | Flow tests | Playwright (against the Compose stack) | 1.4x | [0013](../adr/0013-verification-golden-set-and-flow-tests.md) |
-| Runtime | Docker Compose locally; GitHub Actions CI | Compose v2 | [0011](../adr/0011-runtime-docker-compose-and-github-actions.md) |
+| Runtime | Docker Compose locally; GitHub Actions CI | Compose ≥ 2.26 (`volume.subpath` secret mounts) and Docker Engine ≥ 28 (older engines let hosts on the same network segment reach `127.0.0.1`-published ports) | [0011](../adr/0011-runtime-docker-compose-and-github-actions.md) |
 
 ## 3. System view
 

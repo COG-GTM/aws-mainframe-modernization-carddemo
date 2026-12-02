@@ -8,3 +8,5 @@ batch-app/markers/*
 **/.DS_Store
 __pycache__/
 *.pyc
+modernization/**/target/
+modernization/.env
