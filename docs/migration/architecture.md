@@ -110,7 +110,7 @@ the posting outbox in §5.2.
 | AWS.M2.CARDDEMO.ACCTDATA.VSAM.KSDS | CVACT01Y | account-service | `account.accounts` | `@Version`; balances `NUMERIC(12,2)` (L2) |
 | AWS.M2.CARDDEMO.CARDXREF.VSAM.KSDS | CVACT03Y | account-service | `account.card_xref` | AIX CXACAIX → non-unique index `(acct_id, insert_seq)` (L13) |
 | AWS.M2.CARDDEMO.CARDDATA.VSAM.KSDS | CVACT02Y | card-service | `card.cards` | AIX CARDAIX → non-unique index `(acct_id, insert_seq)`; `@Version` |
-| AWS.M2.CARDDEMO.TRANSACT.VSAM.KSDS | CVTRA05Y | transaction-service | `transaction.transactions` | AIX on `TRAN-PROC-TS`; ids from a sequence (L14); provenance column (L7) |
+| AWS.M2.CARDDEMO.TRANSACT.VSAM.KSDS | CVTRA05Y | transaction-service | `transaction.transactions` | AIX on `TRAN-PROC-TS`; ids from a sequence (L14); `TRAN-ORIG-TS`/`TRAN-PROC-TS` kept verbatim (L7, ADR-0012) |
 | AWS.M2.CARDDEMO.TCATBALF.VSAM.KSDS | CVTRA01Y | transaction-service | `transaction.tran_cat_balances` | written by POSTTRAN |
 | AWS.M2.CARDDEMO.DISCGRP.VSAM.KSDS | CVTRA02Y | transaction-service | `transaction.disclosure_groups` | interest rates for INTCALC |
 | AWS.M2.CARDDEMO.TRANTYPE.VSAM.KSDS | CVTRA03Y | transaction-service | `transaction.tran_types` | reference data |
@@ -129,7 +129,7 @@ Extra tables (not VSAM): `account.account_postings` (posting ledger, unique `tra
 
 | COBOL unit of work | Records | Target |
 |---|---|---|
-| COBIL00C `WRITE-TRANSACT-FILE` then `UPDATE-ACCTDAT-FILE` (C1) | TRANSACT + ACCTDAT | transaction-service writes the transaction **and** an outbox row in one local transaction, then calls account-service `POST /internal/v1/accounts/{acctId}/postings` (idempotent by TRAN-ID + type, L16). A relay retries pending outbox rows; a reconciliation query lists postings without a transaction and the reverse (L17). |
+| COBIL00C `WRITE-TRANSACT-FILE` then `UPDATE-ACCTDAT-FILE` (C1) | TRANSACT + ACCTDAT | transaction-service writes the transaction **and** an outbox row in one local transaction, then calls account-service `POST /internal/v1/accounts/{acctId}/postings` (idempotent by TRAN-ID, L16: a replay succeeds only if account, amount, date and posting type all match; any difference is 409). A relay retries pending outbox rows; a reconciliation query lists postings without a transaction and the reverse (L17). |
 | CBTRN02C `2700-UPDATE-TCATBAL`, `2800-UPDATE-ACCOUNT-REC`, `2900-WRITE-TRANSACTION-FILE` (C2) | TCATBALF + ACCTDAT + TRANSACT | Same posting path: TCATBAL + TRANSACT + outbox locally, account delta through the idempotent posting API. |
 | CBACT04C `1050-UPDATE-ACCOUNT` | ACCTDAT | account-service `POST /internal/v1/accounts/{acctId}/interest-cycles` idempotent by (account, PARM-DATE) (L15, L22). |
 | COACTUPC `9600-WRITE-PROCESSING` (C3) | ACCTDAT + CUSTDAT | One local transaction in account-service (co-located). |
@@ -148,8 +148,8 @@ Extra tables (not VSAM): `account.account_postings` (posting ledger, unique `tra
 | COACTVWC | online | account-service | `GET /api/v1/accounts/{acctId}` (account + customer via CXACAIX) + screen COACTVW |
 | COACTUPC | online | account-service | `GET/PUT /api/v1/accounts/{acctId}` + screen COACTUP |
 | COCRDLIC | online | card-service | `GET /api/v1/cards` (keyset page, account/card filters) + screen COCRDLI |
-| COCRDSLC | online | card-service | `GET /api/v1/cards/{cardNum}` + screen COCRDSL |
-| COCRDUPC | online | card-service | `GET/PUT /api/v1/cards/{cardNum}` + screen COCRDUP |
+| COCRDSLC | online | card-service | `POST /api/v1/cards/lookup` (account + card number in the body) + screen COCRDSL |
+| COCRDUPC | online | card-service | `POST /api/v1/cards/lookup`, `PUT /api/v1/cards` (card number in the body) + screen COCRDUP |
 | COTRN00C | online | transaction-service | `GET /api/v1/transactions` (keyset page) + screen COTRN00 |
 | COTRN01C | online | transaction-service | `GET /api/v1/transactions/{tranId}` + screen COTRN01 |
 | COTRN02C | online | transaction-service | `POST /api/v1/transactions` (card/account via account-service) + screen COTRN02 |
@@ -201,8 +201,9 @@ shortcut (§8).
 | COUSR03 | COUSR3A | CU03 | COUSR03C | `/admin/users/delete` | A |
 | — | — | CDV1 | COCRDSEC | not migrated (no source) | — |
 
-Selected keys travel as query parameters (`/accounts/view?acctId=00000000001`, `/cards/update?acctId=…&cardNum=…`),
-replacing `CDEMO-ACCT-ID` / `CDEMO-CARD-NUM` in the COMMAREA. Admin (A) users have every U authority, as COMEN01C
+Selected keys replace `CDEMO-ACCT-ID` / `CDEMO-CARD-NUM` in the COMMAREA: the account id travels as a query parameter
+(`/accounts/view?acctId=00000000001`); a card number never appears in a URL path or query (browser history, proxy
+logs) and travels in React Router `location.state` and request bodies. nginx and service logs mask 13–19 digit runs. Admin (A) users have every U authority, as COMEN01C
 only blocks type U from type-A options.
 
 ## 8. CICS → Java/React mapping
@@ -212,7 +213,7 @@ Detail in [ADR-0005](../adr/0005-cics-to-rest-mapping.md), [ADR-0006](../adr/000
 
 | CICS / COBOL construct | Target |
 |---|---|
-| COMMAREA `CARDDEMO-COMMAREA` (COCOM01Y) | `CDEMO-USER-ID` / `CDEMO-USER-TYPE` → claims of the signed session token (JWT). Customer/account/card keys → request DTO fields and route query parameters. `CDEMO-FROM-PROGRAM` / `CDEMO-FROM-TRANID` → React Router `location.state.from` (back target for PF3). `CDEMO-LAST-MAP*` → not needed. |
+| COMMAREA `CARDDEMO-COMMAREA` (COCOM01Y) | `CDEMO-USER-ID` / `CDEMO-USER-TYPE` → claims of the signed session token (JWT). Customer/account/card keys → request DTO fields; account id also as a route query parameter, card number only in router state and bodies. `CDEMO-FROM-PROGRAM` / `CDEMO-FROM-TRANID` → React Router `location.state.from` (back target for PF3). `CDEMO-LAST-MAP*` → not needed. |
 | Pseudo-conversational `RETURN TRANSID` + `RECEIVE MAP` / `SEND MAP` | Stateless REST: first display (`EIBCALEN = 0` / `CDEMO-PGM-ENTER`) = `GET`; ENTER on a re-entered screen (`CDEMO-PGM-REENTER`) = `POST`/`PUT`/`DELETE`. No server session. |
 | `SEND MAP … ERASE` with `WS-MESSAGE` / `ERRMSGO` | Response body field `message` (info) or the error envelope (`message`, `fieldErrors`). |
 | Cursor positioning (`MOVE -1 TO …L`) | `fieldErrors[0].field` → React focuses that input. |
@@ -252,7 +253,7 @@ Every non-2xx response from every service has this body (`application/problem+js
 | `DFHRESP(NORMAL)` | — | 200 / 201 / 204 | — |
 | `DFHRESP(NOTFND)` | `NOTFND` | 404 | COTRN01C `READ-TRANSACT-FILE` "Transaction ID NOT found..." |
 | `DFHRESP(DUPREC)` / `DFHRESP(DUPKEY)` | `DUPREC` | 409 | COUSR01C `WRITE-USER-SEC-FILE` "User ID already exist..." |
-| `DFHRESP(ENDFILE)` | — | 200, empty page, `message` set | COTRN00C `READNEXT-TRANSACT-FILE` "You are at the bottom of the page..." |
+| `DFHRESP(ENDFILE)` | — | 200 with the rows read before end of file, `hasNext=false` (or `hasPrev=false`), `message` set | COTRN00C `READNEXT-TRANSACT-FILE` "You have reached the bottom of the page..." |
 | Record changed between screens | `CHANGED` | 409 | COACTUPC `9700-CHECK-CHANGE-IN-REC`, COCRDUPC `9300-CHECK-CHANGE-IN-REC` |
 | Edit failure (`WS-ERR-FLG` / `INPUT-ERROR`) | `VALIDATION` | 400 | COTRN02C `VALIDATE-INPUT-DATA-FIELDS` |
 | Sign-on rejected | `SIGNON_FAILED` | 401 | COSGN00C `READ-USER-SEC-FILE` "Wrong Password. Try again ..." |
@@ -280,6 +281,10 @@ as `message`; all field errors found up to that point are in `fieldErrors`.
 - **Roles** are enforced on the server: `ROLE_ADMIN` (type A) includes `ROLE_USER` (type U). User admin, admin menu
   and generic batch launch need A. Admin operations re-read the caller's row (type and `token_version`) before acting,
   so a demoted or deleted admin loses access at once (L35).
+- **Revocation.** Changing a user's type or password, or deleting the user, bumps `token_version`. Every service
+  checks the token's `tv` against auth-service `GET /internal/v1/users/{userId}/token-version` (cached for at most
+  30 seconds) on each request; a mismatch is 401 `NOTAUTH`, so a stolen or stale token stops working on ordinary
+  endpoints within 30 seconds, not at expiry.
 - **Service-to-service.** `/internal/v1/**` needs a service JWT from auth-service's client-credentials endpoint
   (secrets from env). Only batch-service job executions get the `BATCH` identity (L37).
 - **Batch launch.** `/api/v1/batch/**` needs A; CORPT00C's report request needs U and can only start TRANREPT (L38).
@@ -303,8 +308,10 @@ Flows (from `app/scheduler/CardDemo.controlm` and `CardDemo.ca7`):
 | `goldenChain` (verification) | POSTTRAN → TRANBKP → INTCALC → COMBTRAN → TRANREPT → CREASTMT | CLI only |
 
 Cron is off by default in the `local` profile. CLI: `java -jar batch-service.jar --job=POSTTRAN --dd=DALYTRAN=… --parm=…`
-exits with the job's return code. A job instance is keyed by its business date, so a second launch for the same period
-is refused (L22).
+exits with the job's return code. Financial and load jobs (POSTTRAN, INTCALC, COMBTRAN, TRANBKP, CREASTMT and the
+load jobs) are keyed by business date, so a second launch for the same period is refused (L22). Report and extract
+jobs (TRANREPT, PRTCATBL, READ*, CBEXPORT) are keyed by their run parameters plus a request id, so two TRANREPT
+requests with different date windows on the same day both run.
 
 ### 11.1 JCL disposition
 
@@ -312,7 +319,7 @@ is refused (L22).
 |---|---|
 | POSTTRAN | Job `POSTTRAN` (CBTRN02C) |
 | INTCALC | Job `INTCALC` (CBACT04C) |
-| COMBTRAN | Job `COMBTRAN` (SORT BKUP(0)+SYSTRAN, replace TRANSACT through transaction-service bulk load) |
+| COMBTRAN | Job `COMBTRAN` (SORT BKUP(0)+SYSTRAN → `TRANSACT.COMBINED(+1)`, then REPRO into TRANSACT through transaction-service bulk insert: existing keys are kept and reported as duplicates, nothing is deleted) |
 | TRANBKP | Job `TRANBKP` (unload TRANSACT in key order to `TRANSACT.BKUP(+1)`) |
 | TRANREPT | Job `TRANREPT` (unload, SORT with date window, CBTRN03C) |
 | CREASTMT | Job `CREASTMT` (CBSTM03A/CBSTM03B; TRXFL work dataset) |

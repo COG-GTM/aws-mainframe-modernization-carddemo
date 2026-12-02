@@ -24,8 +24,10 @@ Rules:
 2. Cross-service reads and writes go through `/internal/v1/**` APIs, never SQL.
 3. Records rewritten in one COBOL unit of work are co-located (account + customer + xref in account-service).
 4. A unit of work that still spans services (balance updates from COBIL00C, CBTRN02C, CBACT04C) uses a transactional
-   outbox in transaction-service and an idempotent posting API in account-service keyed by TRAN-ID + posting type
-   (replay with identical content succeeds; any difference → 409), plus a reconciliation query and repair job.
+   outbox in transaction-service and an idempotent posting API in account-service keyed by TRAN-ID alone (one ledger
+   row per TRAN-ID that records the posting type, as TRANSACT's unique key requires). A replay succeeds only if
+   account, amount, date and type all match; the same TRAN-ID with any difference → 409 and no second debit (L16).
+   A reconciliation query and repair job cover the outbox window (L17).
 5. batch-service reads and loads domain data through chunked, keyset-paged internal endpoints.
 
 ## Consequences

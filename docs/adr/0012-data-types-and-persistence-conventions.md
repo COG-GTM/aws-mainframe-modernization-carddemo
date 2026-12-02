@@ -11,7 +11,12 @@ Accepted (plan step s2.1)
   `double`. Columns and `@Digits` sized from the field the value lands in (L2).
 - `PIC 9(n)` ids: `BIGINT` + `CHECK` on the picture range; JSON as zero-padded strings (L3).
 - `PIC X(n)` text: `VARCHAR(n)` trimmed on load, all-blank → null (L10); dates as `DATE` only where COBOL validates
-  them (L8). Two timestamp formats kept with a provenance column (L7).
+  them (L8).
+- Timestamps that are `PIC X(26)` text in the record (`TRAN-ORIG-TS`, `TRAN-PROC-TS`) keep their original 26 bytes in
+  a `CHAR(26)` column per field, written as received (DALYTRAN, CBIMPORT, COTRN02C's date-only input, CBACT04C's DB2
+  format) and exported unchanged. A nullable `TIMESTAMP` column next to each, parsed when the text is a valid
+  timestamp, serves queries and the TRAN-PROC-TS index. Nothing is re-rendered from the typed column, so mixed
+  formats survive a round trip (L7).
 - Text keys `COLLATE "C"`, ASCII order (L11, L12). AIX → non-unique index ordered by `(key, insert_seq)` (L13).
 - TRAN-ID: PostgreSQL sequence, zero-padded to 16, started past the highest loaded numeric id (L14).
 - Flyway scripts `V<n>__<desc>.sql` per service in `src/main/resources/db/migration`; one history table per schema.

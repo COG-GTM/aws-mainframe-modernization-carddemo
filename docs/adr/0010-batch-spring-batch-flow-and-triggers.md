@@ -14,7 +14,9 @@ branch had no scheduler and never built TRANBKP/PRTCATBL (prior-work-lessons §8
   interest (INTCALC → COMBTRAN), statements, and a CLI-only golden chain.
 - Triggers: Spring `@Scheduled` cron per flow (off in `local`), CLI `--job=NAME` with DD and PARM arguments (exit code
   = return code), and `POST /api/v1/batch/jobs/{name}` for role A.
-- Job instances are keyed by business date, so a period runs once (L22). Parameters are resolved once and shared by
+- Financial and load job instances are keyed by business date, so a period runs once (L22); report and extract
+  jobs (TRANREPT, PRTCATBL, READ*, CBEXPORT) are keyed by their parameters plus a request id, so same-day requests
+  with different windows do not collide. Parameters are resolved once and shared by
   steps (L15). Datasets and GDG generations live on a volume, cataloged in `batch.dataset_generation`, each with an
   explicit record format (L24). CLOSEFIL/OPENFIL set and clear a batch window.
 

@@ -14,6 +14,8 @@ USRSEC stores `SEC-USR-PWD PIC X(08)` in clear text; COSGN00C compares it after 
   Public key at `/.well-known/jwks.json`; services verify with Spring Security's resource server.
 - Roles: `ROLE_ADMIN` ⊃ `ROLE_USER`, enforced with `@PreAuthorize` on the server. Admin operations re-read the
   caller's row (type, `token_version`); changing type, password or deleting a user bumps `token_version`.
+- Every service also checks `tv` on every request against auth-service's token-version endpoint (cache ≤ 30 s), so
+  revoked tokens fail on ordinary endpoints too, not only admin ones.
 - Internal APIs need a service JWT (client credentials from env); only batch job executions carry `BATCH`.
 - Keys and DB credentials come from env; non-`local` profiles fail start-up without them. Compose binds 127.0.0.1.
 
