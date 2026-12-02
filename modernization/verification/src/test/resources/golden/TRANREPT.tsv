@@ -1,0 +1,3 @@
+# s4.5 golden set for TRANREPT (STEP05R SORT, CBTRN03C). Columns: dataset, file, RECFM, LRECL, layout source, records.
+# Read by data-loader --golden (com.carddemo.dataloader.GoldenSetCheck).
+AWS.M2.CARDDEMO.TRANREPT	TRANREPT	FB	133	app/cbl/CBTRN03C.cbl	FD-REPTFILE-REC

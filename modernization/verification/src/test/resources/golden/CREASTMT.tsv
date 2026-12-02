@@ -1,0 +1,4 @@
+# s4.5 golden set for CREASTMT (STEP010 SORT, STEP020 REPRO, CBSTM03A + CBSTM03B). Columns: dataset, file, RECFM, LRECL, layout source, records.
+# Read by data-loader --golden (com.carddemo.dataloader.GoldenSetCheck).
+AWS.M2.CARDDEMO.STATEMNT.PS	STMTFILE	FB	80	app/cbl/CBSTM03A.CBL	FD-STMTFILE-REC
+AWS.M2.CARDDEMO.STATEMNT.HTML	HTMLFILE	FB	100	app/cbl/CBSTM03A.CBL	FD-HTMLFILE-REC
