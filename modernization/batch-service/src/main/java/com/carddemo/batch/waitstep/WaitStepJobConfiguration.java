@@ -3,11 +3,9 @@ package com.carddemo.batch.waitstep;
 import com.carddemo.batch.framework.BatchAbendException;
 import com.carddemo.batch.framework.BatchCommandLine;
 import com.carddemo.batch.framework.JclJobs;
-import com.carddemo.batch.utility.JobFiles;
 import com.carddemo.common.traceability.CobolSource;
 import com.carddemo.common.traceability.NoCobolSource;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Path;
 import java.util.Arrays;
 import org.springframework.batch.core.job.Job;
 import org.springframework.batch.core.scope.context.ChunkContext;
@@ -60,7 +58,7 @@ public class WaitStepJobConfiguration {
             if (sysin == null) {
                 throw BatchAbendException.cee3abd(999, "COBSWAIT", "", "SYSIN is not bound (pass --sysin=path)");
             }
-            sleeper.sleep(centiseconds(JobFiles.read(BatchCommandLine.SYSIN, Path.of(sysin))) * 10);
+            sleeper.sleep(centiseconds(sysin.getBytes(StandardCharsets.ISO_8859_1)) * 10);
             return RepeatStatus.FINISHED;
         }
     }
