@@ -39,7 +39,7 @@ account update**.
 | INITIALIZE-ALL-FIELDS | All fields and message to spaces. | - | L762-780 |
 
 - Type/category are not checked against TRANTYPE/TRANCATG here; CBTRN03C abends later on an unknown type or category (`app/cbl/CBTRN03C.cbl:494-512`).
-- **Assumption:** with an empty TRANSACT the READPREV ENDFILE leaves HIGH-VALUES in TRAN-ID (L448); the port should start at 1 (as for COBIL00C).
+- With an empty TRANSACT, READPREV ENDFILE moves ZEROS to TRAN-ID (L688-689), so the first transaction gets id 1 (as in COBIL00C).
 
 <!-- BEGIN GENERATED SOURCE FACTS: do not edit below this line -->
 

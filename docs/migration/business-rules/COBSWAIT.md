@@ -8,7 +8,8 @@ Batch wait utility used by `app/jcl/WAITSTEP.jcl`. No files, no messages.
 |---|---|---|
 | (entry) | `ACCEPT PARM-VALUE FROM SYSIN` (`PIC X(8)`, L28), MOVE to MVSWAIT-TIME `PIC 9(8) COMP` (L27), `CALL 'MVSWAIT'` with it, STOP RUN (RC 0). | L36-40 |
 
-- **Assumption:** MVSWAIT is an external assembler routine (not in this repository) that waits for the given time in hundredths of a second; the port should implement it as a sleep step and treat the SYSIN value as 8 digits.
+- MVSWAIT (`app/asm/MVSWAIT.asm:19-27`) loads the binary fullword and issues the ASMWAIT macro, which is `STIMER WAIT,BINTVL=` (`app/maclib/ASMWAIT.mac:17-20`). BINTVL is in hundredths of a second, so WAITSTEP's `00003600` waits 36 seconds (`app/jcl/WAITSTEP.jcl:20-26`), then MVSWAIT returns with R15 = 0.
+- **Assumption:** the port implements this as a sleep step, treating the 8-digit SYSIN value as centiseconds.
 
 <!-- BEGIN GENERATED SOURCE FACTS: do not edit below this line -->
 
