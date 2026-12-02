@@ -31,13 +31,12 @@ public final class CarddemoPostgres {
             SecureRandom random = new SecureRandom();
             PostgreSQLContainer c = new PostgreSQLContainer(DockerImageName.parse("postgres:16"))
                     .withDatabaseName(DATABASE)
+                    .withPassword(randomPassword(random))
                     .withCopyFileToContainer(
                             MountableFile.forHostPath(CarddemoPaths.find("modernization/postgres/init/01-carddemo-schemas.sh"), 0755),
                             "/docker-entrypoint-initdb.d/01-carddemo-schemas.sh");
             for (String service : SERVICES) {
-                byte[] bytes = new byte[24];
-                random.nextBytes(bytes);
-                String password = HexFormat.of().formatHex(bytes);
+                String password = randomPassword(random);
                 PASSWORDS.put(service, password);
                 c.withCopyToContainer(Transferable.of(password, 0444),
                         "/run/secrets/carddemo/" + service + "/spring.datasource.password");
@@ -46,6 +45,12 @@ public final class CarddemoPostgres {
             container = c;
         }
         return container;
+    }
+
+    private static String randomPassword(SecureRandom random) {
+        byte[] bytes = new byte[24];
+        random.nextBytes(bytes);
+        return HexFormat.of().formatHex(bytes);
     }
 
     public static String username(String service) {
