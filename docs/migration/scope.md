@@ -118,7 +118,7 @@ the CICS programs show when the program is absent (`COMEN01C` `PROCESS-ENTER-KEY
 | TRANREPT | on demand / CORPT00C | Port | s4.5 | `TRANREPT` job: backup, SORT on the date window, CBTRN03C | golden set |
 | CREASTMT | CA-7 | Port | s4.5 | `CREASTMT` job: SORT into TRXFL, CBSTM03A | golden set |
 | PRTCATBL | CA-7 | Port | s4.5 | `PRTCATBL` job: TCATBALF backup generation + sorted listing | golden set |
-| COMBTRAN | Control-M | Port | s4.6 | `COMBTRAN` job: merge SYSTRAN(0) with TRANSACT.BKUP(0) and reload TRANSACT; the in-app flow starts it only after that day's TRANBKP has emptied TRANSACT, so the reload never meets existing keys | golden set |
+| COMBTRAN | Control-M | Port | s4.6 | `COMBTRAN` job: merge SYSTRAN(0) with TRANSACT.BKUP(0) and reload TRANSACT; COMBTRAN fails without loading anything unless that day's TRANBKP has completed (backup generation cataloged, TRANSACT emptied). It therefore never reads a stale backup or meets existing keys | golden set |
 | TRANBKP | Control-M | Port | s4.6 | `TRANBKP` job: TRANSACT → TRANSACT.BKUP(+1) generation, then empty TRANSACT (STEP05/STEP10 delete and redefine it), so COMBTRAN's reload does not meet existing keys | golden set |
 | READACCT | CA-7 | Port | s4.6 | `READACCT` job (CBACT01C) | golden set |
 | READCARD | CA-7 | Port | s4.6 | `READCARD` job (CBACT02C) | golden set |
@@ -141,7 +141,7 @@ the CICS programs show when the program is absent (`COMEN01C` `PROCESS-ENTER-KEY
 | DEFGDGD | on demand | Replace | s4.1 | generation store + backup generations copied from the TRANTYPE, TRANCATG and DISCGRP sequential seed files (not from the tables), as STEP20/40/60 do | unit tests |
 | DALYREJS | on demand | Replace | s4.1 | generation store (DALYREJS base) | unit tests |
 | REPTFILE | on demand | Replace | s4.1 | generation store (TRANREPT base; the LIMIT 5 vs 10 conflict is resolved to DEFGDGB's 5 unless sign-off says otherwise) | unit tests |
-| CLOSEFIL | CA-7, Control-M | Replace | s4.7 | batch-window guard: every scheduled window that CLOSEFIL brackets, in the CA-7 and the Control-M schedules alike (for example CREASTMT, the daily backup, the weekly disclosure refresh, the monthly interest run), sets a lock that makes online reads and writes of the files CLOSEFIL closes (TRANSACT, CCXREF, ACCTDAT, CXACAIX, USRSEC) answer "unavailable" until OPENFIL's step, as closed CICS files do. TRANBKP therefore cannot drop a transaction written after its snapshot | integration test |
+| CLOSEFIL | CA-7, Control-M | Replace | s4.7 | batch-window guard: every scheduled window that CLOSEFIL brackets, in the CA-7 and the Control-M schedules alike (for example CREASTMT, the daily backup, the weekly disclosure refresh, the monthly interest run), sets a lock (`batch.batch_window`, architecture.md) that makes online screen-API reads and writes of the files CLOSEFIL closes (TRANSACT, CCXREF, ACCTDAT, CXACAIX, USRSEC) answer "unavailable" until OPENFIL's step, as closed CICS files do. Sign-on and the batch recovery APIs are exempt, so an operator can still sign in and clear a stuck window. TRANBKP therefore cannot drop a transaction written after its snapshot | integration test |
 | OPENFIL | CA-7, Control-M | Replace | s4.7 | releases the CLOSEFIL batch-window guard | integration test |
 | WAITSTEP | CA-7, Control-M | Replace | s4.7 | not needed (COBSWAIT) | review |
 | CBADMCDJ | on demand | Drop | - | CICS CSD definitions; routes live in Spring and React | - |
@@ -297,7 +297,7 @@ workload?* The answer is **go** when all of the following hold at the end of s6.
 | S2 | Online parity: all 17 online programs pass their flow tests, including every validation message and role boundary. | s6.2 suite + video |
 | S3 | Completeness: 100% of section 1 items accounted for (ported, replaced or dropped with a logged reason); coverage CI check green. | s6.3 matrix |
 | S4 | Repeatability: a fresh clone runs end to end from the README alone. | s6.4 |
-| S5 | Traceability: every Java class, job and test names the COBOL program/paragraph it implements. | review + s6.3 matrix |
+| S5 | Traceability: every Java class, job and test names the COBOL program/paragraph it implements, or carries `@NoCobolSource(reason)` if it is infrastructure (ADR 0009). | review + s6.3 matrix |
 | S6 | Efficiency: human effort at most 25% of the manual estimate (≤ 16 ew) and calendar time at most 8 weeks. | hours per ticket, board dates |
 | S7 | Quality of the per-step gates: no more than 5 fixes in phase 6 for defects that an earlier step's golden set or flow tests should have caught. | phase 6 fix PRs |
 
