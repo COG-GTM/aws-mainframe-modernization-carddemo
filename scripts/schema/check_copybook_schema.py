@@ -33,7 +33,7 @@ def cobol_records(root, source, records):
     path = root / "app/cpy" / f"{source}.cpy"
     if not path.exists():
         path = root / "app/cbl" / f"{source}.cbl"
-    lines = [ln[6:72] for ln in path.read_text().splitlines() if len(ln) > 6 and ln[6] not in "*/"]
+    lines = [ln[6:72].split("*>")[0] for ln in path.read_text().splitlines() if len(ln) > 6 and ln[6] not in "*/"]
     lines = [" ".join(st.split()) + "." for st in re.split(r"\.(?=\s|$)", " ".join(lines)) if st.strip()]
     fields = []
     for record in records:
@@ -73,11 +73,12 @@ def ddl_tables(root):
 
 def sql_statements(text):
     """Top-level statements with comments, string literals and dollar-quoted bodies blanked out."""
-    text = re.sub(r"\$(\w*)\$.*?\$\1\$", lambda m: "$$ TABLE $$" if re.search(r"\bTABLE\b", m.group(0), re.I)
-                  else "$$", text, flags=re.S)
-    text = re.sub(r"/\*.*?\*/", " ", text, flags=re.S)
-    text = re.sub(r"--[^\n]*", "", text)
-    text = re.sub(r"'(?:[^']|'')*'", "''", text)
+    def blank(m):
+        token = m.group(0)
+        if token.startswith("$"):
+            return "$$ TABLE $$" if re.search(r"\b(CREATE|ALTER|DROP)\b[^;]*?\bTABLE\b", token, re.I) else "$$"
+        return "''" if token.startswith("'") else " "
+    text = re.sub(r"'(?:[^']|'')*'|--[^\n]*|/\*.*?\*/|\$(\w*)\$.*?\$\1\$", blank, text, flags=re.S)
     return [st for st in (" ".join(x.split()) for x in text.split(";")) if st]
 
 
@@ -123,7 +124,7 @@ def apply_statement(tables, default, st, where):
 
 
 def primary_key_columns(constraint):
-    m = re.search(r"PRIMARY KEY \(([^)]*)\)", constraint, re.I)
+    m = re.search(r"PRIMARY KEY\s*\(([^)]*)\)", constraint, re.I)
     return [c.strip().lower() for c in m.group(1).split(",")] if m else []
 
 
@@ -245,6 +246,8 @@ def check(root=ROOT):
             seen.append(column)
             errors += column_errors(where, cols, column, typ, null, name)
             rule = type_rule_error(pic, norm(typ).split(" COLLATE")[0]) if name != "SEC-USR-PWD" else None
+            if norm(typ) == "DATE" and not note.startswith("D"):
+                rule = "DATE is only for fields converted by rule D"
             if rule:
                 errors.append(f"{where}: {name} {typ}: {rule}")
         for column, typ, null, purpose in (e[:4] for e in extras):

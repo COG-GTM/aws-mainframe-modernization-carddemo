@@ -150,6 +150,25 @@ class CopybookSchemaCheckTest(unittest.TestCase):
         self.edit("app/cpy/CVTRA03Y.cpy", "PIC X(50).", "PIC X(50).\n           05  TRAN-TYPE-NEW\n                 PIC X(02).")
         self.assertTrue(any("TRAN-TYPE-NEW" in e for e in self.errors()))
 
+    def test_review_round_six(self):
+        path = self.tmp / MIGRATIONS.format("transaction") / "V10__six.sql"
+        path.write_text("COMMENT ON COLUMN tran_types.description IS 'a -- b';\n"
+                        "ALTER TABLE tran_types ALTER COLUMN description SET NOT NULL;\n")
+        self.assertTrue(any("description documented null, DDL NOT NULL" in e for e in self.errors()))
+        path.write_text("COMMENT ON TABLE tran_types IS $$lookup table$$;\n"
+                        "DROP TABLE tran_types; CREATE TABLE tran_types (type_cd VARCHAR(2) COLLATE \"C\","
+                        " description VARCHAR(50), PRIMARY KEY(type_cd));\n")
+        self.assertEqual([], self.errors())
+        path.unlink()
+        self.edit("app/cpy/CVTRA03Y.cpy", "           05  TRAN-TYPE-DESC                          PIC X(50).",
+                  "           *> desc\n           05  TRAN-TYPE-DESC PIC X(50).")
+        self.assertEqual([], self.errors())
+        self.edit(c.DOC, "| `TRAN-MERCHANT-ZIP` | `X(10)` | `merchant_zip` | `VARCHAR(10)` | null | T |",
+                  "| `TRAN-MERCHANT-ZIP` | `X(10)` | `merchant_zip` | `DATE` | null | T |")
+        self.edit(MIGRATIONS.format("transaction") + "/V2__transaction_vsam_tables.sql",
+                  "merchant_zip         VARCHAR(10)", "merchant_zip         DATE")
+        self.assertTrue(any("only for fields converted by rule D" in e for e in self.errors()))
+
     def test_value_literal_is_not_usage(self):
         self.edit("app/cpy/CVTRA03Y.cpy", "TRAN-TYPE-DESC                          PIC X(50).",
                   "TRAN-TYPE-DESC PIC X(50) VALUE 'BINARY'.")
