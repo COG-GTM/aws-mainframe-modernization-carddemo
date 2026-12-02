@@ -166,12 +166,24 @@ class BatchFrameworkIT {
     }
 
     @Test
-    void unboundInputDdIsAnUnhandledConditionAbend(CapturedOutput output) {
+    void unboundRequiredDdIsNotRunBeforeAnyStep() throws IOException {
+        launch("--dd=SYSUT1=" + input("NN"));
+
         BatchRunResult result = launchExact("--param=RUN=" + UUID.randomUUID());
 
         assertThat(result.returnCode()).isEqualTo(ReturnCode.ABEND);
+        assertThat(result.execution()).isNull();
+        assertThat(result.notRunReason()).contains("DD.SYSUT1");
+        assertThat(workDataset()).as("STEP05 never ran, so the work cluster was not truncated").hasSize(2 * 10);
+    }
+
+    @Test
+    void missingInputFileIsAnUnhandledConditionAbend(CapturedOutput output) {
+        BatchRunResult result = launch("--dd=SYSUT1=" + DATASETS.resolve("no-such-file"));
+
+        assertThat(result.returnCode()).isEqualTo(ReturnCode.ABEND);
         assertThat(output).contains("STEP STEP10 ABEND U4038 PROGRAM - PARAGRAPH -")
-                .contains("DD SYSUT1 is not bound");
+                .contains("NoSuchFileException");
     }
 
     @Test

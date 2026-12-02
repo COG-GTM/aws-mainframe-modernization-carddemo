@@ -58,6 +58,7 @@ class SampleJobConfiguration {
                 .listener(sysut2)
                 .build();
         return jcl.job(JOB)
+                .validator(jcl.requiredDds("SYSUT1"))
                 .flow(idcams.deleteDefine("STEP05", work))
                 .next(copy)
                 .next(idcams.repro("STEP15", "INFILE", BASE + "(+1)", RecordFormat.FB, LRECL, work))

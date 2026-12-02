@@ -1,7 +1,9 @@
 package com.carddemo.batch.framework;
 
 import com.carddemo.common.traceability.NoCobolSource;
+import org.springframework.batch.core.job.parameters.DefaultJobParametersValidator;
 import org.springframework.batch.core.job.builder.JobBuilder;
+import org.springframework.batch.core.job.parameters.JobParametersValidator;
 import org.springframework.batch.core.listener.StepExecutionListener;
 import org.springframework.batch.core.repository.JobRepository;
 import org.springframework.batch.core.step.builder.ChunkOrientedStepBuilder;
@@ -32,6 +34,16 @@ public class JclJobs {
     /** A job named after its JCL member, e.g. {@code POSTTRAN}. */
     public JobBuilder job(String jclMember) {
         return new JobBuilder(jclMember, jobRepository).listener(listener);
+    }
+
+    /**
+     * Rejects a launch that does not bind every listed input DD ({@code --dd=NAME=...}) before any step runs (L23),
+     * e.g. {@code jcl.job("POSTTRAN").validator(jcl.requiredDds("DALYTRAN"))}. The launch ends {@code NOT RUN RC=16}.
+     */
+    public JobParametersValidator requiredDds(String... ddNames) {
+        String[] keys = java.util.Arrays.stream(ddNames).map(dd -> BatchCommandLine.DD_PREFIX + dd)
+                .toArray(String[]::new);
+        return new DefaultJobParametersValidator(keys, new String[0]);
     }
 
     /** A chunk step named after its JCL step, e.g. {@code STEP15}; restartable from the last committed chunk. */
