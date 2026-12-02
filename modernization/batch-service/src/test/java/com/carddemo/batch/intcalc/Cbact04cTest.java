@@ -44,7 +44,7 @@ class Cbact04cTest {
 
     private Cbact04c program(List<byte[]> discgrp) {
         return new Cbact04c(CodePage.ASCII, "2022071800", RUN,
-                List.of(xref("4111000000000001", 1), xref("4111000000000002", 2), xref("4111000000000099", 1)),
+                List.of(xref("4111000000000001", 1), xref("4111000000000002", 2)),
                 List.of(account(1, "A"), account(2, "B")), discgrp, accounts);
     }
 
@@ -127,6 +127,15 @@ class Cbact04cTest {
         Cbact04c noXref = new Cbact04c(CodePage.ASCII, "2022071800", RUN, List.of(), List.of(account(1, "A")),
                 List.of(), accounts);
         assertThatThrownBy(() -> noXref.run(List.of(tcatbal(1, "01", 1, "1.00"))))
+                .isInstanceOf(BatchAbendException.class).hasMessageContaining("1110-GET-XREF-DATA");
+    }
+
+    @Test
+    void accountWithSeveralCardsAbendsOnXrefStatus02() {
+        Cbact04c severalCards = new Cbact04c(CodePage.ASCII, "2022071800", RUN,
+                List.of(xref("4111000000000001", 1), xref("4111000000000099", 1)), List.of(account(1, "A")),
+                List.of(disc("A", "01", 1, "15.00")), accounts);
+        assertThatThrownBy(() -> severalCards.run(List.of(tcatbal(1, "01", 1, "100.00"))))
                 .isInstanceOf(BatchAbendException.class).hasMessageContaining("1110-GET-XREF-DATA");
     }
 

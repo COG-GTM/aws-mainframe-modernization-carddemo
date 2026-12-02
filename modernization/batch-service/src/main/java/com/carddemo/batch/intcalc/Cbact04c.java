@@ -10,8 +10,10 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDateTime;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * CBACT04C main loop over TCATBALF (CVTRA01Y, key order) with XREFFILE (CVACT03Y, by alternate key XREF-ACCT-ID),
@@ -43,6 +45,7 @@ public final class Cbact04c {
     private final AccountInterestCycles accounts;
     private final Map<Long, String> accountGroups = new HashMap<>();
     private final Map<Long, String> cardByAccount = new HashMap<>();
+    private final Set<Long> duplicateXref = new HashSet<>();
     private final Map<String, BigDecimal> rates = new HashMap<>();
 
     /**
@@ -58,9 +61,12 @@ public final class Cbact04c {
         for (byte[] r : acctdata) {
             accountGroups.put(number(r, 0, 11), text(r, 112, 10));
         }
-        // READ ... KEY IS FD-XREF-ACCT-ID returns the first record of the alternate key, in primary key order
+        // the XREF-ACCT-ID AIX is NONUNIQUEKEY: a keyed READ of a duplicated key returns status 02
         for (byte[] r : xref) {
-            cardByAccount.putIfAbsent(number(r, 25, 11), text(r, 0, 16));
+            long acct = number(r, 25, 11);
+            if (cardByAccount.putIfAbsent(acct, text(r, 0, 16)) != null) {
+                duplicateXref.add(acct);
+            }
         }
         for (byte[] r : discgrp) {
             rates.put(text(r, 0, 16), ZonedDecimal.decode(text(r, 16, 6), 2, true));
@@ -141,6 +147,9 @@ public final class Cbact04c {
         String card = cardByAccount.get(acct);
         if (card == null) {
             throw abend("1110-GET-XREF-DATA", "ACCOUNT NOT FOUND IN XREF: " + id(acct), null);
+        }
+        if (duplicateXref.contains(acct)) {
+            throw abend("1110-GET-XREF-DATA", "XREFFILE STATUS 02 (several cards) FOR ACCOUNT: " + id(acct), null);
         }
         return card;
     }
