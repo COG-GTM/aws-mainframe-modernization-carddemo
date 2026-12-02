@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.core.env.Environment;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -25,9 +26,17 @@ class AuthServiceApplicationIT {
     @Autowired
     JdbcTemplate jdbc;
 
+    @Autowired
+    Environment environment;
+
     @Test
     void healthIsUp() {
         ServiceSchemaAssertions.assertHealthUp(port);
+    }
+
+    @Test
+    void readinessFollowsTheDatabase() {
+        ServiceSchemaAssertions.assertReadinessIncludesDb(environment);
     }
 
     @Test

@@ -9,6 +9,7 @@ import org.springframework.batch.core.repository.JobRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.core.env.Environment;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -28,9 +29,17 @@ class BatchServiceApplicationIT {
     @Autowired
     JdbcTemplate jdbc;
 
+    @Autowired
+    Environment environment;
+
     @Test
     void healthIsUp() {
         ServiceSchemaAssertions.assertHealthUp(port);
+    }
+
+    @Test
+    void readinessFollowsTheDatabase() {
+        ServiceSchemaAssertions.assertReadinessIncludesDb(environment);
     }
 
     @Test

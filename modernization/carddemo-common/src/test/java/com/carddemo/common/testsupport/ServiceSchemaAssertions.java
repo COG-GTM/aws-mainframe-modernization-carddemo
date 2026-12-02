@@ -2,6 +2,8 @@ package com.carddemo.common.testsupport;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.Arrays;
+import org.springframework.core.env.Environment;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.web.client.RestClient;
 import tools.jackson.databind.JsonNode;
@@ -18,6 +20,12 @@ public final class ServiceSchemaAssertions {
         assertThat(health.path("status").asString()).isEqualTo("UP");
         // Compose probes readiness, which must fail when the datasource does.
         assertThat(get(port, "/actuator/health/readiness", 200).path("status").asString()).isEqualTo("UP");
+    }
+
+    /** Compose probes readiness; it must go DOWN with the datasource, so {@code db} has to be a member. */
+    public static void assertReadinessIncludesDb(Environment environment) {
+        String include = environment.getProperty("management.endpoint.health.group.readiness.include", "");
+        assertThat(Arrays.stream(include.split(",")).map(String::trim)).contains("db", "readinessState");
     }
 
     public static void assertFlywayHistoryInOwnSchema(JdbcTemplate jdbc, String schema) {
