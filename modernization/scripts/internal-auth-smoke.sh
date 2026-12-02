@@ -101,7 +101,10 @@ wait_signon() { # 503|open: waits out the 5 s closed-files cache
   printf '%s' "$code"
 }
 code="$(wait_signon open)"
-[[ "$code" != 503 ]] && echo "ok   sign-on before CLOSEFIL -> $code" || { echo "FAIL sign-on 503 before CLOSEFIL"; fail=1; }
+if [[ "$code" == 503 ]]; then # a batch window is open: leave it alone rather than OPENFIL an operator's CLOSEFIL
+  echo "FAIL sign-on 503 before CLOSEFIL: files already closed, batch-window check skipped"; exit 1
+fi
+echo "ok   sign-on before CLOSEFIL -> $code"
 batch_job CLOSEFIL
 code="$(wait_signon 503)"
 expect "sign-on while CLOSEFIL holds USRSEC" 503 "$code"
