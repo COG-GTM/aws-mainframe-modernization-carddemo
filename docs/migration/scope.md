@@ -163,8 +163,8 @@ the CICS programs show when the program is absent (`COMEN01C` `PROCESS-ENTER-KEY
 |---|---|---|---|
 | AWS.M2.CARDDEMO.ACCTDATA.VSAM.KSDS | Port | s3.1 | account schema table |
 | AWS.M2.CARDDEMO.CARDDATA.VSAM.KSDS | Port | s3.1 | card schema table + index for CARDAIX |
-| AWS.M2.CARDDEMO.CARDXREF.VSAM.KSDS | Port | s3.1 | card schema table + index for CXACAIX |
-| AWS.M2.CARDDEMO.CUSTDATA.VSAM.KSDS | Port | s3.1 | customer schema table |
+| AWS.M2.CARDDEMO.CARDXREF.VSAM.KSDS | Port | s3.1 | account schema table + index for CXACAIX (ADR 0004) |
+| AWS.M2.CARDDEMO.CUSTDATA.VSAM.KSDS | Port | s3.1 | account schema table (ADR 0004) |
 | AWS.M2.CARDDEMO.DISCGRP.VSAM.KSDS | Port | s3.1 | transaction schema reference table |
 | AWS.M2.CARDDEMO.TCATBALF.VSAM.KSDS | Port | s3.1 | transaction schema table |
 | AWS.M2.CARDDEMO.TRANCATG.VSAM.KSDS | Port | s3.1 | transaction schema reference table |
