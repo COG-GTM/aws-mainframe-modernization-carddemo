@@ -21,7 +21,7 @@ statement (HTMLFILE).
 | 5200-WRITE-HTML-NMADBS | HTML name, address, account and balance block. | L558-673 |
 | 6000-WRITE-TRANS | Per transaction: one text line (ST-LINE14: id, description, amount) and 11 HTML records: 8 HTML-FIXED-LN markup records and 3 HTML-TRAN-LN value records (id, description, amount). | L675-724 |
 | 8100-FILE-OPEN | Altered GO TO target. | L726-728 |
-| 8100-TRNXFILE-OPEN | CBSTM03B open TRNXFILE, read the first record, set CR-CNT = 1, then GO TO 0000-START for the next DD; error abends. | L730-763 |
+| 8100-TRNXFILE-OPEN | CBSTM03B opens TRNXFILE and reads the first record, sets CR-CNT = 1, then GO TO 0000-START for the next DD. The first read accepts only RC `00` or `04`; anything else, including `10` (empty TRNXFILE), DISPLAYs `ERROR READING TRNXFILE` and abends. | L730-763 |
 | 8200-XREFFILE-OPEN | Open XREFFILE; error abend. | L765-781 |
 | 8300-CUSTFILE-OPEN | Open CUSTFILE; error abend. | L783-799 |
 | 8400-ACCTFILE-OPEN | Open ACCTFILE; error abend. | L801-816 |

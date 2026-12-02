@@ -12,6 +12,7 @@ View one transaction (transaction `CT01`, program `COTRN01C`, L36-37; mapset `CO
 | MAIN-PARA | `RETURN TRANSID('CT01')` with the commarea. | - | L136-140 |
 | PROCESS-ENTER-KEY | Tran id blank / low-values: | `Tran ID can NOT be empty...` | L146-152 |
 | PROCESS-ENTER-KEY | Detail fields cleared, key = entered id, READ. Found: id, card, type, category, source, amount (edited via WS-TRAN-AMT), description, original and processed timestamps, merchant id/name/city/zip shown. | - | L153-191 |
+| PROCESS-ENTER-KEY | The MOVEs to the map truncate on the right: TRAN-DESC `X(100)` to TDESCI `X(60)`, TRAN-ORIG-TS and TRAN-PROC-TS `X(26)` to `X(10)` (date part only), TRAN-MERCHANT-NAME `X(50)` to `X(30)`, TRAN-MERCHANT-CITY `X(50)` to `X(25)` (`app/cpy/CVTRA05Y.cpy:9-17`, `app/cpy-bms/COTRN01.CPY:96-132`). | - | L176-190 |
 | READ-TRANSACT-FILE | `EXEC CICS READ DATASET('TRANSACT') RIDFLD(TRAN-ID) UPDATE` (key `X(16)`). The record is never rewritten; the lock is held until the task's RETURN. | - | L267-278 |
 | READ-TRANSACT-FILE | NOTFND: | `Transaction ID NOT found...` | L283-288 |
 | READ-TRANSACT-FILE | Other RESP: DISPLAY `RESP:` / `REAS:` to the CICS log and | `Unable to lookup Transaction...` | L289-295 |

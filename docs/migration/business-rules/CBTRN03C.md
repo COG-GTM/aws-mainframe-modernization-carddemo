@@ -1,6 +1,6 @@
 # CBTRN03C business rules
 
-Batch transaction detail report (TRANREPT job). Reads the transaction file in file order. The JCL SORT step STEP05R sorts it by `TRAN-CARD-NUM` ascending (`app/jcl/TRANREPT.jcl:40-48`) and keeps only
+Batch transaction detail report (TRANREPT job). Reads the transaction file in file order. First, the REPROC step STEP05R copies the whole TRANSACT KSDS, unfiltered, to TRANSACT.BKUP(+1) (`app/jcl/TRANREPT.jcl:23-34`). The SORT step STEP05R reads that generation and sorts it by `TRAN-CARD-NUM` ascending (`app/jcl/TRANREPT.jcl:40-48`) and keeps only
 `TRAN-PROC-DT` between `PARM-START-DATE` `2022-01-01` and `PARM-END-DATE` `2022-07-06`, `app/jcl/TRANREPT.jcl:43-48`),
 filters again on the DATEPARM window, enriches each row from XREF, TRANTYPE and TRANCATG, and writes a 133-byte report with
 page, account and grand totals (layout `app/cpy/CVTRA07Y.cpy`).
