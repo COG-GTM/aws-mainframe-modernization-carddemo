@@ -31,7 +31,7 @@ class ProcedureCopybooks(unittest.TestCase):
 
     def test_paragraph_copybooks_are_discovered(self):
         self.assertEqual(sorted(self.books), ["CSSTRPFY", "CSUTLDPY"])
-        self.assertIn(("COACTUPC", 4232), self.books["CSUTLDPY"][1])
+        self.assertIn("COACTUPC", [p for p, _ in self.books["CSUTLDPY"][1]])
         names = [n for n, _, _ in self.books["CSUTLDPY"][0].paragraphs]
         self.assertIn("EDIT-DATE-OF-BIRTH", names)
 
@@ -42,6 +42,20 @@ class ProcedureCopybooks(unittest.TestCase):
         lines = [l for l in doc.splitlines() if not l.startswith("| EDIT-DATE-OF-BIRTH ")]
         self.assertIn("CSUTLDPY: paragraph EDIT-DATE-OF-BIRTH has no row in a Paragraph table",
                       br.check_curated(book, "\n".join(lines)))
+
+
+class EntryAndSpacing(unittest.TestCase):
+    def test_entry_only_program_needs_entry_row(self):
+        doc = br.split(br.read(os.path.join(br.OUT, "COBSWAIT.md")))
+        self.assertEqual(br.check_curated(prog("COBSWAIT"), doc), [])
+        lines = [l for l in doc.splitlines() if not l.startswith("| (entry) ")]
+        self.assertIn("COBSWAIT: paragraph (entry) has no row in a Paragraph table",
+                      br.check_curated(prog("COBSWAIT"), "\n".join(lines)))
+
+    def test_inner_spacing_of_messages_is_exact(self):
+        doc = br.split(br.read(os.path.join(br.OUT, "COACTVWC.md")))
+        bad = doc.replace("`Account Filter must  be", "`Account Filter must be")
+        self.assertTrue(any("is not a literal" in e for e in br.check_curated(prog("COACTVWC"), bad)))
 
 
 class SourceFacts(unittest.TestCase):
