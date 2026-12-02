@@ -1,6 +1,6 @@
 // Generates src/api/<service>/schema.d.ts from the committed OpenAPI specs in modernization/api
 // (ADR-0003). `--check` fails when a committed client differs from its spec.
-import { readdirSync, readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
+import { readdirSync, readFileSync, writeFileSync, mkdirSync, existsSync, rmSync } from 'node:fs';
 import { dirname, join, resolve, basename } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import openapiTS, { astToString } from 'openapi-typescript';
@@ -27,11 +27,18 @@ for (const spec of specs) {
     console.log(`Wrote ${outFile}`);
   }
 }
-if (check) {
-  const committed = readdirSync(outRoot, { withFileTypes: true })
-    .filter((d) => d.isDirectory() && existsSync(join(outRoot, d.name, 'schema.d.ts')))
-    .map((d) => d.name);
-  const orphans = committed.filter((s) => !specs.includes(`${s}.json`));
+const committed = existsSync(outRoot)
+  ? readdirSync(outRoot, { withFileTypes: true })
+      .filter((d) => d.isDirectory() && existsSync(join(outRoot, d.name, 'schema.d.ts')))
+      .map((d) => d.name)
+  : [];
+const orphans = committed.filter((s) => !specs.includes(`${s}.json`));
+if (!check) {
+  for (const o of orphans) {
+    rmSync(join(outRoot, o), { recursive: true });
+    console.log(`Removed ${join(outRoot, o)} (no spec)`);
+  }
+} else {
   if (stale.length || orphans.length) {
     console.error(`API clients are stale: ${[...stale, ...orphans.map((o) => `${o} (no spec)`)].join(', ')}. Run npm run gen:api.`);
     process.exit(1);
