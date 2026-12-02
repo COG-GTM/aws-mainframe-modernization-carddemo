@@ -61,6 +61,12 @@ class DalytranStagingSchemaIT {
     }
 
     @Test
+    void flywayAppliesBatchMigrationsInOrder() {
+        assertThat(jdbc.queryForList("SELECT version FROM flyway_schema_history WHERE success ORDER BY installed_rank",
+                String.class)).containsExactly("1", "2", "3", "4");
+    }
+
+    @Test
     void inputIsStagedInFileOrderWithTheOriginalBytes() {
         List<String> file = records("dailytran.txt");
         List<String> staged = jdbc.queryForList("SELECT convert_from(raw_record, 'SQL_ASCII') FROM dalytran_input"
