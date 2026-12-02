@@ -109,6 +109,20 @@ class TransactionPostingIT {
     }
 
     @Test
+    void theSameTranIdFromAnotherDalytranRecordIsADuplicateWriteAndChangesNothing() {
+        post("0000000000000001", 1, "01", 1, "25.25", PROC, 1);
+
+        Reply duplicate = post("0000000000000001", 1, "01", 1, "25.25", PROC, 2);
+
+        assertThat(duplicate.status()).as("CBTRN02C 2900-WRITE-TRANSACTION-FILE status 22").isEqualTo(409);
+        assertThat(balance(1, "01", 1)).isEqualByComparingTo("125.25");
+        assertThat(jdbc.queryForObject("select count(*) from transactions", Long.class)).isOne();
+        assertThat(jdbc.queryForObject("select source_record_seq from posting_outbox", Integer.class)).isOne();
+        assertThat(post("0000000000000001", 1, "01", 1, "25.25", PROC, 1).status()).as("restart replay")
+                .isEqualTo(200);
+    }
+
+    @Test
     void highOrderDigitsOfTheBalanceAreDropped() {
         TranCatBalance b = balances.findById(new TranCatBalanceId(1L, "01", (short) 1)).orElseThrow();
         b.setBalance(new BigDecimal("999999999.99"));
@@ -131,11 +145,15 @@ class TransactionPostingIT {
     }
 
     private Reply post(String tranId, long acctId, String type, int cat, String amt, String procTs) {
+        return post(tranId, acctId, type, cat, amt, procTs, 1);
+    }
+
+    private Reply post(String tranId, long acctId, String type, int cat, String amt, String procTs, int recordSeq) {
         String body = "{\"tranId\":\"" + tranId + "\",\"acctId\":" + acctId + ",\"typeCd\":\"" + type
                 + "\",\"catCd\":" + cat + ",\"source\":\"POS TERM\",\"description\":\"Purchase\",\"amt\":" + amt
                 + ",\"merchantId\":800000000,\"merchantName\":\"Shop\",\"merchantCity\":\"Town\","
                 + "\"merchantZip\":\"12345\",\"cardNum\":\"4859452612877065\",\"origTs\":\"" + ORIG
-                + "\",\"procTs\":\"" + procTs + "\"}";
+                + "\",\"procTs\":\"" + procTs + "\",\"sourceInstance\":7,\"sourceRecordSeq\":" + recordSeq + "}";
         return RestClient.create("http://localhost:" + port).post().uri("/internal/v1/postings")
                 .headers(h -> h.setBearerAuth(BATCH_TOKEN))
                 .contentType(MediaType.APPLICATION_JSON).body(body).exchange((request, response) -> new Reply(

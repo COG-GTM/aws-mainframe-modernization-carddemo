@@ -17,11 +17,14 @@ public interface PostingServices {
                        BigDecimal currCycDebit, String expirationDate) {
     }
 
-    /** TRAN-RECORD as 2000-POST-TRANSACTION moves it from DALYTRAN-RECORD, with XREF-ACCT-ID. */
+    /**
+     * TRAN-RECORD as 2000-POST-TRANSACTION moves it from DALYTRAN-RECORD, with XREF-ACCT-ID and the staged record it
+     * came from: only that same record (a restart) replays the posting.
+     */
     @CobolSource(program = "CBTRN02C", paragraph = "2000-POST-TRANSACTION")
     record Posting(String tranId, long acctId, String typeCd, short catCd, String source, String description,
                    BigDecimal amt, long merchantId, String merchantName, String merchantCity, String merchantZip,
-                   String cardNum, String origTs, String procTs) {
+                   String cardNum, String origTs, String procTs, long sourceInstance, int sourceRecordSeq) {
     }
 
     /** 1500-A-LOOKUP-XREF: empty is INVALID KEY (reject 100). */

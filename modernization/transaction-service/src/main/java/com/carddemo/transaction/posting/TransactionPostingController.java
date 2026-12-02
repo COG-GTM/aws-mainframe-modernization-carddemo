@@ -35,12 +35,13 @@ public class TransactionPostingController {
         this.service = service;
     }
 
-    /** Request body: XREF-ACCT-ID and the DALYTRAN-RECORD fields moved to TRAN-RECORD. */
+    /** Request body: XREF-ACCT-ID, the DALYTRAN-RECORD fields moved to TRAN-RECORD and the staged record's source. */
     @CobolSource(program = "CBTRN02C", paragraph = "2000-POST-TRANSACTION")
     public record Request(@NotNull String tranId, @NotNull Long acctId, @NotNull String typeCd, @NotNull Short catCd,
                           String source, String description, @NotNull BigDecimal amt, @NotNull Long merchantId,
                           String merchantName, String merchantCity, String merchantZip, String cardNum,
-                          @NotNull String origTs, @NotNull String procTs) {
+                          @NotNull String origTs, @NotNull String procTs, @NotNull Long sourceInstance,
+                          @NotNull Integer sourceRecordSeq) {
     }
 
     /** Response body: the posted TRAN-ID and the TCATBALF balance before and after it. */
@@ -61,7 +62,8 @@ public class TransactionPostingController {
     public ResponseEntity<Response> post(@Valid @RequestBody Request r) {
         TransactionPostingService.Applied result = service.post(new TransactionPostingService.Posting(r.tranId(),
                 r.acctId(), r.typeCd(), r.catCd(), r.source(), r.description(), r.amt(), r.merchantId(),
-                r.merchantName(), r.merchantCity(), r.merchantZip(), r.cardNum(), r.origTs(), r.procTs()));
+                r.merchantName(), r.merchantCity(), r.merchantZip(), r.cardNum(), r.origTs(), r.procTs(),
+                r.sourceInstance(), r.sourceRecordSeq()));
         return ResponseEntity.status(result.applied() ? HttpStatus.CREATED : HttpStatus.OK)
                 .body(Response.of(result.posting(), result.applied()));
     }

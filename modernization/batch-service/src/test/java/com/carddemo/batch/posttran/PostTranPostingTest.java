@@ -58,7 +58,7 @@ class PostTranPostingTest {
     }
 
     static PostTranPosting.Staged staged(String tranId, String card, String amt, String origTs) {
-        return new PostTranPosting.Staged(1, new byte[350], tranId, "01", (short) 1, "POS TERM", "Purchase",
+        return new PostTranPosting.Staged(7L, 1, new byte[350], tranId, "01", (short) 1, "POS TERM", "Purchase",
                 new BigDecimal(amt), 800000000L, "Shop", "Town", "12345", card, origTs);
     }
 

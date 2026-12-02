@@ -12,8 +12,9 @@ import java.util.Optional;
 /**
  * CBTRN02C's per-record logic against the system of record: {@code 1500-VALIDATE-TRAN} through
  * {@link PostingServices#cardAccount}, then {@code 2000-POST-TRANSACTION} through the idempotent posting APIs. Before
- * validating, a TRAN-ID that is already posted (a restart, or a rerun of the same DALYTRAN) is posted again with its
- * stored account: the APIs return the stored result, so nothing moves twice, and other content abends as CBTRN02C's
+ * validating, a TRAN-ID that is already posted is posted again with its stored account: from the same staged record (a
+ * restart) the APIs return the stored result, so nothing moves twice; from another record (repeated in DALYTRAN or
+ * posted on an earlier day), or with other content, transaction-service refuses it and the job abends as CBTRN02C's
  * duplicate TRANSACT WRITE does. A valid transaction posts TCATBALF and TRANSACT first (one local transaction in
  * transaction-service), then the account delta, so a failure between the two is completed by the next run's replay.
  */
@@ -29,7 +30,7 @@ public final class PostTranPosting {
 
     /** One staged DALYTRAN-RECORD of {@code batch.dalytran_input}: the raw bytes and the loader's typed columns. */
     @CobolSource(program = "CBTRN02C", paragraph = "1000-DALYTRAN-GET-NEXT")
-    public record Staged(int recordSeq, byte[] raw, String tranId, String typeCd, Short catCd, String source,
+    public record Staged(long stagingInstance, int recordSeq, byte[] raw, String tranId, String typeCd, Short catCd, String source,
                          String description, BigDecimal amt, Long merchantId, String merchantName,
                          String merchantCity, String merchantZip, String cardNum, String origTs) {
     }
@@ -100,7 +101,7 @@ public final class PostTranPosting {
     private void post(Staged s, long acctId, String procTs) {
         services.postTransaction(new PostingServices.Posting(s.tranId(), acctId, s.typeCd(), s.catCd(), s.source(),
                 s.description(), s.amt(), s.merchantId(), s.merchantName(), s.merchantCity(), s.merchantZip(),
-                s.cardNum(), s.origTs(), procTs));
+                s.cardNum(), s.origTs(), procTs, s.stagingInstance(), s.recordSeq()));
         services.postAccount(s.tranId(), acctId, s.amt());
     }
 

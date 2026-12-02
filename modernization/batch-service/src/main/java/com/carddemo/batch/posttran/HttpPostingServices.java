@@ -105,6 +105,8 @@ public class HttpPostingServices implements PostingServices {
         body.put("cardNum", p.cardNum());
         body.put("origTs", p.origTs());
         body.put("procTs", p.procTs());
+        body.put("sourceInstance", p.sourceInstance());
+        body.put("sourceRecordSeq", p.sourceRecordSeq());
         post(transactions(), body, p.tranId());
     }
 

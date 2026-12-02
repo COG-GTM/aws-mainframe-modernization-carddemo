@@ -53,11 +53,18 @@ public class PostingOutbox {
     @Column(name = "payload", nullable = false)
     private String payload;
 
+    @Column(name = "source_job_instance_id")
+    private Long sourceJobInstanceId;
+
+    @Column(name = "source_record_seq")
+    private Integer sourceRecordSeq;
+
     protected PostingOutbox() {
     }
 
     public PostingOutbox(String tranId, Long acctId, String typeCd, Short catCd, BigDecimal amt, String contentSha256,
-                         boolean tcatbalCreated, BigDecimal tcatbalBefore, BigDecimal tcatbalAfter, String payload) {
+                         boolean tcatbalCreated, BigDecimal tcatbalBefore, BigDecimal tcatbalAfter, String payload,
+                         Long sourceJobInstanceId, Integer sourceRecordSeq) {
         this.tranId = tranId;
         this.acctId = acctId;
         this.typeCd = typeCd;
@@ -69,6 +76,16 @@ public class PostingOutbox {
         this.tcatbalAfter = tcatbalAfter;
         this.eventType = TRANSACTION_POSTED;
         this.payload = payload;
+        this.sourceJobInstanceId = sourceJobInstanceId;
+        this.sourceRecordSeq = sourceRecordSeq;
+    }
+
+    public Long getSourceJobInstanceId() {
+        return sourceJobInstanceId;
+    }
+
+    public Integer getSourceRecordSeq() {
+        return sourceRecordSeq;
     }
 
     public String getTranId() {

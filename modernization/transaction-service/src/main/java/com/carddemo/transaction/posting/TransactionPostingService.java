@@ -59,11 +59,15 @@ public class TransactionPostingService {
         this.entityManager = entityManager;
     }
 
-    /** A posting request: XREF-ACCT-ID and the DALYTRAN-RECORD fields CBTRN02C moves to TRAN-RECORD. */
+    /**
+     * A posting request: XREF-ACCT-ID and the DALYTRAN-RECORD fields CBTRN02C moves to TRAN-RECORD, plus the staged
+     * DALYTRAN record it came from (staging job instance, record_seq).
+     */
     @CobolSource(program = PROGRAM, paragraph = "2000-POST-TRANSACTION", note = "MOVE DALYTRAN-* TO TRAN-*")
     public record Posting(String tranId, long acctId, String typeCd, short catCd, String source, String description,
                           BigDecimal amt, long merchantId, String merchantName, String merchantCity,
-                          String merchantZip, String cardNum, String origTs, String procTs) {
+                          String merchantZip, String cardNum, String origTs, String procTs, long sourceInstance,
+                          int sourceRecordSeq) {
     }
 
     /** The stored posting and whether this call applied it (false: a replay). */
@@ -85,10 +89,16 @@ public class TransactionPostingService {
         String digest = digest(p);
         PostingOutbox stored = outbox.findById(p.tranId()).orElse(null);
         if (stored != null) {
-            if (stored.getContentSha256().equals(digest)) {
-                return new Applied(stored, false);
+            if (!stored.getContentSha256().equals(digest)) {
+                throw conflict("TRAN-ID " + p.tranId() + " was already posted with other content");
             }
-            throw conflict("TRAN-ID " + p.tranId() + " was already posted with other content");
+            // a replay is the same DALYTRAN record again (a restart); another record is a duplicate WRITE
+            if (!Objects.equals(stored.getSourceJobInstanceId(), p.sourceInstance())
+                    || !Objects.equals(stored.getSourceRecordSeq(), p.sourceRecordSeq())) {
+                throw conflict("ERROR WRITING TO TRANSACTION FILE: TRAN-ID " + p.tranId()
+                        + " was already posted from another DALYTRAN record (status 22)");
+            }
+            return new Applied(stored, false);
         }
         if (transactions.existsById(p.tranId())) {
             throw conflict("ERROR WRITING TO TRANSACTION FILE: TRAN-ID " + p.tranId() + " exists (status 22)");
@@ -107,7 +117,7 @@ public class TransactionPostingService {
         transactions.saveAndFlush(transaction(p));
         PostingOutbox row = outbox.saveAndFlush(new PostingOutbox(p.tranId(), p.acctId(), p.typeCd(), p.catCd(),
                 p.amt().setScale(2), digest, created, before, balance.getBalance(), payload(p, created, before,
-                balance.getBalance())));
+                balance.getBalance()), p.sourceInstance(), p.sourceRecordSeq()));
         return new Applied(row, true);
     }
 
@@ -141,6 +151,8 @@ public class TransactionPostingService {
             error = "catCd must fit 9(04)";
         } else if (p.amt() == null || p.amt().scale() > 2 || !CobolDecimal.fits(p.amt(), 9, 2)) {
             error = "amt must fit DALYTRAN-AMT S9(09)V99";
+        } else if (p.sourceInstance() <= 0 || p.sourceRecordSeq() <= 0) {
+            error = "sourceInstance and sourceRecordSeq must name the staged DALYTRAN record";
         } else if (p.merchantId() < 0 || p.merchantId() > 999_999_999L) {
             error = "merchantId must fit 9(09)";
         } else if (p.origTs() == null || p.origTs().length() != 26 || p.procTs() == null
