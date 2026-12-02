@@ -51,7 +51,7 @@ public class IntCalcJobConfiguration {
     public static final String RUN_TIMESTAMP = "RUN-TIMESTAMP";
     static final String SYSTRAN = "AWS.M2.CARDDEMO.SYSTRAN";
     static final List<String> INPUTS = List.of("TCATBALF", "XREFFILE", "ACCTFILE", "DISCGRP");
-    private static final Pattern PARM_DATE = Pattern.compile("[0-9]{6}[0-9 ]{0,4}");
+    private static final Pattern PARM_DATE = Pattern.compile("[0-9]{4}(0[1-9]|1[0-2])[0-9 ]{0,4}");
 
     @Bean
     Job intCalcJob(JclJobs jcl, DatasetResolver resolver, GdgCatalog catalog, AccountInterestCycles accounts) {
@@ -138,14 +138,25 @@ public class IntCalcJobConfiguration {
                 transact = resolver.resolve(step, "TRANSACT", null);
             }
 
-            Cbact04c cbact04c = new Cbact04c(codePage, parameters.getString(BatchCommandLine.PARM), runTime, xref,
-                    acctdata, discgrp, accounts);
-            Cbact04c.Result result = cbact04c.run(tcatbal);
             Path target = transact;
-            abendOnFailure("1300-B-WRITE-TX", () -> {
-                write(target, result.transact());
-                return null;
-            });
+            Path temp = abendOnFailure("0400-TRANFILE-OPEN", () -> open(target));
+            try {
+                Cbact04c cbact04c = new Cbact04c(codePage, parameters.getString(BatchCommandLine.PARM), runTime, xref,
+                        acctdata, discgrp, accounts);
+                Cbact04c.Result result = cbact04c.run(tcatbal);
+                abendOnFailure("1300-B-WRITE-TX", () -> {
+                    commit(temp, target, result.transact());
+                    return null;
+                });
+                finish(contribution, step, generation, result);
+            } finally {
+                deleteQuietly(temp);
+            }
+            return RepeatStatus.FINISHED;
+        }
+
+        private void finish(StepContribution contribution, StepExecution step, Generation generation,
+                            Cbact04c.Result result) {
             if (generation != null) {
                 Generation allocated = generation;
                 abendOnFailure("9400-TRANFILE-CLOSE", () -> catalog.catalog(allocated));
@@ -155,7 +166,6 @@ public class IntCalcJobConfiguration {
             }
             contribution.incrementWriteCount(result.transactions());
             step.getExecutionContext().putInt("ACCOUNTS-REWRITTEN", result.accountsRewritten());
-            return RepeatStatus.FINISHED;
         }
 
         private List<byte[]> read(StepExecution step, RecordFormat format, String dd, String paragraph, int lrecl) {
@@ -169,21 +179,33 @@ public class IntCalcJobConfiguration {
             });
         }
 
-        /** DISP=(NEW,CATLG,DELETE): written to a new owner-only file and renamed over the DD path. */
-        private static void write(Path path, byte[] data) {
+        /** OPEN OUTPUT TRANSACT before any account rewrite: a new owner-only file next to the DD path. */
+        private static Path open(Path path) {
             try {
                 Path parent = path.toAbsolutePath().getParent();
                 Files.createDirectories(parent);
-                Path temp = Files.createTempFile(parent, ".TRANSACT", ".tmp",
+                return Files.createTempFile(parent, ".TRANSACT", ".tmp",
                         PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")));
-                try {
-                    Files.write(temp, data);
-                    Files.move(temp, path, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-                } finally {
-                    Files.deleteIfExists(temp);
-                }
             } catch (IOException e) {
                 throw new UncheckedIOException(e);
+            }
+        }
+
+        /** DISP=(NEW,CATLG,DELETE): the records are written to the open file, then renamed over the DD path. */
+        private static void commit(Path temp, Path path, byte[] data) {
+            try {
+                Files.write(temp, data);
+                Files.move(temp, path, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            } catch (IOException e) {
+                throw new UncheckedIOException(e);
+            }
+        }
+
+        private static void deleteQuietly(Path temp) {
+            try {
+                Files.deleteIfExists(temp);
+            } catch (IOException e) {
+                // left as an orphan .tmp file
             }
         }
 
