@@ -15,7 +15,7 @@ import java.util.List;
  * CH compares the record bytes in their own code page (EBCDIC collation for EBCDIC data); the sort is stable, as
  * DFSORT's {@code EQUALS} keeps equal card numbers in TRANSACT key (transaction id) order.
  */
-@CobolSource(program = "TRANREPT", paragraph = "STEP05R", note = "DFSORT INCLUDE/SORT")
+@CobolSource(program = "TRANREPT", note = "STEP05R: DFSORT INCLUDE/SORT")
 public final class TranReptSort {
 
     private static final int PROC_DT = 304;
@@ -24,7 +24,7 @@ public final class TranReptSort {
     private TranReptSort() {
     }
 
-    @CobolSource(program = "TRANREPT", paragraph = "STEP05R", note = "SORT FIELDS=(TRAN-CARD-NUM,A) INCLUDE COND=...")
+    @CobolSource(program = "TRANREPT", note = "STEP05R: SORT FIELDS=(TRAN-CARD-NUM,A) INCLUDE COND=...")
     public static List<byte[]> sort(List<byte[]> records, String startDate, String endDate, CodePage codePage) {
         byte[] start = codePage.encode(startDate);
         byte[] end = codePage.encode(endDate);

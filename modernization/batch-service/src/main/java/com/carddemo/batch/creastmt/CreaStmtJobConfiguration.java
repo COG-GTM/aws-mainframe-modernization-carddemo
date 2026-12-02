@@ -80,7 +80,7 @@ public class CreaStmtJobConfiguration {
         }
     }
 
-    @CobolSource(program = "CREASTMT", paragraph = "STEP010", note = "SORTIN=TRANSACT SORTOUT=TRXFL.SEQ")
+    @CobolSource(program = "CREASTMT", note = "STEP010: SORTIN=TRANSACT SORTOUT=TRXFL.SEQ")
     static RepeatStatus sort(TranReptDatasets datasets, StepContribution contribution) {
         StepExecution step = contribution.getStepExecution();
         CodePage codePage = TranReptDatasets.codePage(step.getJobParameters());

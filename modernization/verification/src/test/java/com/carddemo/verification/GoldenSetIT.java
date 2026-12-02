@@ -244,6 +244,16 @@ class GoldenSetIT {
                             new Fixture("TRNXFILE", true, false, data -> ReportFixtures.creastmtSort(
                                     ReportFixtures.transact(data, ReportFixtures::postedDate)), 350, 32))));
 
+    /**
+     * s4.5 PRTCATBL (STEP05R REPRO, STEP10R SORT/OUTREC): STEP10R is DFSORT only, so the reference is
+     * src/test/cobol/PRTCATBL.cbl, a COBOL SORT re-doing the JCL's SORT FIELDS and OUTREC (41 bytes into LRECL 40).
+     */
+    static final GoldenJob PRTCATBL = new GoldenJob("PRTCATBL", "PRTCATBL",
+            List.of(GnuCobol.SHIMS.resolve("PRTCATBL.cbl")), List.of(), List.of("SORTOUT"), List.of(), Map.of(),
+            new Extras(List.of(), List.of(), List.of(
+                    new Fixture("TCATBALF", false, true, ReportFixtures::tcatbal, 50, 0),
+                    new Fixture("SORTIN", true, false, ReportFixtures::tcatbal, 50, 0))));
+
     static final Map<String, String> ENV = new HashMap<>();
 
     @BeforeAll
@@ -274,14 +284,14 @@ class GoldenSetIT {
     void readacctMatchesCbact01cUnderGnuCobol() throws Exception {
         String report = goldenSet(READACCT);
 
-        assertThat(report).contains("g-harness OK: 2 datasets").doesNotContain("MISMATCH");
+        assertThat(report).contains("g-harness OK: 5 datasets").doesNotContain("MISMATCH");
     }
 
     @Test
     void readacctMatchesCbact01cWithNonzeroCycleDebits() throws Exception {
         String report = goldenSet(READACCT_DEBIT);
 
-        assertThat(report).contains("g-harness OK: 2 datasets").doesNotContain("MISMATCH");
+        assertThat(report).contains("g-harness OK: 5 datasets").doesNotContain("MISMATCH");
     }
 
     @Test
@@ -325,6 +335,13 @@ class GoldenSetIT {
         String report = goldenSet(INTCALC_ZEROBAL);
 
         assertThat(report).contains("g-harness OK: 5 datasets").doesNotContain("MISMATCH");
+    }
+
+    @Test
+    void prtcatblMatchesTheJclSortUnderGnuCobol() throws Exception {
+        String report = goldenSet(PRTCATBL);
+
+        assertThat(report).contains("g-harness OK: 1 dataset").doesNotContain("MISMATCH");
     }
 
     /** COBSWAIT's CALL 'MVSWAIT' runs through the C shim: SYSIN 00000020 waits 20 hundredths of a second. */

@@ -177,4 +177,4 @@ Every IDCAMS, REPROC, IEFBR14 and IEBGENER step of the inventory:
 |---|---|---|---|---|
 | TRANREPT | STEP10R | CBTRN03C | `tranrept.TransactionReport` (133-byte report; keeps the NEXT SENTENCE stop, the doubled last amount, the missing last account total and the S9(09)V99 truncation) | `TRANREPT.tsv`, GoldenSetIT TRANREPT and TRANREPT-DATEPARM |
 | CREASTMT | STEP040 | CBSTM03A + CBSTM03B | `creastmt.CustomerStatements`, `creastmt.StatementFiles` (80-byte text, 100-byte HTML; RC 16 abend past 51 cards or 10 transactions per card) | `CREASTMT.tsv`, GoldenSetIT CREASTMT (reference shims: `src/test/cobol/cpy/CUSTREC.cpy`, TIOT walk commented out) |
-| PRTCATBL | STEP10R | SORT only | `prtcatbl.CategoryBalanceSort` | unit test `CategoryBalanceSortTest` (no COBOL program to run as a reference) |
+| PRTCATBL | STEP10R | SORT only | `prtcatbl.CategoryBalanceSort` | `GoldenSetIT.prtcatblMatchesTheJclSortUnderGnuCobol` against the reference-only `verification/src/test/cobol/PRTCATBL.cbl` (a COBOL SORT re-doing the JCL SORT FIELDS/OUTREC; no COBOL program exists for the step), plus unit test `CategoryBalanceSortTest` |

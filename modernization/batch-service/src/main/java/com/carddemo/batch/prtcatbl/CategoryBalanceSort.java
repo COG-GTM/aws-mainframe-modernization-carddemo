@@ -19,7 +19,7 @@ import java.util.List;
  * order. The edit mask has no sign position, so a negative balance prints its digits only. The OUTREC is 41 bytes and
  * SORTOUT is LRECL 40: the record is cut to 40, which drops only the last of the 9 trailing blanks.
  */
-@CobolSource(program = "PRTCATBL", paragraph = "STEP10R", note = "DFSORT SORT/OUTREC")
+@CobolSource(program = "PRTCATBL", note = "STEP10R: DFSORT SORT/OUTREC")
 public final class CategoryBalanceSort {
 
     static final int IN_LRECL = 50;
@@ -28,8 +28,8 @@ public final class CategoryBalanceSort {
     private CategoryBalanceSort() {
     }
 
-    @CobolSource(program = "PRTCATBL", paragraph = "STEP10R",
-            note = "SORT FIELDS=(TRANCAT-ACCT-ID,A,TRANCAT-TYPE-CD,A,TRANCAT-CD,A)")
+    @CobolSource(program = "PRTCATBL",
+            note = "STEP10R: SORT FIELDS=(TRANCAT-ACCT-ID,A,TRANCAT-TYPE-CD,A,TRANCAT-CD,A)")
     public static List<byte[]> sort(List<byte[]> balances, CodePage codePage) {
         Comparator<byte[]> order = Comparator.<byte[], BigDecimal>comparing(r -> zd(r, 0, 11, 0, codePage))
                 .thenComparing((a, b) -> Arrays.compareUnsigned(a, 11, 13, b, 11, 13))
@@ -37,8 +37,8 @@ public final class CategoryBalanceSort {
         return balances.stream().sorted(order).map(r -> outrec(r, codePage)).toList();
     }
 
-    @CobolSource(program = "PRTCATBL", paragraph = "STEP10R",
-            note = "OUTREC FIELDS=(...,TRAN-CAT-BAL,EDIT=(TTTTTTTTT.TT),9X)")
+    @CobolSource(program = "PRTCATBL",
+            note = "STEP10R: OUTREC FIELDS=(...,TRAN-CAT-BAL,EDIT=(TTTTTTTTT.TT),9X)")
     static byte[] outrec(byte[] in, CodePage codePage) {
         String text = codePage.decode(in, 0, IN_LRECL);
         String digits = String.format("%011d", zd(in, 17, 11, 2, codePage).unscaledValue().abs());

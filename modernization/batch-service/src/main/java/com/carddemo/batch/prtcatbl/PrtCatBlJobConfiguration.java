@@ -47,6 +47,7 @@ public class PrtCatBlJobConfiguration {
 
     @Bean
     @StepScope
+    @CobolSource(program = "PRTCATBL", note = "STEP05R: IDCAMS REPRO INFILE=TCATBALF")
     DatasetReader prtcatblTcatbalf(DatasetResolver resolver,
                                    @Value("#{jobParameters['CODEPAGE'] ?: 'ASCII'}") String codePage) {
         return new DatasetReader("TCATBALF", null, TranReptDatasets.ksdsFormat(CodePage.valueOf(codePage)),
@@ -82,7 +83,7 @@ public class PrtCatBlJobConfiguration {
         }
     }
 
-    @CobolSource(program = "PRTCATBL", paragraph = "STEP10R", note = "SORT SORTIN=BKUP(+1) SORTOUT=TCATBALF.REPT")
+    @CobolSource(program = "PRTCATBL", note = "STEP10R: SORT SORTIN=BKUP(+1) SORTOUT=TCATBALF.REPT")
     static RepeatStatus sort(TranReptDatasets datasets, StepContribution contribution) {
         StepExecution step = contribution.getStepExecution();
         CodePage codePage = TranReptDatasets.codePage(step.getJobParameters());

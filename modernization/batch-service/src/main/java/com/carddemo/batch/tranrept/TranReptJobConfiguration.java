@@ -59,6 +59,7 @@ public class TranReptJobConfiguration {
 
     @Bean
     @StepScope
+    @CobolSource(program = "TRANREPT", note = "STEP05R: IDCAMS REPRO INFILE=TRANSACT")
     DatasetReader tranreptTransact(DatasetResolver resolver,
                                    @Value("#{jobParameters['CODEPAGE'] ?: 'ASCII'}") String codePage) {
         return new DatasetReader("TRANSACT", null, TranReptDatasets.ksdsFormat(CodePage.valueOf(codePage)),
@@ -103,7 +104,7 @@ public class TranReptJobConfiguration {
         }
     }
 
-    @CobolSource(program = "TRANREPT", paragraph = "STEP05R", note = "SORT SORTIN=BKUP(+1) SORTOUT=DALY(+1)")
+    @CobolSource(program = "TRANREPT", note = "STEP05R: SORT SORTIN=BKUP(+1) SORTOUT=DALY(+1)")
     static RepeatStatus sort(TranReptDatasets datasets, StepContribution contribution) {
         StepExecution step = contribution.getStepExecution();
         JobParameters parameters = step.getJobParameters();
@@ -115,7 +116,7 @@ public class TranReptJobConfiguration {
         return RepeatStatus.FINISHED;
     }
 
-    @CobolSource(program = "CBTRN03C", paragraph = "PROCEDURE DIVISION", note = "STEP10R EXEC PGM=CBTRN03C")
+    @CobolSource(program = "CBTRN03C", note = "PROCEDURE DIVISION, STEP10R EXEC PGM=CBTRN03C")
     static RepeatStatus report(TranReptDatasets datasets, StepContribution contribution) {
         StepExecution step = contribution.getStepExecution();
         CodePage codePage = TranReptDatasets.codePage(step.getJobParameters());

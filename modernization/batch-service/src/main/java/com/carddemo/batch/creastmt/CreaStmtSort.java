@@ -11,7 +11,7 @@ import java.util.List;
  * (EBCDIC collation for EBCDIC data, ASCII for the ASCII unloads). The OUTREC builds 328 bytes; DFSORT fills the rest of
  * the LRECL 350 record with blanks (bytes the COSTM01 layout never reads: the tail of TRAN-PROC-TS and the FILLER).
  */
-@CobolSource(program = "CREASTMT", paragraph = "STEP010", note = "DFSORT SORT/OUTREC")
+@CobolSource(program = "CREASTMT", note = "STEP010: DFSORT SORT/OUTREC")
 public final class CreaStmtSort {
 
     static final int LRECL = 350;
@@ -19,14 +19,14 @@ public final class CreaStmtSort {
     private CreaStmtSort() {
     }
 
-    @CobolSource(program = "CREASTMT", paragraph = "STEP010", note = "SORT FIELDS=(263,16,CH,A,1,16,CH,A)")
+    @CobolSource(program = "CREASTMT", note = "STEP010: SORT FIELDS=(263,16,CH,A,1,16,CH,A)")
     public static List<byte[]> sort(List<byte[]> transactions, byte blank) {
         Comparator<byte[]> byCard = (a, b) -> Arrays.compareUnsigned(a, 262, 278, b, 262, 278);
         Comparator<byte[]> byId = (a, b) -> Arrays.compareUnsigned(a, 0, 16, b, 0, 16);
         return transactions.stream().sorted(byCard.thenComparing(byId)).map(r -> outrec(r, blank)).toList();
     }
 
-    @CobolSource(program = "CREASTMT", paragraph = "STEP010", note = "OUTREC FIELDS=(1:263,16,17:1,262,279:279,50)")
+    @CobolSource(program = "CREASTMT", note = "STEP010: OUTREC FIELDS=(1:263,16,17:1,262,279:279,50)")
     static byte[] outrec(byte[] in, byte blank) {
         byte[] out = new byte[LRECL];
         Arrays.fill(out, blank);

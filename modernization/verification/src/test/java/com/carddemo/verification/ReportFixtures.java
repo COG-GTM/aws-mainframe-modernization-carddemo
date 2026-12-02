@@ -74,4 +74,25 @@ final class ReportFixtures {
                 .map(r -> String.format("%-350s", r.substring(262, 278) + r.substring(0, 262) + r.substring(278, 328)))
                 .toList());
     }
+
+    /**
+     * PRTCATBL TCATBALF: every sample record twice, in reverse key order, with varied TRANCAT-TYPE-CD, TRANCAT-CD and
+     * signed TRAN-CAT-BAL (the samples are all type 01, category 0001, balance zero), so the SORT keys and the EDIT of
+     * a negative balance are exercised. LS records of 50 bytes.
+     */
+    static byte[] tcatbal(Path data) throws IOException {
+        List<String> samples = Files.readAllLines(data.resolve("ASCII/tcatbal.txt"), StandardCharsets.ISO_8859_1);
+        String[] types = {"03", "01", "02"};
+        String[] categories = {"0010", "0002", "0001"};
+        String[] balances = {"0000012345{", "0012345678J", "9999999999I", "0000000000}"};
+        List<String> out = new java.util.ArrayList<>();
+        for (int i = samples.size() - 1, n = 0; i >= 0; i--) {
+            String r = String.format("%-50s", samples.get(i));
+            for (int copy = 0; copy < 2; copy++, n++) {
+                out.add(r.substring(0, 11) + types[(n + copy) % 3] + categories[(n / 3 + copy) % 3]
+                        + balances[n % 4] + r.substring(28, 50));
+            }
+        }
+        return lineSequential(out);
+    }
 }

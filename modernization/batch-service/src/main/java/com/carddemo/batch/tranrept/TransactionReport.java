@@ -61,7 +61,7 @@ public final class TransactionReport {
      * @param dateParm the 80-byte DATEPARM record, or {@code null} at end of file (no report lines then)
      * @return the report lines, each exactly 133 characters
      */
-    @CobolSource(program = "CBTRN03C", paragraph = "PROCEDURE DIVISION")
+    @CobolSource(program = "CBTRN03C", note = "PROCEDURE DIVISION main loop")
     public List<String> run(String dateParm, List<String> tranFile) {
         if (dateParm == null) {
             return report;
