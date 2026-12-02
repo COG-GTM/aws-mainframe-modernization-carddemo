@@ -88,8 +88,8 @@ export function SignOnScreen() {
     }
     const envelope = isErrorEnvelope(result.error) ? result.error : null;
     if (envelope?.code === 'SIGNON_FAILED' || envelope?.code === 'VALIDATION') {
-      const onPassword = envelope.fieldErrors?.some((e) => e.field === 'password');
-      return fail(envelope.message, onPassword ? 'PASSWD' : 'USERID');
+      // ADR-0007: the message belongs to fieldErrors[0], which gets the cursor.
+      return fail(envelope.message, envelope.fieldErrors?.[0]?.field === 'password' ? 'PASSWD' : 'USERID');
     }
     fail(MSG_UNABLE_TO_VERIFY, 'USERID');
   }

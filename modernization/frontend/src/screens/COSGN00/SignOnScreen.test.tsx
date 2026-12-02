@@ -58,6 +58,15 @@ describe('COSGN00C', () => {
     expect(screen.getByLabelText('Password')).toHaveFocus();
   });
 
+  it('puts the cursor on the first field error', async () => {
+    mockFetch(400, { status: 400, code: 'VALIDATION', message: 'Please enter User ID ...', fieldErrors: [{ field: 'userId', message: 'Please enter User ID ...' }, { field: 'password', message: 'Please enter Password ...' }] });
+    renderAt();
+    await userEvent.type(screen.getByLabelText('User ID'), 'user0001');
+    await userEvent.type(screen.getByLabelText('Password'), 'bad{Enter}');
+    expect(await screen.findByText('Please enter User ID ...')).toBeInTheDocument();
+    expect(screen.getByLabelText('User ID')).toHaveFocus();
+  });
+
   it('READ-USER-SEC-FILE WHEN OTHER: unable to verify', async () => {
     vi.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('network'));
     renderAt();
