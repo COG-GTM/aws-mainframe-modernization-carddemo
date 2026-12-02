@@ -306,6 +306,8 @@ Flows (from `app/scheduler/CardDemo.controlm` and `CardDemo.ca7`):
 | `weeklyDisclosureGroupsRefresh` | CLOSEFIL → DISCGRP → WAITSTEP → OPENFIL | cron, Saturday 23:00 |
 | `monthlyInterestCalculation` | CLOSEFIL → INTCALC → COMBTRAN → WAITSTEP → OPENFIL | cron, monthly |
 | `statements` (CA-7) | CLOSEFIL → CREASTMT → WAITSTEP → OPENFIL (TXT2PDF1 deferred) | after `monthlyInterestCalculation` |
+| `referenceRefresh` (CA-7) | CLOSEFIL → TRANTYPE → TRANCATG → TCATBALF → WAITSTEP → OPENFIL (the SCHID 030, 031 and 032 loads, run in one window) | cron, with `dailyPosting` |
+| `extracts` (CA-7) | CLOSEFIL → READACCT → READCARD → READCUST → READXREF → WAITSTEP → OPENFIL | cron, with `dailyPosting` |
 | `categoryBalanceReport` (CA-7 SCHID 031) | CLOSEFIL → PRTCATBL → WAITSTEP → OPENFIL | after `statements` (its OPENFIL triggers the next CLOSEFIL) |
 | `goldenChain` (verification) | POSTTRAN → TRANBKP → INTCALC → COMBTRAN → TRANREPT → CREASTMT | CLI only |
 
@@ -326,7 +328,7 @@ requests with different date windows on the same day both run.
 | POSTTRAN | Job `POSTTRAN` (CBTRN02C) |
 | INTCALC | Job `INTCALC` (CBACT04C) |
 | COMBTRAN | Job `COMBTRAN` (SORT BKUP(0)+SYSTRAN → `TRANSACT.COMBINED(+1)`, then REPRO into TRANSACT through transaction-service bulk insert: existing keys are kept and reported as duplicates, nothing is deleted) |
-| TRANBKP | Job `TRANBKP` (unload TRANSACT in key order to `TRANSACT.BKUP(+1)`) |
+| TRANBKP | Job `TRANBKP` (unload TRANSACT in key order to `TRANSACT.BKUP(+1)`, then reset TRANSACT to empty through a transaction-service bulk reset, as STEP05/STEP10 delete and redefine the cluster; COMBTRAN later loads BKUP(0) + SYSTRAN into it) |
 | TRANREPT | Job `TRANREPT` (unload, SORT with date window, CBTRN03C) |
 | CREASTMT | Job `CREASTMT` (CBSTM03A/CBSTM03B; TRXFL work dataset) |
 | PRTCATBL | Job `PRTCATBL` (unload TCATBALF to `TCATBALF.BKUP(+1)`, SORT report) |
