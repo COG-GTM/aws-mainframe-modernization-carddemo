@@ -714,8 +714,14 @@ public final class DataLoader {
     // ---- shared ----------------------------------------------------------------------------------------------
 
     private RecordCodec codec(Dataset dataset) {
-        RecordLayout layout = layouts.computeIfAbsent(dataset.copybook() + "/" + dataset.record(),
-                k -> CopybookParser.parse(copybook(dataset.copybook()), dataset.record()));
+        RecordLayout layout;
+        try {
+            layout = layouts.computeIfAbsent(dataset.copybook() + "/" + dataset.record(),
+                    k -> CopybookParser.parse(copybook(dataset.copybook()), dataset.record()));
+        } catch (IllegalArgumentException e) {
+            throw new LoadException(dataset.name() + ": copybook " + dataset.copybook() + " record " + dataset.record()
+                    + ": " + e.getMessage(), e);
+        }
         RecordCodec codec = RecordCodec.of(layout, options.format().codePage());
         if (dataset.work() != null && !dataset.work().views().isEmpty()) {
             codec = codec.withViews(ViewSelector.byField(VIEW_FIELD, dataset.work().views()));
