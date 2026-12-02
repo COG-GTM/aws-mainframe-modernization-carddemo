@@ -186,6 +186,14 @@ public final class DataUnloader {
         };
         byte[] bytes;
         if (options.format() == SourceFormat.EBCDIC) {
+            int width = codec.layout().length();
+            for (int i = 0; i < records.size(); i++) {
+                if (records.get(i).length != width) {
+                    // a joined fixed-length file would hide the wrong boundary from the byte compare
+                    throw new LoadException(dataset.name() + ": record " + (i + 1) + " is " + records.get(i).length
+                            + " bytes, its copybook record is " + width);
+                }
+            }
             bytes = FixedLengthFile.join(records);
         } else {
             List<LineSequentialFile.Line> lines = new ArrayList<>(records.size());
