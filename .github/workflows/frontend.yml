@@ -3,10 +3,10 @@ name: frontend
 on:
   pull_request:
     branches: [main, "migrations/**"]
-    paths: ["modernization/frontend/**", "modernization/api/**", "app/bms/**", ".github/workflows/frontend.yml"]
+    paths: ["modernization/frontend/**", "modernization/api/**", "modernization/.dockerignore", "app/bms/**", ".github/workflows/frontend.yml"]
   push:
     branches: [main, "migrations/**"]
-    paths: ["modernization/frontend/**", "modernization/api/**", "app/bms/**", ".github/workflows/frontend.yml"]
+    paths: ["modernization/frontend/**", "modernization/api/**", "modernization/.dockerignore", "app/bms/**", ".github/workflows/frontend.yml"]
 
 defaults:
   run:
