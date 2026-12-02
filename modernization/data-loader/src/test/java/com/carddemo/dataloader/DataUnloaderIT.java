@@ -136,7 +136,11 @@ class DataUnloaderIT {
             s.execute("UPDATE account.accounts SET curr_cyc_credit = 0 WHERE acct_id = " + acctId);
         }
 
-        DataLoaderIT.load("--source=EBCDIC", "--data-dir=" + data, "--unload=" + dir.resolve("out"));
+        DataLoaderIT.Result result = DataLoaderIT.load("--source=EBCDIC", "--data-dir=" + data,
+                "--unload=" + dir.resolve("out"));
+
+        assertThat(result.exitCode()).as(result.out()).isEqualTo(DataLoaderCli.MISMATCH);
+        assertThat(result.out()).contains("ACCTDATA");
 
         byte[] unloaded = FixedLengthFile.split(
                 Files.readAllBytes(dir.resolve("out/EBCDIC/AWS.M2.CARDDEMO.ACCTDATA.PS")), 300).get(0);
