@@ -111,10 +111,16 @@ public final class DataLoaderCli {
             if (golden != null && (reference == null || actual == null)) {
                 throw new IllegalArgumentException("--golden needs --reference=DIR and --actual=DIR");
             }
+            if (golden == null && (reference != null || actual != null)) {
+                throw new IllegalArgumentException("--reference and --actual only apply to --golden");
+            }
+            if (outputs && format != SourceFormat.ASCII) {
+                throw new IllegalArgumentException("--unload-outputs writes the GnuCOBOL (ASCII) form: use --source=ASCII");
+            }
             if (unloadDir != null && replace) {
                 throw new IllegalArgumentException("--replace does not apply to --unload");
             }
-            if (dataDir == null) {
+            if (dataDir == null && golden == null) {
                 dataDir = findDataDir(Path.of("").toAbsolutePath());
             }
         } catch (IllegalArgumentException | NullPointerException e) {
