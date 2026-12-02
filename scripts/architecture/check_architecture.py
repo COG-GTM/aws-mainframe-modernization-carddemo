@@ -199,7 +199,7 @@ def check(root=ROOT):
     adrs = sorted(p for p in (root / ADR_DIR).glob("[0-9][0-9][0-9][0-9]-*.md"))
     for adr in adrs:
         text = read(adr, errors, root)
-        if not re.search(rf"^\|\s*\[[^\]]*\]\({re.escape(adr.name)}\)\s*\|", index, re.M):
+        if not re.search(rf"^\|[ \t]*\[[^\]\n]*\]\({re.escape(adr.name)}\)[ \t]*\|", index, re.M):
             errors.append(f"docs/adr/README.md: {adr.name} is not indexed")
         if not text.startswith(f"# ADR-{adr.name[:4]}: "):
             errors.append(f"{adr.name}: title must start with '# ADR-{adr.name[:4]}: '")

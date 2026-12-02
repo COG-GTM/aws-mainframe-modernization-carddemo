@@ -15,7 +15,7 @@ class CheckArchitectureTest(unittest.TestCase):
             shutil.copy(ca.ROOT / rel, self.tmp / rel)
         # Whole trees, so links from the docs to repository sources resolve in the copy too.
         for tree in ("docs", "app", "scripts", ".github"):
-            shutil.copytree(ca.ROOT / tree, self.tmp / tree, dirs_exist_ok=True,
+            shutil.copytree(ca.ROOT / tree, self.tmp / tree, dirs_exist_ok=True, symlinks=True,
                             ignore=shutil.ignore_patterns("__pycache__"))
 
     def tearDown(self):
