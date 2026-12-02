@@ -119,6 +119,15 @@ public class NightlyCycleJobConfiguration {
                 .build();
     }
 
+    private static boolean isIsoDate(String value) {
+        try {
+            LocalDate.parse(value);
+            return value.matches("\\d{4}-\\d{2}-\\d{2}");
+        } catch (DateTimeParseException e) {
+            return false;
+        }
+    }
+
     static void validate(JclJobs jcl, JdbcTemplate jdbc, JobParameters parameters)
             throws InvalidJobParametersException {
         try {
@@ -158,7 +167,7 @@ public class NightlyCycleJobConfiguration {
         }
         for (String name : List.of(TranReptJobConfiguration.START_DATE, TranReptJobConfiguration.END_DATE)) {
             String value = parameters.getString(name);
-            if (value != null && !value.matches("\\d{4}-\\d{2}-\\d{2}")) {
+            if (value != null && !isIsoDate(value)) {
                 throw new InvalidJobParametersException(name + " must be yyyy-mm-dd: " + value);
             }
         }
