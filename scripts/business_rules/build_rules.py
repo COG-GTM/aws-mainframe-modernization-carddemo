@@ -240,7 +240,8 @@ def build(check):
                       "u": ", ".join(p for p, _ in users), "st": "curated" if not cerrs else "incomplete"})
     idx = os.path.join(OUT, "README.md")
     writes[idx] = (read(idx) if os.path.exists(idx) else None, index(rows, books))
-    for t in [t for t in writes if os.path.islink(t)]:
+    root = os.path.realpath(sf.ROOT) + os.sep
+    for t in [t for t in writes if os.path.islink(t) or not os.path.realpath(t).startswith(root)]:
         errs.append(f"{os.path.relpath(t, sf.ROOT)} is a symlink: refusing to write generated output through it")
         del writes[t]
     if check:
