@@ -1,8 +1,31 @@
 # CBIMPORT business rules
 
+Batch import: reads the multi-record export file written by CBEXPORT and splits it into customer, account, xref,
+transaction and card outputs, with unknown record types sent to an error file.
+
 ## Business rules
 
-_Not written yet._
+| Paragraph | Rule | Source |
+|---|---|---|
+| 0000-MAIN-PROCESSING | Initialize, process the export file, validate, finalize, GOBACK (RC 0; RETURN-CODE never set). | L165-171 |
+| 1000-INITIALIZE | DISPLAY `CBIMPORT: Starting Customer Data Import`; import date `YYYY-MM-DD` and time `HH:MM:SS` from the current date; open files; DISPLAY date and time. | L174-193 |
+| 1100-OPEN-FILES | `OPEN INPUT EXPORT-INPUT`; `OPEN OUTPUT` customer, account, xref, transaction, card and error outputs. Any failure: `ERROR: Cannot open <file>, Status: ` + status, abend. | L196-246 |
+| 2000-PROCESS-EXPORT-FILE | Read-ahead loop until EOF; WS-TOTAL-RECORDS-READ + 1 per record. | L248-257 |
+| 2100-READ-EXPORT-RECORD | READ; status not OK and not EOF: `ERROR: Reading EXPORT-INPUT, Status: `, abend. | L259-268 |
+| 2200-PROCESS-RECORD-BY-TYPE | Record type `C` customer, `A` account, `X` xref, `T` transaction, `D` card, other = unknown. | L270-286 |
+| 2300-PROCESS-CUSTOMER-RECORD | INITIALIZE CUSTOMER-RECORD, move every export customer field (address lines 1-3 from an array), WRITE; failure `ERROR: Writing customer record, Status: `, abend; count + 1. | L288-321 |
+| 2400-PROCESS-ACCOUNT-RECORD | Same for ACCOUNT-RECORD (includes ACCT-ADDR-ZIP); failure `ERROR: Writing account record, Status: `. | L323-350 |
+| 2500-PROCESS-XREF-RECORD | Same for CARD-XREF-RECORD; failure `ERROR: Writing xref record, Status: `. | L352-370 |
+| 2600-PROCESS-TRAN-RECORD | Same for TRAN-RECORD; failure `ERROR: Writing transaction record, Status: `. | L372-400 |
+| 2650-PROCESS-CARD-RECORD | Same for CARD-RECORD; failure `ERROR: Writing card record, Status: `. | L402-423 |
+| 2700-PROCESS-UNKNOWN-RECORD | Unknown-type count + 1; error record with message `Unknown record type encountered`. | L425-435 |
+| 2750-WRITE-ERROR | WRITE error record; failure only DISPLAYs `ERROR: Writing error record, Status: ` (no abend); error count + 1. | L437-447 |
+| 3000-VALIDATE-IMPORT | No checks: always DISPLAYs `CBIMPORT: Import validation completed` and `CBIMPORT: No validation errors detected`. | L449-453 |
+| 4000-FINALIZE | CLOSE all seven files; DISPLAY `CBIMPORT: Import completed` and the counts (records read, customers, accounts, xrefs, transactions, cards, errors, unknown types). | L455-479 |
+| 9999-ABEND-PROGRAM | DISPLAY `CBIMPORT: ABENDING PROGRAM`, `CALL 'CEE3ABD'` with no parameters. | L481-484 |
+
+- No field validation, de-duplication or referential checks are done; records are written in file order.
+- **Assumption:** `CEE3ABD` without ABCODE/TIMING gives an unpredictable abend code on z/OS; the port should fail the step with a non-zero RC (prior-work-lessons L21).
 
 <!-- BEGIN GENERATED SOURCE FACTS: do not edit below this line -->
 
