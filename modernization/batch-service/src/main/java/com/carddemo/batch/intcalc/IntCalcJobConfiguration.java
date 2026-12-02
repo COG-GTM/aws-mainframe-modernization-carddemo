@@ -10,6 +10,7 @@ import com.carddemo.batch.framework.JclJobs;
 import com.carddemo.batch.framework.JdbcWorkDataset;
 import com.carddemo.batch.framework.RecordFormat;
 import com.carddemo.common.cobol.CodePage;
+import com.carddemo.common.cobol.ZonedDecimal;
 import com.carddemo.common.traceability.CobolSource;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -23,9 +24,12 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.regex.Pattern;
+import org.springframework.batch.core.BatchStatus;
 import org.springframework.batch.core.job.Job;
+import org.springframework.batch.core.job.JobExecution;
 import org.springframework.batch.core.job.parameters.InvalidJobParametersException;
 import org.springframework.batch.core.job.parameters.JobParameters;
+import org.springframework.batch.core.listener.JobExecutionListener;
 import org.springframework.batch.core.step.StepContribution;
 import org.springframework.batch.core.step.StepExecution;
 import org.springframework.batch.infrastructure.repeat.RepeatStatus;
@@ -44,7 +48,9 @@ import org.springframework.jdbc.core.JdbcTemplate;
  * <p>Restart (architecture.md §5.2): {@value #SNAPSHOT_STEP} first unloads TCATBALF in key order to a work dataset owned
  * by the job instance. STEP15 reads that snapshot from the start on every execution (no reader state is saved),
  * replays the rewrites and rebuilds the output, so TCATBALF rows added after the snapshot (a later POSTTRAN) cannot
- * shift the row-counter TRAN-IDs of {@code 1300-B-WRITE-TX}. The snapshot is deleted when STEP15 completes. The run timestamp is {@code --param=RUN-TIMESTAMP=}
+ * shift the row-counter TRAN-IDs of {@code 1300-B-WRITE-TX}. The snapshot is deleted once the job completes.
+ *
+ * <p>The run timestamp is {@code --param=RUN-TIMESTAMP=}
  * (ISO local date-time) or the one frozen for the job instance; the output is cataloged only when the step completes.
  */
 @Configuration(proxyBeanMethods = false)
@@ -64,7 +70,9 @@ public class IntCalcJobConfiguration {
     @Bean
     Job intCalcJob(JclJobs jcl, DatasetResolver resolver, GdgCatalog catalog, AccountInterestCycles accounts,
                    JdbcTemplate jdbc) {
+        TcatbalSnapshot snapshot = new TcatbalSnapshot(resolver, jdbc);
         return jcl.job(JOB)
+                .listener(snapshot)
                 .validator(parameters -> {
                     jcl.requiredDds(INPUTS.toArray(String[]::new)).validate(parameters);
                     String parm = parameters.getString(BatchCommandLine.PARM);
@@ -95,7 +103,7 @@ public class IntCalcJobConfiguration {
                                 + parameters.getString(RUN_TIMESTAMP));
                     }
                 })
-                .start(jcl.tasklet(SNAPSHOT_STEP, new TcatbalSnapshot(resolver, jdbc)::execute).build())
+                .start(jcl.tasklet(SNAPSHOT_STEP, snapshot::execute).build())
                 .next(jcl.tasklet(STEP, new Step15(catalog, resolver, accounts, jdbc)::execute).build())
                 .build();
     }
@@ -106,7 +114,11 @@ public class IntCalcJobConfiguration {
 
     /** The job instance's TCATBALF snapshot, a {@code batch.work_dataset_record} dataset. */
     static JdbcWorkDataset snapshot(JdbcTemplate jdbc, StepExecution step) {
-        return new JdbcWorkDataset(jdbc, "INTCALC.TCATBALF.I" + step.getJobExecution().getJobInstanceId());
+        return new JdbcWorkDataset(jdbc, snapshotName(step.getJobExecution().getJobInstanceId()));
+    }
+
+    static String snapshotName(long jobInstanceId) {
+        return "INTCALC.TCATBALF.I" + jobInstanceId;
     }
 
     static RecordFormat inputFormat(JobParameters parameters) {
@@ -126,11 +138,13 @@ public class IntCalcJobConfiguration {
 
     /**
      * TCATBALF (ACCESS MODE SEQUENTIAL, key TRAN-CAT-KEY) frozen for the job instance: the unload is stored in key
-     * order (byte order of the 17-byte key) as the instance's work dataset. A rerun of this step replaces it.
+     * order (byte order of the 17-byte key) as the instance's work dataset. A rerun of this step replaces it. Keys and
+     * balances are checked here, so a bad unload fails before any account is rewritten and a corrected one can be
+     * snapshotted by the restart.
      */
     @CobolSource(program = "INTCALC")
     @CobolSource(program = "CBACT04C", paragraph = "0000-TCATBALF-OPEN")
-    static final class TcatbalSnapshot {
+    static final class TcatbalSnapshot implements JobExecutionListener {
 
         private final DatasetResolver resolver;
         private final JdbcTemplate jdbc;
@@ -146,6 +160,8 @@ public class IntCalcJobConfiguration {
             StepExecution step = contribution.getStepExecution();
             List<byte[]> records = new java.util.ArrayList<>(
                     read(resolver, step, "TCATBALF", "0000-TCATBALF-OPEN", Cbact04c.TCATBAL_LENGTH));
+            CodePage codePage = codePage(step.getJobParameters());
+            records.forEach(r -> check(codePage, r));
             records.sort((a, b) -> Arrays.compareUnsigned(a, 0, Cbact04c.TCATBAL_KEY_LENGTH,
                     b, 0, Cbact04c.TCATBAL_KEY_LENGTH));
             JdbcWorkDataset snapshot = snapshot(jdbc, step);
@@ -158,6 +174,29 @@ public class IntCalcJobConfiguration {
             }
             contribution.incrementWriteCount(loaded);
             return RepeatStatus.FINISHED;
+        }
+
+        /** Deleted only once the job is COMPLETED: a rerun of STEP15 after a crash still finds its snapshot. */
+        @Override
+        @CobolSource(program = "CBACT04C", paragraph = "9000-TCATBALF-CLOSE")
+        public void afterJob(JobExecution job) {
+            if (job.getStatus() == BatchStatus.COMPLETED) {
+                new JdbcWorkDataset(jdbc, snapshotName(job.getJobInstanceId())).truncate();
+            }
+        }
+
+        private static void check(CodePage codePage, byte[] r) {
+            String rec = codePage.decode(r, 0, 28);
+            if (!rec.substring(0, 11).chars().allMatch(c -> c >= '0' && c <= '9')) {
+                throw new BatchAbendException(999, Cbact04c.PROGRAM, "1000-TCATBALF-GET-NEXT",
+                        "NON-NUMERIC KEY: " + rec.substring(0, 11), null);
+            }
+            try {
+                ZonedDecimal.decode(rec.substring(17, 28), 2, true);
+            } catch (IllegalArgumentException e) {
+                throw new BatchAbendException(999, Cbact04c.PROGRAM, "1000-TCATBALF-GET-NEXT",
+                        "INVALID TRAN-CAT-BAL FOR KEY " + rec.substring(0, 17) + ": " + e.getMessage(), e);
+            }
         }
     }
 
@@ -223,10 +262,6 @@ public class IntCalcJobConfiguration {
                     return null;
                 });
                 finish(contribution, step, generation, result);
-                abendOnFailure("9000-TCATBALF-CLOSE", () -> {
-                    snapshot.truncate();
-                    return null;
-                });
             } finally {
                 deleteQuietly(temp);
             }

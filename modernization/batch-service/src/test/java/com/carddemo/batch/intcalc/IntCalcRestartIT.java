@@ -183,6 +183,32 @@ class IntCalcRestartIT {
         assertThat(new String(restartedSystran, 0, 16, StandardCharsets.US_ASCII)).isEqualTo(PARM + "000001");
     }
 
+    @Test
+    void aMalformedUnloadFailsTheSnapshotBeforeAnyRewriteAndACorrectedOneRestarts() throws IOException {
+        Path dir = Files.createTempDirectory(DATASETS, "bad");
+        String bad = tcatbal(2, "01", 1, "1200.00").replaceFirst("^0", "X");
+        Path tcatbalFile = write(dir, "tcatbal.txt", List.of(tcatbal(1, "01", 1, "1234.56"), bad));
+        List<String> dds = List.of("--dd=TCATBALF=" + tcatbalFile,
+                "--dd=XREFFILE=" + write(dir, "cardxref.txt", List.of(xref(1), xref(2))),
+                "--dd=ACCTFILE=" + write(dir, "acctdata.txt", List.of(account(1), account(2))),
+                "--dd=DISCGRP=" + write(dir, "discgrp.txt", List.of(disc("01", 1, "15.00"))));
+        String instance = "--param=RUN=" + UUID.randomUUID();
+        ledger.reset();
+
+        BatchRunResult failed = launch(dds, instance, "--param=RUN-TIMESTAMP=2022-07-18T00:00");
+        assertThat(failed.returnCode()).isEqualTo(16);
+        assertThat(failed.execution().getStepExecutions()).extracting(s -> s.getStepName())
+                .containsExactly(IntCalcJobConfiguration.SNAPSHOT_STEP);
+        assertThat(ledger.cycles).isEmpty();
+
+        write(dir, "tcatbal.txt", List.of(tcatbal(1, "01", 1, "1234.56"), tcatbal(2, "01", 1, "1200.00")));
+        BatchRunResult restarted = launch(dds, instance, "--param=RUN-TIMESTAMP=2022-07-18T00:00");
+        assertThat(restarted.returnCode()).isZero();
+        assertThat(ledger.cycles).containsOnlyKeys("1/202207");
+        assertThat(Files.readAllBytes(cataloged(restarted.execution().getJobInstanceId()).path()))
+                .hasSize(2 * Cbact04c.TRAN_LENGTH);
+    }
+
     private BatchRunResult launch(List<String> dds, String... params) {
         List<String> args = new ArrayList<>(List.of("--job=INTCALC", "--parm=" + PARM));
         args.addAll(dds);
