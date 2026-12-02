@@ -19,10 +19,13 @@ public final class Fixtures {
         }
     }
 
+    /** Processor whose method names only an Assembler module, which has no paragraphs. */
     @CobolSource(program = "COBDATFT")
-    public static final class AssemblerModule {
+    public static final class AssemblerModule implements java.util.function.Function<String, String> {
+        @Override
         @CobolSource(program = "COBDATFT")
-        public void convert() {
+        public String apply(String codatecnRec) {
+            return codatecnRec;
         }
     }
 

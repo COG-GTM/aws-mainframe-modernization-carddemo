@@ -85,6 +85,9 @@ class CobolTraceabilityRulesTest {
     void assemblerModuleIsAKnownName() {
         assertThatCode(() -> CobolTraceabilityRules.rules().forEach(r -> r.check(of(Fixtures.AssemblerModule.class))))
                 .doesNotThrowAnyException();
+        assertThatCode(() -> CobolTraceabilityRules.publicMethodsAreTraced(List.of("java.util.function.Function"))
+                .check(of(Fixtures.AssemblerModule.class)))
+                .doesNotThrowAnyException();
     }
 
     @Test
