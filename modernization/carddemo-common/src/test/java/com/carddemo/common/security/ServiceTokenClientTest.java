@@ -14,7 +14,7 @@ import java.util.ArrayList;
 import java.util.Base64;
 import java.util.HexFormat;
 import java.util.List;
-import java.util.OptionalLong;
+import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.AfterEach;
@@ -78,11 +78,11 @@ class ServiceTokenClientTest {
     @Test
     void cachesUntilShortlyBeforeExpiryThenRefreshes() {
         ServiceTokenClient client = client();
-        assertThat(client.token("account-service", OptionalLong.empty())).isEqualTo("t1");
+        assertThat(client.token("account-service", Optional.empty())).isEqualTo("t1");
         now.set(now.get().plus(Duration.ofSeconds(260)));
-        assertThat(client.token("account-service", OptionalLong.empty())).isEqualTo("t1");
+        assertThat(client.token("account-service", Optional.empty())).isEqualTo("t1");
         now.set(now.get().plus(Duration.ofSeconds(15)));
-        assertThat(client.token("account-service", OptionalLong.empty())).isEqualTo("t2");
+        assertThat(client.token("account-service", Optional.empty())).isEqualTo("t2");
         assertThat(authorizations.get(0)).isEqualTo("Basic " + Base64.getEncoder()
                 .encodeToString(("batch-service:" + secret).getBytes(StandardCharsets.UTF_8)));
         assertThat(forms.get(0)).contains("grant_type=client_credentials", "audience=account-service")
@@ -92,30 +92,44 @@ class ServiceTokenClientTest {
     @Test
     void batchJobTokensAreCachedPerJobExecutionAndAudience() {
         ServiceTokenClient client = client();
-        assertThat(client.token("account-service", OptionalLong.of(7))).isEqualTo("t1");
-        assertThat(client.token("account-service", OptionalLong.of(7))).isEqualTo("t1");
-        assertThat(client.token("account-service", OptionalLong.of(8))).isEqualTo("t2");
-        assertThat(client.token("card-service", OptionalLong.of(7))).isEqualTo("t3");
-        assertThat(forms.get(0)).contains("identity=BATCH", "job_execution_id=7");
+        assertThat(client.token("account-service", job(7))).isEqualTo("t1");
+        assertThat(client.token("account-service", job(7))).isEqualTo("t1");
+        assertThat(client.token("account-service", job(8))).isEqualTo("t2");
+        assertThat(client.token("card-service", job(7))).isEqualTo("t3");
+        assertThat(forms.get(0)).contains("identity=BATCH", "job_name=INTCALC", "job_execution_id=7");
     }
 
     @Test
     void tokensOfFinishedJobExecutionsAreEvicted() {
         ServiceTokenClient client = client();
         for (long job = 1; job <= 5; job++) {
-            client.token("account-service", OptionalLong.of(job));
+            client.token("account-service", job(job));
         }
         assertThat(client.cachedTokens()).isEqualTo(5);
         now.set(now.get().plus(Duration.ofMinutes(10)));
-        client.token("account-service", OptionalLong.of(6));
+        client.token("account-service", job(6));
         assertThat(client.cachedTokens()).isEqualTo(1);
+    }
+
+    @Test
+    void endedJobExecutionsForgetTheirTokens() {
+        ServiceTokenClient client = client();
+        client.token("account-service", job(7));
+        client.token("account-service", job(8));
+        client.forgetJobExecution(7);
+        assertThat(client.cachedTokens()).isEqualTo(1);
+        assertThat(client.token("account-service", job(7))).isEqualTo("t3");
+    }
+
+    private static Optional<ServiceCallerIdentity.BatchJob> job(long executionId) {
+        return Optional.of(new ServiceCallerIdentity.BatchJob("INTCALC", executionId));
     }
 
     @Test
     void invalidateForcesANewToken() {
         ServiceTokenClient client = client();
-        client.token("account-service", OptionalLong.empty());
-        client.invalidate("account-service", OptionalLong.empty());
-        assertThat(client.token("account-service", OptionalLong.empty())).isEqualTo("t2");
+        client.token("account-service", Optional.empty());
+        client.invalidate("account-service", Optional.empty());
+        assertThat(client.token("account-service", Optional.empty())).isEqualTo("t2");
     }
 }

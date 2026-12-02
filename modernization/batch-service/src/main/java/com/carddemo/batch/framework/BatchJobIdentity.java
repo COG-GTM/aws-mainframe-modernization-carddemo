@@ -2,7 +2,7 @@ package com.carddemo.batch.framework;
 
 import com.carddemo.common.security.ServiceCallerIdentity;
 import com.carddemo.common.traceability.NoCobolSource;
-import java.util.OptionalLong;
+import java.util.Optional;
 import org.springframework.stereotype.Component;
 
 /**
@@ -14,10 +14,10 @@ import org.springframework.stereotype.Component;
 @NoCobolSource(reason = "ADR-0008 / architecture §10: only batch-service job executions get the BATCH identity (L37)")
 public class BatchJobIdentity implements ServiceCallerIdentity {
 
-    private static final ThreadLocal<Long> RUNNING = new ThreadLocal<>();
+    private static final ThreadLocal<BatchJob> RUNNING = new ThreadLocal<>();
 
-    static void enter(long jobExecutionId) {
-        RUNNING.set(jobExecutionId);
+    static void enter(String jobName, long jobExecutionId) {
+        RUNNING.set(new BatchJob(jobName, jobExecutionId));
     }
 
     static void leave() {
@@ -25,8 +25,7 @@ public class BatchJobIdentity implements ServiceCallerIdentity {
     }
 
     @Override
-    public OptionalLong batchJobExecution() {
-        Long id = RUNNING.get();
-        return id == null ? OptionalLong.empty() : OptionalLong.of(id);
+    public Optional<BatchJob> batchJob() {
+        return Optional.ofNullable(RUNNING.get());
     }
 }

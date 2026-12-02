@@ -24,6 +24,9 @@ import org.springframework.test.context.DynamicPropertyRegistry;
  */
 public final class ServiceTokenFixture {
 
+    /** Job name on fixture {@code BATCH} tokens. */
+    public static final String JOB = "TESTJOB";
+
     private static final KeyPair KEYS = generate();
     private static final KeyPair FOREIGN = generate();
     private static final String CLIENT_SECRET = generatedSecret();
@@ -69,11 +72,18 @@ public final class ServiceTokenFixture {
         return forCaller(FOREIGN, audience, caller, Instant.now(), ServiceTokens.MAX_TTL);
     }
 
+    /** {@code BATCH} from batch-service with a job execution id but no job name. */
+    public static String unnamedBatchJob(String audience) {
+        return sign(KEYS, ServiceTokens.TYPE, claims(audience, ServiceTokens.BATCH_CLIENT, Instant.now(), ServiceTokens.MAX_TTL)
+                .claim(ServiceTokens.IDENTITY_CLAIM, ServiceTokens.BATCH)
+                .claim(ServiceTokens.JOB_EXECUTION_CLAIM, 1L).build());
+    }
+
     /** {@code BATCH} claimed by a client other than batch-service (L37). */
     public static String forgedBatch(String audience) {
         return sign(KEYS, ServiceTokens.TYPE, claims(audience, "account-service", Instant.now(), ServiceTokens.MAX_TTL)
                 .claim(ServiceTokens.IDENTITY_CLAIM, ServiceTokens.BATCH)
-                .claim(ServiceTokens.JOB_EXECUTION_CLAIM, 1L).build());
+                .claim(ServiceTokens.JOB_CLAIM, JOB).claim(ServiceTokens.JOB_EXECUTION_CLAIM, 1L).build());
     }
 
     /** An end-user sign-on token shape (ADR-0008: {@code sub}, {@code typ} A/U, {@code tv}), same signing key. */
@@ -91,7 +101,7 @@ public final class ServiceTokenFixture {
         JWTClaimsSet.Builder claims = claims(audience, batch ? ServiceTokens.BATCH_CLIENT : caller, issuedAt, ttl)
                 .claim(ServiceTokens.IDENTITY_CLAIM, caller);
         if (batch) {
-            claims.claim(ServiceTokens.JOB_EXECUTION_CLAIM, 1L);
+            claims.claim(ServiceTokens.JOB_CLAIM, JOB).claim(ServiceTokens.JOB_EXECUTION_CLAIM, 1L);
         }
         return sign(keys, ServiceTokens.TYPE, claims.build());
     }

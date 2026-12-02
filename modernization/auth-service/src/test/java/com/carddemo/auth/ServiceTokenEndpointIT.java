@@ -82,7 +82,7 @@ class ServiceTokenEndpointIT {
                 "grant_type=client_credentials&audience=account-service");
         assertThat(response.statusCode()).as(response.body()).isEqualTo(200);
         assertThat(verify("account-service", response))
-                .isEqualTo(new ServicePrincipal("card-service", "card-service", null));
+                .isEqualTo(new ServicePrincipal("card-service", "card-service", null, null));
     }
 
     @Test
@@ -96,22 +96,33 @@ class ServiceTokenEndpointIT {
     @Test
     void batchJobExecutionGetsTheBatchIdentity() throws Exception {
         HttpResponse<String> response = token("batch-service", BATCH_SECRET,
-                "grant_type=client_credentials&audience=account-service&identity=BATCH&job_execution_id=42");
+                "grant_type=client_credentials&audience=account-service&identity=BATCH&job_name=INTCALC&job_execution_id=42");
         assertThat(response.statusCode()).as(response.body()).isEqualTo(200);
         assertThat(verify("account-service", response))
-                .isEqualTo(new ServicePrincipal("batch-service", "BATCH", 42L));
+                .isEqualTo(new ServicePrincipal("batch-service", "BATCH", "INTCALC", 42L));
     }
 
     @Test
     void batchIdentityNeedsAJobExecution() throws Exception {
         assertError(token("batch-service", BATCH_SECRET,
                 "grant_type=client_credentials&audience=account-service&identity=BATCH"), 400, "VALIDATION");
+        assertError(token("batch-service", BATCH_SECRET,
+                "grant_type=client_credentials&audience=account-service&identity=BATCH&job_execution_id=1"),
+                400, "VALIDATION");
+        assertError(token("batch-service", BATCH_SECRET,
+                "grant_type=client_credentials&audience=account-service&identity=BATCH&job_name=INTCALC"),
+                400, "VALIDATION");
+        assertError(token("batch-service", BATCH_SECRET,
+                "grant_type=client_credentials&audience=account-service&identity=BATCH&job_name=a%20b&job_execution_id=1"),
+                400, "VALIDATION");
+        assertError(token("batch-service", BATCH_SECRET,
+                "grant_type=client_credentials&audience=account-service&job_name=INTCALC"), 400, "VALIDATION");
     }
 
     @Test
     void onlyBatchServiceMayAskForBatch() throws Exception {
         assertError(token("card-service", CARD_SECRET,
-                "grant_type=client_credentials&audience=account-service&identity=BATCH&job_execution_id=1"),
+                "grant_type=client_credentials&audience=account-service&identity=BATCH&job_name=INTCALC&job_execution_id=1"),
                 403, "NOTAUTH");
     }
 

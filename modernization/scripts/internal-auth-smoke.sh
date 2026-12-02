@@ -49,7 +49,7 @@ expect "service token, right audience (passes auth, no such endpoint)" 404 \
 expect "service token, wrong audience on card-service" 401 \
   "$(status "$(bearer "$account_token")" "$card/internal/v1/smoke")"
 expect "service token on /api/v1" 401 "$(status "$(bearer "$account_token")" "$account/api/v1/smoke")"
-batch_token="$(token account-service "identity=BATCH&job_execution_id=1")"
+batch_token="$(token account-service "identity=BATCH&job_name=SMOKE&job_execution_id=1")"
 expect "BATCH token for a job execution" 404 \
   "$(status "$(bearer "$batch_token")" "$account/internal/v1/smoke")"
 # INTCALC's endpoint: BATCH only. An empty body is rejected by validation (400) once auth passes; nothing is applied.

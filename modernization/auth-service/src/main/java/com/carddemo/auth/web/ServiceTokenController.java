@@ -41,6 +41,7 @@ public class ServiceTokenController {
             @RequestParam(name = "grant_type", required = false) String grantType,
             @RequestParam(name = "audience", required = false) String audience,
             @RequestParam(name = "identity", required = false) String identity,
+            @RequestParam(name = "job_name", required = false) String jobName,
             @RequestParam(name = "job_execution_id", required = false) Long jobExecutionId) {
         String[] client = basic(authorization);
         if (client == null || !issuer.authenticate(client[0], client[1])) {
@@ -49,7 +50,7 @@ public class ServiceTokenController {
         if (!"client_credentials".equals(grantType)) {
             throw new CicsRespException(CicsResp.VALIDATION, "grant_type must be client_credentials", null, null);
         }
-        ServiceTokenIssuer.Issued issued = issuer.issue(client[0], audience, identity, jobExecutionId);
+        ServiceTokenIssuer.Issued issued = issuer.issue(client[0], audience, identity, jobName, jobExecutionId);
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("access_token", issued.token());
         body.put("token_type", "Bearer");

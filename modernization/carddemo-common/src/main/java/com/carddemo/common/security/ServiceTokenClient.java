@@ -6,7 +6,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Map;
-import java.util.OptionalLong;
+import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
@@ -24,7 +24,7 @@ public class ServiceTokenClient {
     static final Duration REFRESH_MARGIN = Duration.ofSeconds(30);
 
     @NoCobolSource(reason = "ADR-0008 / architecture §10: token cache key")
-    private record Key(String audience, Long jobExecution) {
+    private record Key(String audience, ServiceCallerIdentity.BatchJob job) {
     }
 
     @NoCobolSource(reason = "ADR-0008 / architecture §10: cached service token")
@@ -67,9 +67,9 @@ public class ServiceTokenClient {
         return clientId;
     }
 
-    /** A valid token for {@code audience}; a {@code BATCH} token when {@code jobExecution} is present. */
-    public String token(String audience, OptionalLong jobExecution) {
-        Key key = new Key(audience, jobExecution.isPresent() ? jobExecution.getAsLong() : null);
+    /** A valid token for {@code audience}; a {@code BATCH} token when {@code job} is present. */
+    public String token(String audience, Optional<ServiceCallerIdentity.BatchJob> job) {
+        Key key = new Key(audience, job.orElse(null));
         Cached cached = cache.get(key);
         if (cached == null || !clock.instant().isBefore(cached.refreshAt())) {
             cached = fetch(key);
@@ -85,17 +85,23 @@ public class ServiceTokenClient {
         return cache.size();
     }
 
-    public void invalidate(String audience, OptionalLong jobExecution) {
-        cache.remove(new Key(audience, jobExecution.isPresent() ? jobExecution.getAsLong() : null));
+    public void invalidate(String audience, Optional<ServiceCallerIdentity.BatchJob> job) {
+        cache.remove(new Key(audience, job.orElse(null)));
+    }
+
+    /** A {@code BATCH} token is cached no longer than its job execution runs. */
+    public void forgetJobExecution(long jobExecutionId) {
+        cache.keySet().removeIf(k -> k.job() != null && k.job().executionId() == jobExecutionId);
     }
 
     private Cached fetch(Key key) {
         MultiValueMap<String, String> form = new LinkedMultiValueMap<>();
         form.add("grant_type", "client_credentials");
         form.add("audience", key.audience());
-        if (key.jobExecution() != null) {
+        if (key.job() != null) {
             form.add("identity", ServiceTokens.BATCH);
-            form.add("job_execution_id", key.jobExecution().toString());
+            form.add("job_name", key.job().name());
+            form.add("job_execution_id", Long.toString(key.job().executionId()));
         }
         Instant requested = clock.instant();
         Map<?, ?> body = http.post()

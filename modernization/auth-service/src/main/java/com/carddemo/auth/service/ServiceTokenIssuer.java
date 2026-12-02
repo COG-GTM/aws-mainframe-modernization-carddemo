@@ -82,9 +82,9 @@ public class ServiceTokenIssuer {
 
     /**
      * Issues a token for an authenticated client. {@code identity} is null (the client id) or {@code BATCH}, which
-     * needs the batch-service client and a positive job execution id.
+     * needs the batch-service client and a named job execution with a positive id.
      */
-    public Issued issue(String clientId, String audience, String identity, Long jobExecutionId) {
+    public Issued issue(String clientId, String audience, String identity, String jobName, Long jobExecutionId) {
         if (audience == null || !ServiceTokens.SERVICES.contains(audience)) {
             throw new CicsRespException(CicsResp.VALIDATION, "Unknown audience", null, null);
         }
@@ -95,11 +95,13 @@ public class ServiceTokenIssuer {
         if (batch && !ServiceTokens.BATCH_CLIENT.equals(clientId)) {
             throw new CicsRespException(CicsResp.NOTAUTH, "Only batch-service job executions get the BATCH identity", null, null);
         }
-        if (batch && (jobExecutionId == null || jobExecutionId <= 0)) {
-            throw new CicsRespException(CicsResp.VALIDATION, "job_execution_id is required for the BATCH identity", null, null);
+        if (batch && (jobExecutionId == null || jobExecutionId <= 0 || !ServiceTokens.isJobName(jobName))) {
+            throw new CicsRespException(CicsResp.VALIDATION,
+                    "job_name and job_execution_id are required for the BATCH identity", null, null);
         }
-        if (!batch && jobExecutionId != null) {
-            throw new CicsRespException(CicsResp.VALIDATION, "job_execution_id is only allowed with the BATCH identity", null, null);
+        if (!batch && (jobExecutionId != null || jobName != null)) {
+            throw new CicsRespException(CicsResp.VALIDATION,
+                    "job_name and job_execution_id are only allowed with the BATCH identity", null, null);
         }
         Instant now = clock.instant();
         JwtClaimsSet.Builder claims = JwtClaimsSet.builder()
@@ -112,7 +114,7 @@ public class ServiceTokenIssuer {
                 .id(UUID.randomUUID().toString())
                 .claim(ServiceTokens.IDENTITY_CLAIM, batch ? ServiceTokens.BATCH : clientId);
         if (batch) {
-            claims.claim(ServiceTokens.JOB_EXECUTION_CLAIM, jobExecutionId);
+            claims.claim(ServiceTokens.JOB_CLAIM, jobName).claim(ServiceTokens.JOB_EXECUTION_CLAIM, jobExecutionId);
         }
         JwsHeader header = JwsHeader.with(SignatureAlgorithm.RS256).type(ServiceTokens.TYPE).keyId(keyId).build();
         String token = encoder.encode(JwtEncoderParameters.from(header, claims.build())).getTokenValue();

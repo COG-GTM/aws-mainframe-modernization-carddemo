@@ -61,7 +61,7 @@ public class ServiceTokenVerifier {
         }
         Object jex = jwt.getClaims().get(ServiceTokens.JOB_EXECUTION_CLAIM);
         return new ServicePrincipal(jwt.getSubject(), jwt.getClaimAsString(ServiceTokens.IDENTITY_CLAIM),
-                jex instanceof Number n ? n.longValue() : null);
+                jwt.getClaimAsString(ServiceTokens.JOB_CLAIM), jex instanceof Number n ? n.longValue() : null);
     }
 
     private static Consumer<ConfigurableJWTProcessor<SecurityContext>> serviceType() {
@@ -80,18 +80,20 @@ public class ServiceTokenVerifier {
                 check(ServiceTokens.IDENTITY_CLAIM, ServiceTokenVerifier::identityAllowed)));
     }
 
-    /** {@code BATCH} only with the batch-service client and a job execution id; otherwise identity is the client id. */
+    /** {@code BATCH} only with the batch-service client and a named job execution; otherwise the client id, no job. */
     private static boolean identityAllowed(Jwt jwt) {
         String identity = jwt.getClaimAsString(ServiceTokens.IDENTITY_CLAIM);
         String client = jwt.getSubject();
         if (identity == null || client == null || !ServiceTokens.SERVICES.contains(client)) {
             return false;
         }
-        boolean hasJob = jwt.getClaims().get(ServiceTokens.JOB_EXECUTION_CLAIM) instanceof Number;
+        Object job = jwt.getClaims().get(ServiceTokens.JOB_CLAIM);
+        Object execution = jwt.getClaims().get(ServiceTokens.JOB_EXECUTION_CLAIM);
         if (ServiceTokens.BATCH.equals(identity)) {
-            return ServiceTokens.BATCH_CLIENT.equals(client) && hasJob;
+            return ServiceTokens.BATCH_CLIENT.equals(client) && job instanceof String name
+                    && ServiceTokens.isJobName(name) && execution instanceof Number;
         }
-        return identity.equals(client) && !hasJob;
+        return identity.equals(client) && job == null && execution == null;
     }
 
     private static OAuth2TokenValidator<Jwt> check(String claim, java.util.function.Predicate<Jwt> test) {

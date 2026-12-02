@@ -16,8 +16,9 @@ public final class ServiceTokens {
     public static final String ISSUER = "carddemo-auth-service";
     /** Caller identity: the calling service's client id, or {@link #BATCH} for a batch-service job execution. */
     public static final String IDENTITY_CLAIM = "idn";
-    /** Spring Batch job execution id; present only on {@link #BATCH} tokens (L37). */
-    public static final String JOB_EXECUTION_CLAIM = "jex";
+    /** Spring Batch job name and execution id; present only on {@link #BATCH} tokens (L37), logged by receivers. */
+    public static final String JOB_CLAIM = "job";
+    public static final String JOB_EXECUTION_CLAIM = "jobExecutionId";
     public static final String BATCH = "BATCH";
     public static final String BATCH_CLIENT = "batch-service";
     public static final String INTERNAL_PREFIX = "/internal/v1/";
@@ -26,6 +27,10 @@ public final class ServiceTokens {
             List.of("auth-service", "account-service", "card-service", "transaction-service", BATCH_CLIENT);
 
     private ServiceTokens() {
+    }
+
+    public static boolean isJobName(String name) {
+        return name != null && name.matches("[A-Za-z0-9_.-]{1,64}");
     }
 
     public static boolean isInternalPath(String path) {

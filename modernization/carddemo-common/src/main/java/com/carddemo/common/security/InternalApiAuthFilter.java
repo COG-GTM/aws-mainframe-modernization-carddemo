@@ -51,7 +51,11 @@ public class InternalApiAuthFilter extends OncePerRequestFilter {
                 return;
             }
             try {
-                request.setAttribute(ServicePrincipal.REQUEST_ATTRIBUTE, verifier.verify(bearer));
+                ServicePrincipal caller = verifier.verify(bearer);
+                request.setAttribute(ServicePrincipal.REQUEST_ATTRIBUTE, caller);
+                log.info("Internal call {} {} from {} as {}{}", request.getMethod(), printable(request.getRequestURI()),
+                        caller.clientId(), caller.identity(), caller.jobExecutionId() == null ? ""
+                                : " job=" + caller.jobName() + " jobExecutionId=" + caller.jobExecutionId());
             } catch (ServiceTokenException e) {
                 log.warn("Rejected service token on {} {}: {}", request.getMethod(), printable(request.getRequestURI()),
                         printable(e.getCause() != null ? e.getCause().getMessage() : e.getMessage()));

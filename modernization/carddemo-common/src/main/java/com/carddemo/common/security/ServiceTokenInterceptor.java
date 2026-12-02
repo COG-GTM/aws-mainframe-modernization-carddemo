@@ -2,7 +2,7 @@ package com.carddemo.common.security;
 
 import com.carddemo.common.traceability.NoCobolSource;
 import java.io.IOException;
-import java.util.OptionalLong;
+import java.util.Optional;
 import org.springframework.http.HttpRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.client.ClientHttpRequestExecution;
@@ -29,7 +29,7 @@ public class ServiceTokenInterceptor implements ClientHttpRequestInterceptor {
     @Override
     public ClientHttpResponse intercept(HttpRequest request, byte[] body, ClientHttpRequestExecution execution)
             throws IOException {
-        OptionalLong job = identity.batchJobExecution();
+        Optional<ServiceCallerIdentity.BatchJob> job = identity.batchJob();
         request.getHeaders().setBearerAuth(tokens.token(audience, job));
         ClientHttpResponse response = execution.execute(request, body);
         if (response.getStatusCode().value() != HttpStatus.UNAUTHORIZED.value()) {

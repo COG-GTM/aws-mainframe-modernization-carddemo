@@ -10,8 +10,11 @@ import java.math.BigDecimal;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -23,6 +26,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 /** CBACT04C 1050-UPDATE-ACCOUNT through {@code POST /internal/v1/interest-cycles}, one cycle per account and month. */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@ExtendWith(OutputCaptureExtension.class)
 class InterestCycleIT {
 
     @DynamicPropertySource
@@ -116,7 +120,8 @@ class InterestCycleIT {
         String audience = "account-service";
         for (String token : new String[] {null, ServiceTokenFixture.expired(audience, "BATCH"),
                 ServiceTokenFixture.valid("card-service", "BATCH"), ServiceTokenFixture.foreignKey(audience, "BATCH"),
-                ServiceTokenFixture.forgedBatch(audience), ServiceTokenFixture.endUser(audience)}) {
+                ServiceTokenFixture.forgedBatch(audience), ServiceTokenFixture.unnamedBatchJob(audience),
+                ServiceTokenFixture.endUser(audience)}) {
             Reply r = post(token, 1L, "2022071800", "2.42");
             assertThat(r.status()).isEqualTo(401);
             assertThat(r.body().path("code").asString()).isEqualTo("NOTAUTH");
@@ -127,6 +132,13 @@ class InterestCycleIT {
         }
         assertThat(jdbc.queryForObject("select count(*) from interest_cycles", Long.class)).isZero();
         assertThat(accounts.findById(1L).orElseThrow().getCurrBal()).isEqualByComparingTo("194.00");
+    }
+
+    @Test
+    void eachInternalCallIsLoggedWithItsJob(CapturedOutput output) {
+        post(1L, "2022071800", "0");
+        assertThat(output).contains("Internal call POST /internal/v1/interest-cycles from batch-service as BATCH job="
+                + ServiceTokenFixture.JOB + " jobExecutionId=1");
     }
 
     @Test

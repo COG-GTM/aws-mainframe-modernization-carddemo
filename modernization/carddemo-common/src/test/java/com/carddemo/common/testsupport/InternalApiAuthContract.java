@@ -82,6 +82,7 @@ public final class InternalApiAuthContract {
             rejected(report, port, endpoint, path, "wrong-audience", ServiceTokenFixture.valid(other, caller));
             rejected(report, port, endpoint, path, "end-user-jwt", ServiceTokenFixture.endUser(audience));
             rejected(report, port, endpoint, path, "forged-BATCH", ServiceTokenFixture.forgedBatch(audience));
+            rejected(report, port, endpoint, path, "unnamed-BATCH-job", ServiceTokenFixture.unnamedBatchJob(audience));
             if (endpoint.callers().isEmpty()) {
                 int status = send(port, endpoint.method(), path, ServiceTokenFixture.valid(audience, audience)).statusCode();
                 assertThat(status).as("valid token on unmapped %s", path).isEqualTo(404);
