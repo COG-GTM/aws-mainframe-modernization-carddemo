@@ -42,6 +42,19 @@ class SourceFormsTest {
     }
 
     @Test
+    void loadedContentIsNeverADefaultSoANewRecordDoesNotTakeIt() {
+        Map<String, Map<String, String>> observed = new LinkedHashMap<>();
+        observed.put("1", Map.of("F", "=PAD"));
+        observed.put("2", Map.of("F", "=PAD"));
+
+        SourceForms forms = new SourceForms(SourceForms.compress(observed));
+
+        assertThat(forms.form("1", "F")).isEqualTo("=PAD");
+        assertThat(forms.form("2", "F")).isEqualTo("=PAD");
+        assertThat(forms.form("3", "F")).isEqualTo(SourceForms.ENCODED);
+    }
+
+    @Test
     void formBytesAreTheFieldsBytesInTheCodePage() {
         assertThat(SourceForms.bytes(SourceForms.SPACES, 3, CodePage.EBCDIC)).containsOnly(0x40);
         assertThat(SourceForms.bytes(SourceForms.ZEROS, 3, CodePage.EBCDIC)).containsOnly(0xF0);
