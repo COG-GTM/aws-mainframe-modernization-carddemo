@@ -43,6 +43,8 @@ public final class DataLoaderCli {
                                       otherwise <SERVICE>_DB_PASSWORD, e.g. ACCOUNT_DB_PASSWORD
               --replace               clear every target table children-first, then load
               --sample-users          also load USRSEC into auth.users (local only: well-known demo passwords)
+              --unload=DIR            unload instead (s3.4): write each loaded dataset back to DIR/<EBCDIC|ASCII>/<file>
+                                      in --source's layout and compare it byte for byte with the source (g-roundtrip)
             Each schema is written as its own role, carddemo_<service> (override with <SERVICE>_DB_USER).
             """;
 
@@ -60,6 +62,7 @@ public final class DataLoaderCli {
         Path secrets = null;
         boolean replace = false;
         boolean sampleUsers = false;
+        Path unloadDir = null;
         try {
             for (String arg : args) {
                 String value = arg.contains("=") ? arg.substring(arg.indexOf('=') + 1) : null;
@@ -78,6 +81,7 @@ public final class DataLoaderCli {
                     case "--secrets-dir" -> secrets = Path.of(value);
                     case "--replace" -> replace = true;
                     case "--sample-users" -> sampleUsers = true;
+                    case "--unload" -> unloadDir = Path.of(value);
                     case "--help", "-h" -> {
                         out.print(USAGE_TEXT);
                         return OK;
@@ -87,6 +91,9 @@ public final class DataLoaderCli {
             }
             if (sampleUsers && format == SourceFormat.ASCII) {
                 throw new IllegalArgumentException("--sample-users needs --source=EBCDIC (USRSEC has no ASCII copy)");
+            }
+            if (unloadDir != null && replace) {
+                throw new IllegalArgumentException("--replace does not apply to --unload");
             }
             if (dataDir == null) {
                 dataDir = findDataDir(Path.of("").toAbsolutePath());
@@ -100,6 +107,9 @@ public final class DataLoaderCli {
         Path secretsDir = secrets;
         DataLoader.Connections connections = schema -> DriverManager.getConnection(jdbcUrl,
                 userFor(schema, env), passwordFor(schema, env, secretsDir));
+        if (unloadDir != null) {
+            return unload(new DataUnloader.Options(dataDir, format, sampleUsers, unloadDir), connections, out, err);
+        }
         DataLoader.Options options = new DataLoader.Options(dataDir, format, replace, sampleUsers);
         try {
             List<DatasetReport> reports = new DataLoader(options, connections).run();
@@ -112,6 +122,31 @@ public final class DataLoaderCli {
             return LOAD_FAILED;
         } catch (UncheckedIOException e) {
             err.println("data-loader: load stopped, nothing committed: " + e.getMessage());
+            return LOAD_FAILED;
+        }
+    }
+
+    /** {@code --unload}: writes the files, then compares each with its source; 8 if any byte differs. */
+    @CobolSource(program = "TRANBKP")
+    static int unload(DataUnloader.Options options, DataLoader.Connections connections, PrintStream out,
+                      PrintStream err) {
+        try {
+            List<RoundTripCheck.Result> results = new java.util.ArrayList<>();
+            java.util.Map<String, com.carddemo.common.cobol.record.RecordLayout> layouts = new java.util.TreeMap<>();
+            for (DataUnloader.Unloaded u : new DataUnloader(options, connections).run()) {
+                Path source = options.dataDir().resolve(u.file());
+                byte[] sourceBytes = Files.isRegularFile(source) ? Files.readAllBytes(source) : new byte[0];
+                results.add(RoundTripCheck.compare(u.dataset(), DataLoader.codec(u.dataset(), options.dataDir(),
+                        options.format(), layouts), options.format(), u.file(), sourceBytes, u.bytes()));
+            }
+            RoundTripCheck.print(results, options.format(), out);
+            out.printf("unloaded to %s%n", options.outDir().resolve(options.format().directory()));
+            return RoundTripCheck.allOk(results) ? OK : MISMATCH;
+        } catch (LoadException | UncheckedIOException e) {
+            err.println("data-loader: unload stopped: " + ReconciliationReport.mask(e.getMessage()));
+            return LOAD_FAILED;
+        } catch (IOException e) {
+            err.println("data-loader: unload stopped: " + e.getMessage());
             return LOAD_FAILED;
         }
     }

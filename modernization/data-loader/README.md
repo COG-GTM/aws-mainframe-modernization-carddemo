@@ -1,4 +1,4 @@
-# data-loader (plan step s3.3)
+# data-loader (plan steps s3.3 and s3.4)
 
 Loads the sample datasets of `app/data` into the service schemas over JDBC and prints a reconciliation report
 (`g-load`). It replaces the IDCAMS REPRO steps of ACCTFILE, CARDFILE, CUSTFILE, XREFFILE, TCATBALF, DISCGRP,
@@ -27,6 +27,7 @@ rm -rf "$secrets"
 | `--jdbc-url=URL` | Default `$CARDDEMO_DB_URL` or `jdbc:postgresql://localhost:5432/carddemo`. |
 | `--secrets-dir=PATH` | Reads `<PATH>/<service>/spring.datasource.password`; otherwise `<SERVICE>_DB_PASSWORD`. |
 | `--replace` | Clears every table and work dataset the run writes, children first, then loads (idempotent). Any run that writes the transaction schema also empties `transaction.transactions`, ASCII included, as TRANFILE's seed does, so posted transactions never outlive the balances they were posted against. |
+| `--unload=DIR` | Unloads instead (s3.4, see below): writes each dataset back to `DIR/<EBCDIC\|ASCII>/<source file name>` and compares it with the source. |
 | `--sample-users` | Also loads USRSEC into `auth.users` (local only: the demo users have well-known passwords). EBCDIC only: USRSEC has no ASCII copy. |
 
 Each schema is written as its own role `carddemo_<service>` (override with `<SERVICE>_DB_USER`), so the loader needs no
@@ -59,3 +60,42 @@ failed reconciliation read, in which case rerun with `--replace`), 16 usage erro
 3. Rows are read back with SQL and compared with the source file: record count, key set, and control totals (every
    money column: balances, credit limits, cycle totals, category balances, interest rates; DALYTRAN and export
    transaction amounts). Raw work datasets are also compared byte for byte (SHA-256).
+
+## Unload and g-roundtrip
+
+`--unload=DIR` is the reverse of the load (s3.4, the IDCAMS REPRO KSDS-to-sequential of TRANBKP STEP05R): every
+dataset the same options would load is written back in its copybook's layout, EBCDIC fixed-length or ASCII line
+sequential, read as the same per-schema roles.
+
+```bash
+java -jar data-loader/target/data-loader.jar --source=EBCDIC --sample-users --secrets-dir="$secrets" --unload=/tmp/unload
+java -jar data-loader/target/data-loader.jar --source=ASCII --secrets-dir="$secrets" --unload=/tmp/unload
+```
+
+- Table rows are written in key order (text keys are `COLLATE "C"`, so byte order as in the KSDS) through the shared
+  `RecordCodec`; ACCDATA from `account.accounts`; DALYTRAN.PS.INIT as its LOW-VALUES placeholder while
+  `transaction.transactions` is empty, its rows once it is not; DALYTRAN.PS from the staged POSTTRAN input and
+  EXPORT.DATA from the work dataset, both raw, in record order.
+- What a column cannot give back (blank, zero or LOW-VALUES loaded as NULL or 0, FILLER, a negative zero, ASCII line
+  length and CR LF / LF) comes from the forms the loader recorded in `<schema>.load_source_form`
+  (`docs/migration/copybook-to-schema.md` §3).
+- Each file is then compared with the source byte for byte (`g-roundtrip`). Only the fields of
+  [`reviewed-byte-exceptions.tsv`](src/main/resources/com/carddemo/dataloader/reviewed-byte-exceptions.tsv) may
+  differ, and only by holding their unloaded value; the s4.2 golden-set harness reads the same list
+  (`ReviewedException.all()`):
+
+| Dataset | Field | Unloads as | Why |
+|---|---|---|---|
+| CARDDATA | `CARD-CVV-CD` | `000` | d-cvv-storage = drop-cvv: the CVV is not stored |
+| EXPORT.DATA | `EXP-CARD-CVV-CD` | `000` (COMP zero) | d-cvv-storage = drop-cvv: zeroed on load |
+| USRSEC | `SEC-USR-PWD` | spaces | Only the BCrypt hash is stored (rule P, ADR-0008) |
+
+Output, the sample data (`DataUnloaderIT`, run by CI's `mvn -B verify` for both code pages):
+
+```text
+g-roundtrip OK: 13 datasets, every byte identical outside the reviewed exceptions [CARD-CVV-CD, EXP-CARD-CVV-CD, SEC-USR-PWD]
+g-roundtrip OK: 9 datasets, every byte identical outside the reviewed exceptions [CARD-CVV-CD]
+```
+
+Exit codes: 0 every file round-trips, 8 a byte differs outside the reviewed exceptions (the report names the record,
+byte and field, never the data), 12 unload stopped, 16 usage error.

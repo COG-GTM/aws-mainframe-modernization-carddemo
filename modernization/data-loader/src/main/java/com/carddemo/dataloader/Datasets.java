@@ -5,6 +5,7 @@ import static com.carddemo.dataloader.Column.Rule.MONEY;
 import static com.carddemo.dataloader.Column.Rule.NUMBER;
 import static com.carddemo.dataloader.Column.Rule.PASSWORD;
 import static com.carddemo.dataloader.Column.Rule.TEXT;
+import static com.carddemo.dataloader.Column.Rule.TIMESTAMP;
 import static com.carddemo.dataloader.Column.key;
 import static com.carddemo.dataloader.Column.of;
 
@@ -83,7 +84,19 @@ public final class Datasets {
             of("active_status", "CARD-ACTIVE-STATUS", TEXT)), Map.of());
 
     public static final Table TRANSACTIONS = new Table("transaction", "transactions", List.of(
-            key("tran_id", "TRAN-ID", TEXT)), Map.of());
+            key("tran_id", "TRAN-ID", TEXT),
+            of("type_cd", "TRAN-TYPE-CD", TEXT),
+            of("cat_cd", "TRAN-CAT-CD", NUMBER),
+            of("source", "TRAN-SOURCE", TEXT),
+            of("description", "TRAN-DESC", TEXT),
+            of("amt", "TRAN-AMT", MONEY),
+            of("merchant_id", "TRAN-MERCHANT-ID", NUMBER),
+            of("merchant_name", "TRAN-MERCHANT-NAME", TEXT),
+            of("merchant_city", "TRAN-MERCHANT-CITY", TEXT),
+            of("merchant_zip", "TRAN-MERCHANT-ZIP", TEXT),
+            of("card_num", "TRAN-CARD-NUM", TEXT),
+            of("orig_ts", "TRAN-ORIG-TS", TIMESTAMP),
+            of("proc_ts", "TRAN-PROC-TS", TIMESTAMP)), Map.of());
 
     public static final Table TRAN_CAT_BALANCES = new Table("transaction", "tran_cat_balances", List.of(
             key("acct_id", "TRANCAT-ACCT-ID", NUMBER),

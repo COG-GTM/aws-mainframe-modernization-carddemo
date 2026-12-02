@@ -299,3 +299,17 @@ Primary key `(job_instance_id, record_seq)`, FK to the rejected `dalytran_input`
 | `batch.dataset_generation` | GDG generation catalog (s4.1) |
 | `batch.dataset_generation_use` | GDG (0)/(-n) references resolved per job instance (s4.1) |
 | `batch.work_dataset_record` | TRXFL and EXPORT.DATA work datasets kept as raw records (s4.1, architecture.md §5.1) |
+| `account.load_source_form` | Source forms the account columns cannot hold, for the s3.4 unloader (below) |
+| `auth.load_source_form` | Source forms the auth columns cannot hold, for the s3.4 unloader (below) |
+| `batch.load_source_form` | Source forms the batch columns cannot hold, for the s3.4 unloader (below) |
+| `card.load_source_form` | Source forms the card columns cannot hold, for the s3.4 unloader (below) |
+| `transaction.load_source_form` | Source forms the transaction columns cannot hold, for the s3.4 unloader (below) |
+
+Rules T, N, M and D load blank, zero and LOW-VALUES fields as NULL or 0, and FILLER has no column, so the loader
+(s3.4) records in each schema's `load_source_form` the form it saw wherever a column cannot give the bytes back:
+`SPACES`, `LOW-VALUES`, `ZEROS`, `=<text>` / `X<hex>` for any other content, per dataset (`record_key = '*'`, the
+commonest form) with per-record overrides, plus the ASCII line length and terminator and TRANFILE's placeholder count.
+The unloader ([`DataUnloader`](../../modernization/data-loader/README.md#unload-and-g-roundtrip)) writes the columns
+through RecordCodec, then these forms. A field whose stored value cannot give its bytes back and has no form (a
+non-zero number in another sign or zone form) stops the load. The only fields that do not round-trip are listed in
+[`reviewed-byte-exceptions.tsv`](../../modernization/data-loader/src/main/resources/com/carddemo/dataloader/reviewed-byte-exceptions.tsv).
