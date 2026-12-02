@@ -19,6 +19,17 @@ public final class Fixtures {
         }
     }
 
+    @CobolSource(program = "COBDATFT")
+    public static final class AssemblerModule {
+        @CobolSource(program = "COBDATFT")
+        public void convert() {
+        }
+    }
+
+    @CobolSource(program = "COBDATFT", paragraph = "VALIDIN1")
+    public static final class AssemblerParagraph {
+    }
+
     public static final class Untraced {
     }
 

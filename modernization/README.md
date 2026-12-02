@@ -5,7 +5,7 @@ and [`docs/adr/`](../docs/adr/README.md).
 
 | Module | Schema / port | Owns (ADR-0004) |
 |---|---|---|
-| `carddemo-common` | — | `@CobolSource` traceability, error envelope (`CicsResp`), keyset paging, COBOL value helpers; test-jar with the ArchUnit rules and the Testcontainers PostgreSQL helper |
+| `carddemo-common` | — | `@CobolSource` traceability, error envelope (`CicsResp`), keyset paging, COBOL value helpers, copybook-driven record codec (zoned, COMP-3, COMP, REDEFINES, OCCURS; cp037 and ASCII), CSUTLDTC and COBDATFT date utilities; test-jar with the ArchUnit rules and the Testcontainers PostgreSQL helper |
 | `auth-service` | `auth` / 8081 | USRSEC |
 | `account-service` | `account` / 8082 | CUSTDATA, ACCTDATA, CARDXREF |
 | `card-service` | `card` / 8083 | CARDDATA |

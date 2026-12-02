@@ -11,7 +11,7 @@
 
   <artifactId>carddemo-common</artifactId>
   <name>CardDemo common</name>
-  <description>@CobolSource traceability, error envelope, keyset paging and COBOL value helpers shared by every service.</description>
+  <description>@CobolSource traceability, error envelope, keyset paging, COBOL data types (record codec, decimals, dates) shared by every service.</description>
 
   <dependencies>
     <dependency>
