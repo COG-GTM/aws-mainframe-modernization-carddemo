@@ -13,6 +13,7 @@ import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
@@ -20,12 +21,12 @@ import org.springframework.stereotype.Component;
 /**
  * The cron trigger of {@code NIGHTLY} ({@code carddemo.batch.schedule.nightly.cron}, off by default; the CLI trigger is
  * {@code --job=NIGHTLY}). It starts the cycle of today's date for the latest DALYTRAN staging not yet posted, named
- * explicitly as POSTTRAN's {@code DALYTRAN-INSTANCE}, TRANREPT's report window from the first of the month to that
- * date, and the cycle's input DDs from
+ * explicitly as POSTTRAN's {@code DALYTRAN-INSTANCE}, and the cycle's input DDs from
  * {@code carddemo.batch.schedule.nightly.inputs} (cardxref.txt, custdata.txt, trantype.txt, trancatg.txt,
- * discgrp.txt). It never reruns a failed cycle: an operator does, and until then NIGHTLY refuses new cycles.
+ * discgrp.txt). It is off in a one-shot {@code --job=} process. It never reruns a failed cycle: an operator does, and until then NIGHTLY refuses new cycles.
  */
 @Component
+@ConditionalOnWebApplication
 @CobolSource(program = "CLOSEFIL", note = "CardDemo.ca7 SCHID 030 / CardDemo.controlm daily folder: the cycle's start")
 public class NightlyCycleScheduler {
 
