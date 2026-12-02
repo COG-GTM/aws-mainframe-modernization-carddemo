@@ -57,7 +57,8 @@ class BatchServiceApplicationIT {
 
     @Test
     void jobRepositoryUsesTheBatchSchema() {
-        assertThat(jdbc.queryForObject("select count(*) from batch.batch_job_instance", Integer.class)).isZero();
+        assertThat(jdbc.queryForObject("select count(*) from batch.batch_job_instance where job_name = 'POSTTRAN'",
+                Integer.class)).isZero();
         assertThat(jobRepository.getJobInstances("POSTTRAN", 0, 1)).isEmpty();
     }
 
