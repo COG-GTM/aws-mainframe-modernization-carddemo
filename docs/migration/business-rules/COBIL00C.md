@@ -35,6 +35,8 @@ Card number comes from the account-id alternate index CXACAIX (`CXACAIX `, L42).
 | CLEAR-CURRENT-SCREEN | Clear and resend. | - | L552-555 |
 | INITIALIZE-ALL-FIELDS | Account id, balance, confirm and message to spaces. | - | L560-566 |
 
+- **Port decision (plan step s5.4):** the port deliberately does not reproduce the zero-balance-on-failed-write defect above. The payment WRITE and the account balance update run in one DB transaction, so a failed WRITE leaves the balance unchanged. Parity tests must expect this difference.
+
 ## Residual risks (keep for parity)
 
 - **Truncation:** TRAN-AMT is `S9(09)V99`; a balance of 1,000,000,000.00 or more loses its high-order digit in the MOVE (L224), and the COMPUTE (L234) then leaves that amount on the account. No ON SIZE ERROR.
