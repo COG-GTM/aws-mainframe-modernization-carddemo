@@ -87,13 +87,14 @@ class TransactionRepositoriesIT {
     @Test
     void reportReadFiltersOnProcDateAndSortsByCard() {
         transactions.save(tran("0000000000000004", "2022-06-10 23:59:59.999999", "4000000000000002"));
-        transactions.save(tran("0000000000000001", "2022-06-11 08:00:00.000000", "4000000000000001"));
+        transactions.save(tran("0000000000000006", "2022-06-11 08:00:00.000000", "4000000000000001"));
         transactions.save(tran("0000000000000003", "2022-06-10 01:00:00.000000", "4000000000000002"));
+        transactions.save(tran("0000000000000001", "2022-06-10 12:00:00.000000", "4000000000000003"));
         transactions.save(tran("0000000000000002", "2022-06-09 12:00:00.000000", "4000000000000001"));
         transactions.save(tran("0000000000000005", "2022-06-12 00:00:00.000000", "4000000000000001"));
 
         assertThat(transactions.findAllForReport("2022-06-10", "2022-06-11")).extracting(Transaction::getTranId)
-                .containsExactly("0000000000000001", "0000000000000003", "0000000000000004");
+                .containsExactly("0000000000000006", "0000000000000003", "0000000000000004", "0000000000000001");
     }
 
     @Test
