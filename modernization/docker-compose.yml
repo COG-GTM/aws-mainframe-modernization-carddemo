@@ -79,6 +79,7 @@ services:
         MAVEN_MIRROR_URL: ${MAVEN_MIRROR_URL:-}
     environment:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/carddemo
+      CARDDEMO_COPYBOOK_DIR: /opt/carddemo/app/cpy
       CARDDEMO_BATCH_WINDOW_URL: http://batch-service:8085
     volumes:
       - type: volume
@@ -87,6 +88,11 @@ services:
         read_only: true
         volume:
           subpath: account
+      # s4.6: record layouts of the /internal/v1 bulk loads
+      - type: bind
+        source: ../app/cpy
+        target: /opt/carddemo/app/cpy
+        read_only: true
     ports:
       - "127.0.0.1:${ACCOUNT_SERVICE_PORT:-8082}:8082"
     healthcheck:
@@ -106,6 +112,7 @@ services:
         MAVEN_MIRROR_URL: ${MAVEN_MIRROR_URL:-}
     environment:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/carddemo
+      CARDDEMO_COPYBOOK_DIR: /opt/carddemo/app/cpy
     volumes:
       - type: volume
         source: carddemo-secrets
@@ -113,6 +120,11 @@ services:
         read_only: true
         volume:
           subpath: card
+      # s4.6: record layouts of the /internal/v1 bulk loads
+      - type: bind
+        source: ../app/cpy
+        target: /opt/carddemo/app/cpy
+        read_only: true
     ports:
       - "127.0.0.1:${CARD_SERVICE_PORT:-8083}:8083"
     healthcheck:
@@ -132,6 +144,7 @@ services:
         MAVEN_MIRROR_URL: ${MAVEN_MIRROR_URL:-}
     environment:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/carddemo
+      CARDDEMO_COPYBOOK_DIR: /opt/carddemo/app/cpy
       CARDDEMO_BATCH_WINDOW_URL: http://batch-service:8085
     volumes:
       - type: volume
@@ -140,6 +153,11 @@ services:
         read_only: true
         volume:
           subpath: transaction
+      # s4.6: record layouts of the /internal/v1 bulk loads
+      - type: bind
+        source: ../app/cpy
+        target: /opt/carddemo/app/cpy
+        read_only: true
     ports:
       - "127.0.0.1:${TRANSACTION_SERVICE_PORT:-8084}:8084"
     healthcheck:
@@ -160,9 +178,10 @@ services:
     environment:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/carddemo
       CARDDEMO_BATCH_DATASETS_ROOT: /var/lib/carddemo/datasets
-      CARDDEMO_BATCH_COPYBOOK_DIR: /opt/carddemo/app/cpy
-      CARDDEMO_BATCH_OWNER_SECRETS_DIR: /run/secrets/carddemo-owners
       CARDDEMO_BATCH_ACCOUNTSERVICEURL: http://account-service:8082
+      # s4.6: COMBTRAN, CBIMPORT and TRANBKP write these services' tables through their /internal/v1 bulk loads
+      CARDDEMO_BATCH_CARDSERVICEURL: http://card-service:8083
+      CARDDEMO_BATCH_TRANSACTIONSERVICEURL: http://transaction-service:8084
     volumes:
       - type: volume
         source: carddemo-secrets
@@ -170,31 +189,6 @@ services:
         read_only: true
         volume:
           subpath: batch
-      # COMBTRAN and CBIMPORT load account's tables as its owner role (s4.6)
-      - type: volume
-        source: carddemo-secrets
-        target: /run/secrets/carddemo-owners/account
-        read_only: true
-        volume:
-          subpath: account
-      # COMBTRAN and CBIMPORT load card's tables as its owner role (s4.6)
-      - type: volume
-        source: carddemo-secrets
-        target: /run/secrets/carddemo-owners/card
-        read_only: true
-        volume:
-          subpath: card
-      # COMBTRAN and CBIMPORT load transaction's tables as its owner role (s4.6)
-      - type: volume
-        source: carddemo-secrets
-        target: /run/secrets/carddemo-owners/transaction
-        read_only: true
-        volume:
-          subpath: transaction
-      - type: bind
-        source: ../app/cpy
-        target: /opt/carddemo/app/cpy
-        read_only: true
       - type: volume
         source: carddemo-datasets
         target: /var/lib/carddemo/datasets

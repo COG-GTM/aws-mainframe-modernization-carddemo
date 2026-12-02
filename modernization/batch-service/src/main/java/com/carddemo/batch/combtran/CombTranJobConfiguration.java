@@ -10,9 +10,11 @@ import com.carddemo.batch.utility.DatasetOutput;
 import com.carddemo.batch.utility.JobFiles;
 import com.carddemo.batch.utility.KsdsImage;
 import com.carddemo.batch.utility.SystemOfRecord;
+import com.carddemo.common.cobol.CodePage;
 import com.carddemo.common.traceability.CobolSource;
 import com.carddemo.dataloader.Datasets;
-import com.carddemo.dataloader.TableAppender;
+import java.nio.charset.StandardCharsets;
+import java.util.Locale;
 import java.io.ByteArrayOutputStream;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -32,9 +34,11 @@ import org.springframework.context.annotation.Configuration;
  * <ul>
  * <li>STEP05R (SORT FIELDS=(TRAN-ID,A), TRAN-ID 1,16,CH): SORTIN TRANSACT.BKUP(0) concatenated with SORTIN2
  * SYSTRAN(0), both RECFM=FB LRECL 350, sorted on the 16-byte transaction id by byte value (records with equal ids
- * keep their input order) to SORTOUT, TRANSACT.COMBINED(+1).</li>
+ * keep their input order) to SORTOUT, TRANSACT.COMBINED(+1). SYSTRAN is read as INTCALC wrote it: in its
+ * {@code --param=CODEPAGE} (ASCII, the default, or EBCDIC), translated to ASCII like the backup.</li>
  * <li>STEP10 (IDCAMS {@code REPRO INFILE(TRANSACT) OUTFILE(TRANVSAM)}): TRANSACT, the combined generation, is
- * loaded into TRANVSAM, the transaction KSDS of record: {@code transaction.transactions} (architecture.md §5). As
+ * loaded into TRANVSAM, the transaction KSDS of record: {@code transaction.transactions}, through transaction-service's
+ * {@code /internal/v1} bulk load (architecture.md §11.1). As
  * REPRO into a KSDS without REPLACE, a record whose key is already present is not loaded and the step ends RC 8.</li>
  * </ul>
  */
@@ -46,6 +50,8 @@ public class CombTranJobConfiguration {
     public static final String BACKUP = "AWS.M2.CARDDEMO.TRANSACT.BKUP(0)";
     public static final String SYSTRAN = "AWS.M2.CARDDEMO.SYSTRAN(0)";
     public static final String COMBINED = "AWS.M2.CARDDEMO.TRANSACT.COMBINED(+1)";
+    /** The code page INTCALC wrote SYSTRAN in (its own {@code CODEPAGE} parameter). */
+    public static final String CODEPAGE = "CODEPAGE";
     static final int LRECL = 350;
     static final int KEY = 16;
     private static final Logger log = LoggerFactory.getLogger(CombTranJobConfiguration.class);
@@ -64,10 +70,15 @@ public class CombTranJobConfiguration {
     static RepeatStatus sort(StepContribution contribution, DatasetResolver resolver, GdgCatalog catalog) {
         var step = contribution.getStepExecution();
         List<byte[]> records = new ArrayList<>();
+        CodePage systran = CodePage.valueOf(step.getJobParameters().getString(CODEPAGE, "ASCII")
+                .toUpperCase(Locale.ROOT));
         for (var dd : Map.of("SORTIN", BACKUP, "SORTIN2", SYSTRAN).entrySet().stream()
                 .sorted(Map.Entry.comparingByKey()).toList()) {
             Path path = resolver.resolve(step, dd.getKey(), dd.getValue());
-            records.addAll(RecordFormat.FB.read(JobFiles.read(dd.getKey(), path), LRECL));
+            for (byte[] record : RecordFormat.FB.read(JobFiles.read(dd.getKey(), path), LRECL)) {
+                records.add(dd.getKey().equals("SORTIN2") && systran != CodePage.ASCII
+                        ? systran.decode(record, 0, record.length).getBytes(StandardCharsets.ISO_8859_1) : record);
+            }
         }
         List<byte[]> sorted = KsdsImage.keyOrder(records, 0, KEY);
         ByteArrayOutputStream out = new ByteArrayOutputStream();
@@ -91,13 +102,10 @@ public class CombTranJobConfiguration {
         Path input = transact == null && sortout != null && !GdgCatalog.isRelativeReference(sortout)
                 ? Path.of(sortout) : resolver.resolve(step, "TRANSACT", COMBINED);
         List<byte[]> records = RecordFormat.FB.read(JobFiles.read("TRANSACT", input), LRECL);
-        TableAppender.Result result;
-        try (SystemOfRecord.Load load = tables.begin()) {
-            result = load.append(Datasets.TRANSACTIONS, records);
-            load.commit();
+        SystemOfRecord.Result result = tables.load(Datasets.TRANSACTIONS, records);
+        if (!result.duplicateKeys().isEmpty()) {
+            log.warn("COMBTRAN STEP10 REPRO: {} duplicate keys not loaded", result.duplicateKeys().size());
         }
-        result.duplicateKeys().forEach(key ->
-                log.warn("COMBTRAN STEP10 REPRO: duplicate key {} not loaded", key));
         contribution.incrementWriteCount(result.inserted());
         if (!result.duplicateKeys().isEmpty()) {
             ReturnCode.set(contribution, ReturnCode.ERROR);

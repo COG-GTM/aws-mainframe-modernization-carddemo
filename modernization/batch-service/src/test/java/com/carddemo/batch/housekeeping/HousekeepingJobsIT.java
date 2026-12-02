@@ -10,23 +10,33 @@ import com.carddemo.batch.framework.BatchRunResult;
 import com.carddemo.batch.utility.SystemOfRecord;
 import com.carddemo.common.testsupport.CarddemoPaths;
 import com.carddemo.common.testsupport.CarddemoPostgres;
+import com.carddemo.dataloader.Dataset;
 import com.carddemo.dataloader.Datasets;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.TreeMap;
 import java.util.UUID;
-import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.DefaultApplicationArguments;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
+import org.springframework.context.annotation.Primary;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
-/** TRANBKP then COMBTRAN on {@code transaction.transactions}, and CLOSEFIL/OPENFIL on {@code batch.batch_window} (PostgreSQL 16). */
+/**
+ * TRANBKP then COMBTRAN against the transaction KSDS of record, and CLOSEFIL/OPENFIL on {@code batch.batch_window}
+ * (PostgreSQL 16). transaction-service's bulk-load API is stood in for by {@link Transactions} (its own ITs cover it).
+ */
 @SpringBootTest(classes = BatchServiceApplication.class, webEnvironment = SpringBootTest.WebEnvironment.NONE)
+@Import(HousekeepingJobsIT.StandIn.class)
 class HousekeepingJobsIT {
 
     private static final Path DATASETS;
@@ -42,16 +52,43 @@ class HousekeepingJobsIT {
     @DynamicPropertySource
     static void properties(DynamicPropertyRegistry registry) {
         CarddemoPostgres.register(registry, "batch");
-        Flyway.configure()
-                .dataSource(CarddemoPostgres.container().getJdbcUrl(), CarddemoPostgres.username("transaction"),
-                        CarddemoPostgres.password("transaction"))
-                .schemas("transaction").defaultSchema("transaction").createSchemas(false)
-                .locations("filesystem:" + CarddemoPaths.find(
-                        "modernization/transaction-service/src/main/resources/db/migration"))
-                .load().migrate();
-        registry.add("TRANSACTION_DB_PASSWORD", () -> CarddemoPostgres.password("transaction"));
-        registry.add("carddemo.batch.copybook-dir", () -> CarddemoPaths.find("app/cpy").toString());
         registry.add("carddemo.batch.datasets-root", DATASETS::toString);
+    }
+
+    /** transaction.transactions as transaction-service's bulk load keeps it: rows by key, existing keys kept. */
+    static final class Transactions implements SystemOfRecord {
+        final TreeMap<String, byte[]> rows = new TreeMap<>();
+
+        @Override
+        public Result load(Dataset.Table table, List<byte[]> records) {
+            List<String> duplicates = new ArrayList<>();
+            int inserted = 0;
+            for (byte[] record : records) {
+                String key = new String(record, 0, 16, StandardCharsets.ISO_8859_1);
+                if (rows.putIfAbsent(key, record) == null) {
+                    inserted++;
+                } else {
+                    duplicates.add(key);
+                }
+            }
+            return new Result(inserted, duplicates);
+        }
+
+        @Override
+        public List<byte[]> unloadAndReset(Dataset.Table table) {
+            List<byte[]> records = new ArrayList<>(rows.values());
+            rows.clear();
+            return records;
+        }
+    }
+
+    @TestConfiguration
+    static class StandIn {
+        @Bean
+        @Primary
+        Transactions transactions() {
+            return new Transactions();
+        }
     }
 
     @Autowired
@@ -61,7 +98,7 @@ class HousekeepingJobsIT {
     BatchWindow window;
 
     @Autowired
-    SystemOfRecord tables;
+    Transactions tables;
 
     /** A DALYTRAN sample line (the same 350-byte layout as TRAN-RECORD) under transaction id {@code id}. */
     static byte[] tran(int sample, String id) throws IOException {
@@ -92,16 +129,13 @@ class HousekeepingJobsIT {
         byte[] one = tran(0, "0000000000000001");
         byte[] two = tran(1, "0000000000000002");
         byte[] three = tran(2, "0000000000000003");
-        tables.clear(Datasets.TRANSACTIONS);
-        try (SystemOfRecord.Load load = tables.begin()) {
-            assertThat(load.append(Datasets.TRANSACTIONS, List.of(three, one)).inserted()).isEqualTo(2);
-            load.commit();
-        }
+        tables.rows.clear();
+        assertThat(tables.load(Datasets.TRANSACTIONS, List.of(three, one)).inserted()).isEqualTo(2);
 
         BatchRunResult backup = run("TRANBKP");
 
         assertThat(backup.returnCode()).isZero();
-        assertThat(tables.unload(Datasets.TRANSACTIONS)).isEmpty();
+        assertThat(tables.rows).isEmpty();
 
         Path systran = DATASETS.resolve("systran");
         byte[] duplicate = tran(3, "0000000000000001");
@@ -112,7 +146,7 @@ class HousekeepingJobsIT {
 
         assertThat(Files.readAllBytes(combined)).isEqualTo(concat(one, duplicate, two, three));
         assertThat(combine.returnCode()).as("duplicate key 1 is not loaded").isEqualTo(8);
-        assertThat(tables.unload(Datasets.TRANSACTIONS)).containsExactly(one, two, three);
+        assertThat(tables.rows.values()).containsExactly(one, two, three);
     }
 
     @Test

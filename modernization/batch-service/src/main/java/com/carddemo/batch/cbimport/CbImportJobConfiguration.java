@@ -15,7 +15,6 @@ import com.carddemo.batch.utility.SystemOfRecord;
 import com.carddemo.common.traceability.CobolSource;
 import com.carddemo.dataloader.Dataset;
 import com.carddemo.dataloader.Datasets;
-import com.carddemo.dataloader.TableAppender;
 import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
@@ -129,25 +128,22 @@ public class CbImportJobConfiguration {
 
     /**
      * The imported records into the system of record, parents first: the branch's customers, accounts, cards,
-     * cross-references and transactions become rows of the owning services' tables, in one transaction. As REPRO
+     * cross-references and transactions become rows of the owning services' tables through their bulk loads. As REPRO
      * into a KSDS, a key already stored is not loaded and the step ends RC 8.
      */
     @CobolSource(program = "CBIMPORT", paragraph = "4000-FINALIZE")
     static void load(StepContribution contribution, SystemOfRecord tables, Import run) {
         int duplicates = 0;
-        try (SystemOfRecord.Load load = tables.begin()) {
-            for (Map.Entry<String, Dataset.Table> target : TABLES.entrySet()) {
-                int lrecl = LRECLS.get(target.getKey());
-                List<byte[]> records = RecordFormat.FB.read(run.data.get(target.getKey()).toByteArray(), lrecl);
-                TableAppender.Result result = load.append(target.getValue(), records);
-                if (!result.duplicateKeys().isEmpty()) {
-                    // keys are card numbers for CARDOUT/XREFOUT: count only, the operator has EXPFILE
-                    log.warn("CBIMPORT {}: {} duplicate keys not loaded into {}", target.getKey(),
-                            result.duplicateKeys().size(), target.getValue().qualified());
-                }
-                duplicates += result.duplicateKeys().size();
+        for (Map.Entry<String, Dataset.Table> target : TABLES.entrySet()) {
+            int lrecl = LRECLS.get(target.getKey());
+            List<byte[]> records = RecordFormat.FB.read(run.data.get(target.getKey()).toByteArray(), lrecl);
+            SystemOfRecord.Result result = tables.load(target.getValue(), records);
+            if (!result.duplicateKeys().isEmpty()) {
+                // keys are card numbers for CARDOUT/XREFOUT: count only, the operator has EXPFILE
+                log.warn("CBIMPORT {}: {} duplicate keys not loaded into {}", target.getKey(),
+                        result.duplicateKeys().size(), target.getValue().qualified());
             }
-            load.commit();
+            duplicates += result.duplicateKeys().size();
         }
         if (duplicates > 0) {
             ReturnCode.set(contribution, ReturnCode.ERROR);
