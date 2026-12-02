@@ -140,8 +140,9 @@ public final class DataLoaderCli {
             }
             // read before anything is written: a swapped --unload path cannot fake the comparison
             java.util.Map<Path, byte[]> sources = new java.util.HashMap<>();
-            try (java.util.stream.Stream<Path> files = Files.list(sourceDir)) {
-                for (Path f : files.filter(Files::isRegularFile).toList()) {
+            try (java.util.stream.Stream<Path> files = Files.list(
+                    options.dataDir().resolve(options.format().directory()))) {
+                for (Path f : files.filter(Files::isRegularFile).filter(Files::isReadable).toList()) {
                     sources.put(f.getFileName(), Files.readAllBytes(f));
                 }
             }
