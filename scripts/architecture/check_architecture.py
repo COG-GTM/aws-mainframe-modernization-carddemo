@@ -15,19 +15,19 @@ ARCH = Path("docs/migration/architecture.md")
 ADR_DIR = Path("docs/adr")
 INVENTORY = Path("docs/migration/inventory.json")
 ADR_SECTIONS = ("Status", "Context", "Decision", "Consequences")
-_GAP = r"[ \t]*\n?[ \t]*"  # spaces with at most one line break, never a blank line
+_GAP = r"[ \t]*(?:\n[ \t]*)?"  # spaces with at most one line break, never a blank line
 PARA_REFS = (
     # COSGN00C `READ-USER-SEC-FILE`, also grouped: CBTRN02C `A`, `B` and `C` (may wrap lines)
-    re.compile(r"\b([A-Z][A-Z0-9]{7})" + _GAP + r"(`[0-9A-Z][0-9A-Z-]*`(?:(?:" + _GAP + r"?,(?:" + _GAP + r"and)?|"
+    re.compile(r"\b([A-Z][A-Z0-9]{5,7})" + _GAP + r"(`[0-9A-Z][0-9A-Z-]*`(?:(?:" + _GAP + r"?,(?:" + _GAP + r"and)?|"
                + _GAP + r"(?:and|then))?" + _GAP + r"`[0-9A-Z][0-9A-Z-]*`)*)"),
     re.compile(r'program = "([A-Z0-9]+)", paragraph = "([0-9A-Z-]+)"'),  # @CobolSource(...)
     re.compile(r"@cobol ([A-Z0-9]+) ([0-9A-Z][0-9A-Z-]*)"),  # React screen header
     re.compile(r'"program": "([A-Z0-9]+)",\s*"paragraph": "([0-9A-Z-]+)"'),  # error envelope
 )
-PROGRAM_NAME = re.compile(r"^C[BOS](?=[A-Z0-9]*[0-9])[A-Z0-9]{6}$")  # COSGN00C-like, not COMMAREA
+PROGRAM_NAME = re.compile(r"^C[BOS](?=[A-Z0-9]*[0-9])[A-Z0-9]{4,6}$")  # COSGN00C-like, not COMMAREA
 GROUP_PARA = re.compile(r"`([0-9A-Z][0-9A-Z-]*)`")
 MAX_LINK_TARGET_BYTES = 1_000_000
-LINK = re.compile(r"\]\(([^)\s#]*)(?:#([^)\s]*))?\)")
+LINK = re.compile(r"\]\(([^()\[\]\s#]*)(?:#([^()\[\]\s]*))?\)")  # no nested brackets: linear scan
 
 
 def section(text, heading):

@@ -1,5 +1,6 @@
 import shutil
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -117,7 +118,7 @@ class CheckArchitectureTest(unittest.TestCase):
 
     def test_paragraph_group_does_not_cross_blank_line(self):
         path = self.tmp / ca.ARCH
-        path.write_text(path.read_text() + "\nSee COSGN00C `PROCESS-ENTER-KEY`.\n\n`CHANGED` is a code.\n")
+        path.write_text(path.read_text() + "\nSee COSGN00C `PROCESS-ENTER-KEY`\n\n`CHANGED` is a code.\n")
         errors, _ = ca.check(self.tmp)
         self.assertEqual(errors, [])
 
@@ -126,6 +127,19 @@ class CheckArchitectureTest(unittest.TestCase):
         path.write_text(path.read_text() + "\nCOSGN00C `MAIN-PARA`, `PROCESS-ENTER-KEY`, and `NO-SUCH-PARA`.\n")
         errors, _ = ca.check(self.tmp)
         self.assertIn("docs/migration/architecture.md: COSGN00C has no paragraph NO-SUCH-PARA", errors)
+
+    def test_shortened_program_name_is_reported(self):
+        path = self.tmp / ca.ARCH
+        path.write_text(path.read_text() + "\nSee COSGN0C `PROCESS-ENTER-KEY`.\n")
+        errors, _ = ca.check(self.tmp)
+        self.assertIn("docs/migration/architecture.md: unknown program COSGN0C (paragraph PROCESS-ENTER-KEY)", errors)
+
+    def test_pathological_input_is_fast(self):
+        path = self.tmp / ca.ARCH
+        path.write_text(path.read_text() + "\n" + "](" * 20000 + "\nCOSGN00C" + " " * 20000 + "x\n")
+        start = time.monotonic()
+        ca.check(self.tmp)
+        self.assertLess(time.monotonic() - start, 5)
 
     def test_truncated_row_is_reported(self):
         self.edit(ca.ARCH, "| CBTRN01C | batch | batch-service | Job `CBTRN01C` (CLI only; no JCL on main) |",
