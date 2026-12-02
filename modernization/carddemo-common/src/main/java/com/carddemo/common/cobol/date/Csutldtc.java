@@ -172,7 +172,10 @@ public final class Csutldtc {
             if (day < 1 || day > LocalDate.of(leapYear, month, 1).lengthOfMonth()) {
                 return Feedback.BAD_DATE_VALUE;
             }
-            resolved = LocalDate.of(Math.max(year, 1), month, day);
+            if (year == 0) {
+                return Feedback.UNSUPPORTED_RANGE;
+            }
+            resolved = LocalDate.of(year, month, day);
         }
         if (year == 0 || resolved.isBefore(LILIAN_FIRST)) {
             return Feedback.UNSUPPORTED_RANGE;
