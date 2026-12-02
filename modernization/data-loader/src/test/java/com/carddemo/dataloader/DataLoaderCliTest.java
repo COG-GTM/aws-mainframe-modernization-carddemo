@@ -1,0 +1,43 @@
+package com.carddemo.dataloader;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.io.ByteArrayOutputStream;
+import java.io.PrintStream;
+import java.nio.charset.StandardCharsets;
+import java.util.Map;
+import org.junit.jupiter.api.Test;
+
+class DataLoaderCliTest {
+
+    private static int run(String... args) {
+        PrintStream sink = new PrintStream(new ByteArrayOutputStream(), true, StandardCharsets.UTF_8);
+        return DataLoaderCli.run(args, Map.of("CARDDEMO_DB_URL", "jdbc:postgresql://db:5432/carddemo")::get, sink, sink);
+    }
+
+    @Test
+    void malformedOptionsAreUsageErrorsNotDefaults() {
+        assertThat(run("--replace=false")).isEqualTo(DataLoaderCli.USAGE);
+        assertThat(run("--sample-users=no")).isEqualTo(DataLoaderCli.USAGE);
+        assertThat(run("--jdbc-url")).isEqualTo(DataLoaderCli.USAGE);
+        assertThat(run("--jdbc-url=")).isEqualTo(DataLoaderCli.USAGE);
+        assertThat(run("--source")).isEqualTo(DataLoaderCli.USAGE);
+        assertThat(run("--bogus")).isEqualTo(DataLoaderCli.USAGE);
+        assertThat(run("--help")).isEqualTo(DataLoaderCli.OK);
+    }
+
+    @Test
+    void secretFilePasswordsLoseOnlyTheTrailingLineEnd() {
+        assertThat(DataLoaderCli.trimTrailingNewLine(" pa ss \n")).isEqualTo(" pa ss ");
+        assertThat(DataLoaderCli.trimTrailingNewLine("pw\r\n")).isEqualTo("pw");
+        assertThat(DataLoaderCli.trimTrailingNewLine("pw ")).isEqualTo("pw ");
+    }
+
+    @Test
+    void accountAndCardNumbersAreMaskedToTheLastFourDigits() {
+        assertThat(ReconciliationReport.mask("key 4111000011112222 record 2"))
+                .isEqualTo("key ************2222 record 2");
+        assertThat(ReconciliationReport.mask("acct 00000000001|card 1234567890")).isEqualTo("acct *******0001|card 1234567890");
+        assertThat(ReconciliationReport.mask("12345678901234567890")).isEqualTo("12345678901234567890");
+    }
+}
