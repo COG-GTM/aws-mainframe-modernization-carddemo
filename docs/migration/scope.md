@@ -118,7 +118,7 @@ the CICS programs show when the program is absent (`COMEN01C` `PROCESS-ENTER-KEY
 | TRANREPT | on demand / CORPT00C | Port | s4.5 | `TRANREPT` job: backup, SORT on the date window, CBTRN03C | golden set |
 | CREASTMT | CA-7 | Port | s4.5 | `CREASTMT` job: SORT into TRXFL, CBSTM03A | golden set |
 | PRTCATBL | CA-7 | Port | s4.5 | `PRTCATBL` job: TCATBALF backup generation + sorted listing | golden set |
-| COMBTRAN | Control-M | Port | s4.6 | `COMBTRAN` job: merge SYSTRAN(0) with TRANSACT.BKUP(0) and reload TRANSACT | golden set |
+| COMBTRAN | Control-M | Port | s4.6 | `COMBTRAN` job: merge SYSTRAN(0) with TRANSACT.BKUP(0) and reload TRANSACT; the in-app flow starts it only after that day's TRANBKP has emptied TRANSACT, so the reload never meets existing keys | golden set |
 | TRANBKP | Control-M | Port | s4.6 | `TRANBKP` job: TRANSACT → TRANSACT.BKUP(+1) generation, then empty TRANSACT (STEP05/STEP10 delete and redefine it), so COMBTRAN's reload does not meet existing keys | golden set |
 | READACCT | CA-7 | Port | s4.6 | `READACCT` job (CBACT01C) | golden set |
 | READCARD | CA-7 | Port | s4.6 | `READCARD` job (CBACT02C) | golden set |
@@ -193,7 +193,7 @@ the Java code and the golden-set comparer (s2.4, s3.1; prior-work rule §7.3). `
 | `app/app-authorization-ims-db2-mq` (CBPAUP0C, COPAUA0C, COPAUS0C, COPAUS1C, COPAUS2C, DBUNLDGS, PAUDBLOD, PAUDBUNL) | d-scope: optional extension using IMS, DB2 and MQ |
 | `app/app-transaction-type-db2` (COBTUPDT, COTRTLIC, COTRTUPC) | d-scope: optional DB2 extension |
 | `app/app-vsam-mq` (COACCT01, CODATE01) | d-scope: optional MQ extension |
-| CBPAUP0J, MNTTRDB2, TRANEXTR schedule entries | jobs of the extensions above |
+| CBPAUP0J, MNTTRDB2, TRANEXTR schedule entries | jobs of the extensions above. Their core successors keep their own triggers in the in-app flow: POSTTRAN starts the daily flow without waiting for CBPAUP0J, and the weekly disclosure window (CLOSEFIL → DISCGRP) starts without waiting for MNTTRDB2 |
 | Transaction CDV1 / program COCRDSEC | defined in the CSD, no source on `main` |
 | 3270 emulation, BMS attribute bytes, CICS pseudo-conversational COMMAREA | replaced by REST + React; the COMMAREA fields a screen needs travel in the session/API |
 | z/OS operations: SDSF, IDCAMS, catalogs, JES classes, CA-7 / Control-M definitions | replaced (section 1.4) |
