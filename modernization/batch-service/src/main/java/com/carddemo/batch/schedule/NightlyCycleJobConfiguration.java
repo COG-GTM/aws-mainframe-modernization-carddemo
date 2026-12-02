@@ -389,7 +389,9 @@ public class NightlyCycleJobConfiguration {
             StepExecution step = contribution.getStepExecution();
             Path dir = dir(step);
             unload(Datasets.TRANSACTIONS, 350, dir.resolve("TRANSACT.txt"));
-            unload(Datasets.ACCOUNTS, 300, dir.resolve("ACCTDATA.CREASTMT.txt"));
+            if (notMonthly(step) == null) {
+                unload(Datasets.ACCOUNTS, 300, dir.resolve("ACCTDATA.CREASTMT.txt"));
+            }
             JobFiles.write(dir.resolve("DATEPARM"), card(reportStart(step) + " " + reportEnd(step)));
             ReturnCode.set(contribution, ReturnCode.NORMAL);
             return RepeatStatus.FINISHED;
