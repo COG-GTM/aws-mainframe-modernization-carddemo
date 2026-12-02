@@ -22,8 +22,23 @@ class SourceFormsTest {
         byte[] mixed = e.encode("AB  ");
         mixed[3] = 0;
         String form = SourceForms.classify(mixed, 0, 4, e);
-        assertThat(form).startsWith(SourceForms.HEX_TEXT).doesNotContain("\0");
+        assertThat(form).startsWith(SourceForms.HEX_BYTES).doesNotContain("\0");
         assertThat(SourceForms.bytes(form, 4, e)).isEqualTo(mixed);
+        byte[] lineFeed = {(byte) 0xC1, 0x25};
+        assertThat(SourceForms.bytes(SourceForms.classify(lineFeed, 0, 2, e), 2, e)).isEqualTo(lineFeed);
+    }
+
+    @Test
+    void aRecordKeyedLikeTheDatasetDefaultKeepsItsOwnForm() {
+        Map<String, Map<String, String>> observed = new LinkedHashMap<>();
+        observed.put("*", Map.of("F", SourceForms.ZEROS));
+        observed.put("A", Map.of("F", SourceForms.SPACES));
+        observed.put("B", Map.of("F", SourceForms.SPACES));
+
+        SourceForms forms = new SourceForms(SourceForms.compress(observed));
+
+        assertThat(forms.form("*", "F")).isEqualTo(SourceForms.ZEROS);
+        assertThat(forms.form("A", "F")).isEqualTo(SourceForms.SPACES);
     }
 
     @Test
@@ -45,7 +60,7 @@ class SourceFormsTest {
         List<SourceForms.Form> rows = SourceForms.compress(observed);
 
         assertThat(rows).containsExactlyInAnyOrder(new SourceForms.Form(SourceForms.DATASET, "F", SourceForms.SPACES),
-                new SourceForms.Form("3", "F", SourceForms.ZEROS), new SourceForms.Form("2", "D", SourceForms.LOW_VALUES));
+                new SourceForms.Form("=3", "F", SourceForms.ZEROS), new SourceForms.Form("=2", "D", SourceForms.LOW_VALUES));
         SourceForms forms = new SourceForms(rows);
         assertThat(forms.form("1", "F")).isEqualTo(SourceForms.SPACES);
         assertThat(forms.form("3", "F")).isEqualTo(SourceForms.ZEROS);

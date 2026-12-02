@@ -3,7 +3,6 @@ package com.carddemo.dataloader;
 import com.carddemo.common.cobol.CodePage;
 import com.carddemo.common.cobol.record.LineSequentialFile;
 import com.carddemo.common.traceability.NoCobolSource;
-import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.HexFormat;
 import java.util.Collection;
@@ -23,6 +22,9 @@ import java.util.Map;
 final class SourceForms {
 
     static final String DATASET = "*";
+    /** Stored record keys carry this prefix, so no record key (any text) can be read as {@link #DATASET}. */
+    static final String RECORD = "=";
+    static final String SOURCE_FORMAT = "SOURCE-FORMAT";
     static final String LINE_LENGTH = "LINE-LENGTH";
     static final String LINE_END = "LINE-END";
     static final String PLACEHOLDER_RECORDS = "PLACEHOLDER-RECORDS";
@@ -31,7 +33,8 @@ final class SourceForms {
     static final String LOW_VALUES = "LOW-VALUES";
     static final String ZEROS = "ZEROS";
     static final String TEXT = "=";
-    static final String HEX_TEXT = "X";
+    /** The field's bytes in the load's code page, in hex: content that is not printable text. */
+    static final String HEX_BYTES = "X";
 
     private static final byte[] LF = {'\n'};
     private static final byte[] CRLF = {'\r', '\n'};
@@ -50,8 +53,11 @@ final class SourceForms {
         for (Form form : forms) {
             if (form.recordKey().equals(DATASET)) {
                 defaults.put(form.item(), form.form());
+            } else if (form.recordKey().startsWith(RECORD)) {
+                byRecord.computeIfAbsent(form.recordKey().substring(RECORD.length()), k -> new HashMap<>())
+                        .put(form.item(), form.form());
             } else {
-                byRecord.computeIfAbsent(form.recordKey(), k -> new HashMap<>()).put(form.item(), form.form());
+                throw new IllegalArgumentException("load_source_form record_key without the '" + RECORD + "' prefix");
             }
         }
     }
@@ -70,14 +76,14 @@ final class SourceForms {
             case LOW_VALUES -> Arrays.fill(bytes, (byte) 0);
             case ZEROS -> bytes = codePage.encode("0".repeat(length));
             default -> {
-                if (form.startsWith(HEX_TEXT)) {
-                    form = TEXT + new String(HexFormat.of().parseHex(form.substring(HEX_TEXT.length())),
-                            StandardCharsets.ISO_8859_1);
+                if (form.startsWith(HEX_BYTES)) {
+                    bytes = HexFormat.of().parseHex(form.substring(HEX_BYTES.length()));
+                } else if (form.startsWith(TEXT)) {
+                    bytes = codePage.encode(form.substring(TEXT.length()));
                 }
-                if (!form.startsWith(TEXT) || form.length() - TEXT.length() != length) {
-                    throw new IllegalArgumentException("source form '" + form + "' does not fit a " + length + "-byte field");
+                if (!(form.startsWith(HEX_BYTES) || form.startsWith(TEXT)) || bytes.length != length) {
+                    throw new IllegalArgumentException("a stored source form does not fit a " + length + "-byte field");
                 }
-                bytes = codePage.encode(form.substring(TEXT.length()));
             }
         }
         return bytes;
@@ -98,9 +104,12 @@ final class SourceForms {
             return low ? LOW_VALUES : spaces ? SPACES : ZEROS;
         }
         String text = codePage.decode(record, offset, length);
-        // PostgreSQL text cannot hold x'00' (nor should a form hide control bytes): the field's characters as hex
-        return text.chars().allMatch(c -> c >= 0x20 && c < 0x7f) ? TEXT + text
-                : HEX_TEXT + HexFormat.of().formatHex(text.getBytes(StandardCharsets.ISO_8859_1));
+        // PostgreSQL text cannot hold x'00', and control bytes need not survive decode/encode (IBM037 x'25'): bytes
+        if (text.chars().allMatch(c -> c >= 0x20 && c < 0x7f)
+                && Arrays.equals(codePage.encode(text), 0, length, record, offset, offset + length)) {
+            return TEXT + text;
+        }
+        return HEX_BYTES + HexFormat.of().formatHex(record, offset, offset + length);
     }
 
     /** The two framing items of an ASCII line, {@link #ENCODED} where GnuCOBOL would write it that way. */
@@ -152,7 +161,7 @@ final class SourceForms {
         });
         observed.forEach((key, forms) -> forms.forEach((item, form) -> {
             if (!form.equals(defaults.get(item))) {
-                rows.add(new Form(key, item, form));
+                rows.add(new Form(RECORD + key, item, form));
             }
         }));
         return rows;
