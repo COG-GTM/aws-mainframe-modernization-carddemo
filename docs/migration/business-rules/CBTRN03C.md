@@ -1,6 +1,6 @@
 # CBTRN03C business rules
 
-Batch transaction detail report (TRANREPT job). Reads the transaction file in file order (the JCL SORT keeps only
+Batch transaction detail report (TRANREPT job). Reads the transaction file in file order. The JCL SORT step STEP05R sorts it by `TRAN-CARD-NUM` ascending (`app/jcl/TRANREPT.jcl:40-48`) and keeps only
 `TRAN-PROC-DT` between `PARM-START-DATE` `2022-01-01` and `PARM-END-DATE` `2022-07-06`, `app/jcl/TRANREPT.jcl:43-48`),
 filters again on the DATEPARM window, enriches each row from XREF, TRANTYPE and TRANCATG, and writes a 133-byte report with
 page, account and grand totals (layout `app/cpy/CVTRA07Y.cpy`).

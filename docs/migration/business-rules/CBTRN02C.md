@@ -22,7 +22,7 @@ writes rejected records to DALYREJS.
 | 1500-VALIDATE-TRAN | Runs the xref lookup; the account lookup runs only if the xref lookup passed. | - | - | L370-378 |
 | 1500-A-LOOKUP-XREF | Random READ of XREF by `DALYTRAN-CARD-NUM` (key FD-XREF-CARD-NUM). INVALID KEY rejects. | 100 | `INVALID CARD NUMBER FOUND` | L382-391 |
 | 1500-B-LOOKUP-ACCT | Random READ of ACCTFILE by `XREF-ACCT-ID`. INVALID KEY rejects. | 101 | `ACCOUNT RECORD NOT FOUND` | L394-399 |
-| 1500-B-LOOKUP-ACCT | Over-limit: `WS-TEMP-BAL = ACCT-CURR-CYC-CREDIT - ACCT-CURR-CYC-DEBIT + DALYTRAN-AMT` (WS-TEMP-BAL `S9(09)V99`, L187; operands `S9(10)V99`). Rejected unless `ACCT-CREDIT-LIMIT >= WS-TEMP-BAL`. The test uses the cycle credit/debit totals, not ACCT-CURR-BAL. | 102 | `OVERLIMIT TRANSACTION` | L403-413 |
+| 1500-B-LOOKUP-ACCT | Over-limit: `WS-TEMP-BAL = ACCT-CURR-CYC-CREDIT - ACCT-CURR-CYC-DEBIT + DALYTRAN-AMT` (WS-TEMP-BAL `S9(09)V99`, L187; cycle totals `S9(10)V99`, DALYTRAN-AMT `S9(09)V99` `app/cpy/CVTRA06Y.cpy:10`). Rejected unless `ACCT-CREDIT-LIMIT >= WS-TEMP-BAL`. The test uses the cycle credit/debit totals, not ACCT-CURR-BAL. | 102 | `OVERLIMIT TRANSACTION` | L403-413 |
 | 1500-B-LOOKUP-ACCT | Expiry: rejected unless `ACCT-EXPIRAION-DATE >= DALYTRAN-ORIG-TS (1:10)`, an alphanumeric compare of `X(10)` `YYYY-MM-DD` strings. | 103 | `TRANSACTION RECEIVED AFTER ACCT EXPIRATION` | L414-420 |
 
 - Both checks in 1500-B-LOOKUP-ACCT always run; if both fail, code 103 and its text overwrite 102 (L410-419). Only one reason is written per record.

@@ -26,7 +26,7 @@ outputs: a fixed record (OUTFILE), an array record (ARRYFILE) and two variable-l
 | 9910-DISPLAY-IO-STATUS | `FILE STATUS IS: NNNN`. | L413-426 |
 | 9999-ABEND-PROGRAM | `ABENDING PROGRAM`, `CEE3ABD` ABCODE 999 TIMING 0. | L406-410 |
 
-- **Assumption:** COBDATFT is an external assembler date-format routine not in this repository; with types `2`/`2` the reissue date passes through as `YYYY-MM-DD`. VBRCFILE record-length handling follows prior-work-lessons L24.
+- COBDATFT (`app/asm/COBDATFT.asm`) is called with CODATECN-TYPE `2` and CODATECN-OUTTYPE `2` (L223-230). Its VALIDIN2 branch (`app/asm/COBDATFT.asm:46-54`) copies `YYYY-MM-DD` input to `YYYYMMDD` (hyphens removed) in CODATECN-0UT-DATE; OUTTYPE `1` would be `INVALID INPUT`. L233 moves it to OUT-ACCT-REISSUE-DATE `X(10)`, so the fixed output holds `YYYYMMDD` followed by two spaces. VBRCFILE record-length handling follows prior-work-lessons L24.
 
 <!-- BEGIN GENERATED SOURCE FACTS: do not edit below this line -->
 
