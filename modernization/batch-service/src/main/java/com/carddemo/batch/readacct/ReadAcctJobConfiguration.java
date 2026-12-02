@@ -8,10 +8,15 @@ import com.carddemo.common.traceability.CobolSource;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.nio.file.attribute.PosixFilePermissions;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import org.springframework.batch.core.job.Job;
 import org.springframework.batch.core.scope.context.ChunkContext;
 import org.springframework.batch.core.step.StepContribution;
@@ -24,7 +29,9 @@ import org.springframework.context.annotation.Configuration;
  * Job {@code READACCT} (app/jcl/READACCT.jcl): PREDEL deletes the three outputs, STEP05 runs CBACT01C, which reads
  * ACCTFILE in key order and writes OUTFILE (FB 107), ARRYFILE (FB 110) and VBRCFILE (VB, LRECL 84). ACCTFILE is the
  * account KSDS as its unload: {@code --param=CODEPAGE=ASCII} (default, the line-sequential form GnuCOBOL and the s3.4
- * unloader write) or {@code EBCDIC} (RECFM=F, 300). Outputs are written in the same code page; a rerun recreates them.
+ * unloader write) or {@code EBCDIC} (RECFM=F, 300). Outputs are written in the same code page, owner-only, each through
+ * a new file renamed over the DD path (a symlink there is replaced, not followed); no output may share a path with
+ * another DD (DISP=NEW).
  */
 @Configuration(proxyBeanMethods = false)
 @CobolSource(program = "READACCT")
@@ -33,13 +40,60 @@ public class ReadAcctJobConfiguration {
 
     public static final String JOB = "READACCT";
     public static final String CODEPAGE = "CODEPAGE";
+    static final List<String> OUTPUTS = List.of("OUTFILE", "ARRYFILE", "VBRCFILE");
 
     @Bean
     Job readAcctJob(JclJobs jcl, DatasetResolver resolver) {
         return jcl.job(JOB)
                 .validator(jcl.requiredDds("ACCTFILE"))
-                .start(jcl.tasklet("STEP05", new Step05(resolver)::execute).build())
+                .start(jcl.tasklet("PREDEL", new Predel(resolver)::execute).build())
+                .next(jcl.tasklet("STEP05", new Step05(resolver)::execute).build())
                 .build();
+    }
+
+    /** PREDEL EXEC PGM=IEFBR14: DD01-DD03 DISP=(MOD,DELETE,DELETE) delete the previous outputs. */
+    @CobolSource(program = "READACCT")
+    static final class Predel {
+
+        private final DatasetResolver resolver;
+
+        Predel(DatasetResolver resolver) {
+            this.resolver = resolver;
+        }
+
+        @CobolSource(program = "READACCT", note = "PREDEL IEFBR14")
+        RepeatStatus execute(StepContribution contribution, ChunkContext context) {
+            StepExecution step = contribution.getStepExecution();
+            Set<Path> paths = new HashSet<>();
+            paths.add(normalized(resolver.resolve(step, "ACCTFILE", null)));
+            for (String dd : OUTPUTS) {
+                Path path = resolver.resolve(step, dd, null);
+                if (!paths.add(normalized(path))) {
+                    throw new IllegalStateException("DD " + dd + " names the same dataset as another DD: " + path);
+                }
+                try {
+                    Files.deleteIfExists(path);
+                } catch (IOException e) {
+                    throw new UncheckedIOException("cannot delete " + path, e);
+                }
+            }
+            return RepeatStatus.FINISHED;
+        }
+
+        /** The file the path names: symlinks resolved for the file or, when it does not exist yet, its directory. */
+        private static Path normalized(Path path) {
+            Path absolute = path.toAbsolutePath().normalize();
+            try {
+                if (Files.exists(absolute)) {
+                    return absolute.toRealPath();
+                }
+                Path dir = absolute.getParent();
+                return dir != null && Files.isDirectory(dir) ? dir.toRealPath().resolve(absolute.getFileName())
+                        : absolute;
+            } catch (IOException e) {
+                throw new UncheckedIOException(path.toString(), e);
+            }
+        }
     }
 
     /** STEP05 EXEC PGM=CBACT01C. */
@@ -92,14 +146,28 @@ public class ReadAcctJobConfiguration {
             }
         }
 
+        /** DISP=(NEW,CATLG,DELETE): the dataset appears complete or not at all; owner-only, it holds account data. */
         private static void write(Path path, byte[] bytes) {
+            Path dir = path.toAbsolutePath().getParent();
+            Path temp = null;
             try {
-                if (path.getParent() != null) {
-                    Files.createDirectories(path.getParent());
-                }
-                Files.write(path, bytes);
+                Files.createDirectories(dir);
+                temp = Files.createTempFile(dir, "." + path.getFileName(), ".new",
+                        PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")));
+                Files.write(temp, bytes);
+                Files.move(temp, path, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            } catch (FileAlreadyExistsException e) {
+                throw new UncheckedIOException("cannot replace " + path + " (a directory?)", e);
             } catch (IOException e) {
                 throw new UncheckedIOException("cannot write " + path, e);
+            } finally {
+                if (temp != null) {
+                    try {
+                        Files.deleteIfExists(temp);
+                    } catch (IOException ignored) {
+                        // the rename failed and the temporary file stays: reported by the original exception
+                    }
+                }
             }
         }
     }
