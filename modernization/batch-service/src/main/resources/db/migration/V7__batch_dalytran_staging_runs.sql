@@ -14,6 +14,12 @@ CREATE TABLE dalytran_staging (
     CONSTRAINT dalytran_staging_code_page CHECK (code_page IN ('ASCII', 'EBCDIC'))
 );
 
--- rows staged before this table existed (always ASCII or EBCDIC; recorded as ASCII, the loader's golden-set form)
+-- rows staged before this table existed: the code page the data-loader recorded for DALYTRAN.PS (V6 SOURCE-FORMAT),
+-- else read from the first byte of the first record (EBCDIC letters and digits are X'C1'-X'F9', ASCII ones < X'80')
 INSERT INTO dalytran_staging (job_instance_id, code_page)
-SELECT DISTINCT job_instance_id, 'ASCII' FROM dalytran_input;
+SELECT i.job_instance_id, coalesce(
+           (SELECT f.form FROM load_source_form f WHERE f.dataset = 'AWS.M2.CARDDEMO.DALYTRAN.PS'
+              AND f.record_key = '*' AND f.item = 'SOURCE-FORMAT' AND f.form IN ('ASCII', 'EBCDIC')),
+           CASE WHEN get_byte(i.raw_record, 0) >= 128 THEN 'EBCDIC' ELSE 'ASCII' END)
+FROM dalytran_input i
+WHERE i.record_seq = (SELECT min(record_seq) FROM dalytran_input m WHERE m.job_instance_id = i.job_instance_id);
