@@ -13,8 +13,8 @@ ROOT = Path(__file__).resolve().parents[2]
 DOC = "docs/migration/copybook-to-schema.md"
 SECTION = re.compile(r"^### (\w+) ([\w, -]+?) → `(\w+)\.(\w+)`\s*$")
 PIC_LINE = re.compile(r"^\s*(\d\d)\s+([\w-]+)(?:\s+PIC\s+([^\s.]+(?:\.\d+)?))?(?:\s+[^.]*)?\.?\s*$")
-CREATE = re.compile(r"CREATE TABLE (\w+) \((.*?)\n\);", re.S)
-ALTER = re.compile(r"ALTER TABLE (?:ONLY )?(\w+)\s+(.*?);", re.S)
+CREATE = re.compile(r"CREATE TABLE (?:IF NOT EXISTS )?(?:\w+\.)?(\w+) \((.*?)\n\);", re.S)
+ALTER = re.compile(r"ALTER TABLE (?:IF EXISTS )?(?:ONLY )?(?:\w+\.)?(\w+)\s+(.*?);", re.S)
 EXEMPT = re.compile(r"^\| `(\w+)\.(\w+)` \|", re.M)
 COLUMN = re.compile(r"^\s+(\w+)\s+(.*?)(\s+NOT NULL)?(\s+DEFAULT\s+\S+)?(\s+GENERATED .*)?,?$")
 
@@ -74,7 +74,7 @@ def ddl_tables(root):
             cols = tables.get((schema, name))
             if cols is None:
                 continue
-            for action in (a.strip() for a in actions.split(",")):
+            for action in (a.strip() for a in re.split(r",(?![^(]*\))", actions)):
                 errors += alter_column(cols, action, f"{sql.name}: ALTER TABLE {name}")
     return tables, errors
 
@@ -170,6 +170,8 @@ def check(root=ROOT):
             if not note:
                 errors.append(f"{where}: {name} has no conversion note")
             if column == "—":
+                if not name.endswith("FILLER") and not note.startswith("Stored as"):
+                    errors.append(f"{where}: {name} is not stored; only FILLER or a decomposed field may map to —")
                 continue
             seen.append(column)
             errors += column_errors(where, cols, column, typ, null, name)

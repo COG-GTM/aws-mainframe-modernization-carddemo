@@ -89,6 +89,25 @@ class CopybookSchemaCheckTest(unittest.TestCase):
         path.write_text("ALTER TABLE cards RENAME COLUMN active_status TO status;\n")
         self.assertTrue(any("is not modelled" in e for e in self.errors()))
 
+    def test_schema_qualified_and_multi_action_alters_are_applied(self):
+        path = self.tmp / MIGRATIONS.format("transaction") / "V10__alter.sql"
+        path.write_text("ALTER TABLE transaction.transactions ALTER COLUMN amt TYPE NUMERIC(13,2),"
+                        " ALTER COLUMN source SET NOT NULL;\n")
+        errors = self.errors()
+        self.assertFalse(any("not modelled" in e for e in errors))
+        self.assertTrue(any("amt documented as NUMERIC(11,2), DDL has NUMERIC(13,2)" in e for e in errors))
+        self.assertTrue(any("source documented null, DDL NOT NULL" in e for e in errors))
+
+    def test_create_if_not_exists_is_tracked(self):
+        path = self.tmp / MIGRATIONS.format("card") / "V9__extra.sql"
+        path.write_text("CREATE TABLE IF NOT EXISTS card.extra (\n    id                   BIGINT NOT NULL\n);\n")
+        self.assertTrue(any("card.extra: table has no section" in e for e in self.errors()))
+
+    def test_stored_field_cannot_be_marked_unmapped(self):
+        self.edit(c.DOC, "| `CARD-EMBOSSED-NAME` | `X(50)` | `embossed_name` | `VARCHAR(50)` | null | T |",
+                  "| `CARD-EMBOSSED-NAME` | `X(50)` | — | — | — | dropped |")
+        self.assertTrue(any("CARD-EMBOSSED-NAME is not stored" in e for e in self.errors()))
+
     def test_table_without_copybook_can_be_listed(self):
         path = self.tmp / MIGRATIONS.format("account") / "V9__postings.sql"
         path.write_text("CREATE TABLE account_postings (\n    id                   BIGINT NOT NULL\n);\n")
