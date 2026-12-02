@@ -160,6 +160,8 @@ services:
     environment:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/carddemo
       CARDDEMO_BATCH_DATASETS_ROOT: /var/lib/carddemo/datasets
+      CARDDEMO_BATCH_COPYBOOK_DIR: /opt/carddemo/app/cpy
+      CARDDEMO_BATCH_OWNER_SECRETS_DIR: /run/secrets/carddemo-owners
     volumes:
       - type: volume
         source: carddemo-secrets
@@ -167,6 +169,31 @@ services:
         read_only: true
         volume:
           subpath: batch
+      # COMBTRAN and CBIMPORT load account's tables as its owner role (s4.6)
+      - type: volume
+        source: carddemo-secrets
+        target: /run/secrets/carddemo-owners/account
+        read_only: true
+        volume:
+          subpath: account
+      # COMBTRAN and CBIMPORT load card's tables as its owner role (s4.6)
+      - type: volume
+        source: carddemo-secrets
+        target: /run/secrets/carddemo-owners/card
+        read_only: true
+        volume:
+          subpath: card
+      # COMBTRAN and CBIMPORT load transaction's tables as its owner role (s4.6)
+      - type: volume
+        source: carddemo-secrets
+        target: /run/secrets/carddemo-owners/transaction
+        read_only: true
+        volume:
+          subpath: transaction
+      - type: bind
+        source: ../app/cpy
+        target: /opt/carddemo/app/cpy
+        read_only: true
       - type: volume
         source: carddemo-datasets
         target: /var/lib/carddemo/datasets
