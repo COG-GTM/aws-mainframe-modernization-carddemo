@@ -60,9 +60,10 @@ def section_one(text):
         m = FENCE.match(line)
         if m and not (m.group(1)[0] == "`" and "`" in line[m.end():]):
             fence = m.group(1)
-        elif line.lstrip(" ").startswith("<!--"):
+        elif re.match(r" {0,3}<!--", line):
             comment = "-->" not in line[line.index("<!--") + 4:]
-        elif line.startswith("## "):
+        elif re.match(r" {0,3}## ", line):
+            line = line.lstrip(" ")
             if state == "inside":
                 state = "after"
             elif state == "before" and SCOPE_HEADING.match(line):

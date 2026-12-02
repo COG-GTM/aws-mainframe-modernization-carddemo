@@ -129,6 +129,12 @@ class CheckScope(unittest.TestCase):
         text = GOOD.replace(self.job_table(), "") + "\n## 2. Other\n\n## 1. Scope\n\n" + self.job_table()
         self.assert_only_jobs_missing(text)
 
+    def test_indented_code_comment_marker_is_not_a_comment(self):
+        self.assertEqual(cs.check(INV, GOOD.replace("\n| Proc |", "\n    <!--\n\n| Proc |", 1))[0], [])
+
+    def test_heading_with_leading_spaces_ends_section_one(self):
+        self.assert_only_jobs_missing(GOOD.replace(self.job_table(), "") + "\n ## 2. Other\n\n" + self.job_table())
+
     def test_tables_in_code_fences_do_not_count(self):
         job_table = "| Job | Disposition |\n|---|---|\n| POSTTRAN | Port |\n"
         errors, _ = cs.check(INV, GOOD.replace(job_table, "```\n" + job_table + "```\n"))
