@@ -13,9 +13,6 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.sql.Connection;
-import java.sql.DriverManager;
-import java.sql.Statement;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -271,8 +268,8 @@ class GoldenSetIT {
         }
 
         // Java: s3.3 load, s3.4 unload as the job's KSDS input, the job, s3.4 unload of the KSDS state
+        // --replace also clears account.interest_cycles, so every run's INTCALC charges the same PARM month again
         dataLoader("--source=ASCII", "--replace", "--data-dir=" + data);
-        clearInterestCycles();
         Path input = root.resolve("java-input");
         // before the job the unload must round-trip the samples exactly (reviewed masks only), or the inputs differ
         dataLoader("--source=ASCII", "--data-dir=" + data, "--unload=" + input);
@@ -416,15 +413,6 @@ class GoldenSetIT {
             List<String> lines = Files.readAllLines(unloaded, StandardCharsets.ISO_8859_1).stream()
                     .map(line -> framed.getOrDefault(line, line)).toList();
             Files.write(unloaded, lines, StandardCharsets.ISO_8859_1);
-        }
-    }
-
-    /** A new run starts with no applied interest cycles, as the reloaded ACCTDATA has none (account-service V4). */
-    private static void clearInterestCycles() throws Exception {
-        try (Connection c = DriverManager.getConnection(ENV.get("CARDDEMO_DB_URL"),
-                CarddemoPostgres.username("account"), CarddemoPostgres.password("account"));
-             Statement st = c.createStatement()) {
-            st.execute("delete from account.interest_cycles");
         }
     }
 
