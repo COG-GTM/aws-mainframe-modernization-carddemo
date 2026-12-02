@@ -73,9 +73,13 @@ public class BatchWindow {
         return jdbc.update("delete from batch.batch_window where job_name = ?", closeJobName);
     }
 
+    /** The windows held, less those of an instance whose latest execution was marked ABANDONED. */
     public List<Window> windows() {
-        return jdbc.query("select job_instance_id, job_name, files, closed_at from batch.batch_window "
-                + "order by closed_at, job_instance_id", ROW);
+        return jdbc.query("select w.job_instance_id, w.job_name, w.files, w.closed_at from batch.batch_window w "
+                + "where not exists (select 1 from batch.batch_job_execution e where e.job_instance_id = "
+                + "w.job_instance_id and e.status = 'ABANDONED' and e.job_execution_id = (select max(x.job_execution_id) "
+                + "from batch.batch_job_execution x where x.job_instance_id = w.job_instance_id)) "
+                + "order by w.closed_at, w.job_instance_id", ROW);
     }
 
     /** The files some window holds closed. */
