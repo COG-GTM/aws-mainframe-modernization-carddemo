@@ -223,8 +223,9 @@ Accepted differences are kept to an allow-list that a human reviews:
 2. **Deliberate deviations** (for example HTML escaping in statements, L26; sequence-based online
    TRAN-IDs, L14; BCrypt passwords, L33) get a checked-in expected output with the deviation id, not a
    mask.
-3. **Kept COBOL defects** (L20) are reproduced and logged once a human has decided to keep them
-   (section 4).
+3. **Kept COBOL defects** (L20) are reproduced and logged once a human has decided to keep them:
+   Q2, Q3, Q9 and Q10 in section 4, plus any defect found later. Signing off section 4 approves its
+   default keep policy for those, and each one gets a residual-risks entry that the s6.3 review checks.
 
 Anything else that differs fails the gate.
 
