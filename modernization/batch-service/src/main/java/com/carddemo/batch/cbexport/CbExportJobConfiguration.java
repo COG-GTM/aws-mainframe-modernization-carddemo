@@ -12,6 +12,7 @@ import com.carddemo.batch.utility.CobolClock;
 import com.carddemo.batch.utility.JobFiles;
 import com.carddemo.batch.utility.KsdsImage;
 import com.carddemo.batch.utility.Sysout;
+import com.carddemo.common.cobol.CodePage;
 import com.carddemo.common.traceability.CobolSource;
 import java.io.ByteArrayOutputStream;
 import java.nio.file.Path;
@@ -33,7 +34,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
  * EXPORT.DATA KSDS) empties the batch work dataset {@code EXPORT.DATA}. STEP02 runs CBEXPORT: customers, accounts,
  * cross-references, transactions and cards, each KSDS read in key order, become CVEXPORT records numbered 1, 2, ...
  * (the EXPFILE key), written in key order as RECFM=F, LRECL 500 (the KSDS unloaded). The KSDS DDs are their unloads
- * (line sequential); they are opened INPUT and left unchanged.
+ * (line sequential); they are opened INPUT and left unchanged. {@code --param=CODEPAGE=EBCDIC} writes EXPFILE in cp037,
+ * as z/OS does (DISPLAY bytes translated, COMP/COMP-3 unchanged); ASCII is the default.
  */
 @Configuration(proxyBeanMethods = false)
 @CobolSource(program = "CBEXPORT")
@@ -76,6 +78,7 @@ public class CbExportJobConfiguration {
                     if (reference == null || GdgCatalog.isRelativeReference(reference)) {
                         throw new InvalidJobParametersException("output DD " + OUTPUT + " must name a file");
                     }
+                    ExportRecords.codePage(parameters);
                 })
                 .start(idcams.deleteDefine("STEP01", cluster))
                 .next(jcl.tasklet("STEP02", new Step02(resolver, cluster)::execute).build())
@@ -94,7 +97,8 @@ public class CbExportJobConfiguration {
         }
 
         @CobolSource(program = "CBEXPORT", paragraph = "0000-MAIN-PROCESSING")
-        RepeatStatus execute(StepContribution contribution, ChunkContext context) {
+        RepeatStatus execute(StepContribution contribution, ChunkContext context)
+                throws InvalidJobParametersException {
             StepExecution step = contribution.getStepExecution();
             Sysout sysout = new Sysout("CBEXPORT");
             try {
@@ -107,10 +111,11 @@ public class CbExportJobConfiguration {
                 JobFiles.checkDistinct(paths, Map.of(OUTPUT, expfile));
                 Map<Input, List<byte[]>> records = export.initialize(paths);
                 byte[] data = export.run(records);
+                CodePage codePage = ExportRecords.codePage(step.getJobParameters());
                 abendOnFailure(sysout, "6000-FINALIZE", () -> {
                     cluster.truncate();
                     cluster.load(RecordFormat.FB.read(data, ExportRecords.LENGTH));
-                    JobFiles.write(expfile, data);
+                    JobFiles.write(expfile, recode(data, codePage));
                     return null;
                 });
                 export.finish();
@@ -217,6 +222,15 @@ public class CbExportJobConfiguration {
                 case CARDFILE -> "5700-CREATE-CARD-EXPORT-RECORD";
             };
         }
+    }
+
+    /** EXPFILE in {@code CODEPAGE}; {@code EXPORT.DATA} keeps the ASCII form the other batch work datasets hold. */
+    static byte[] recode(byte[] data, CodePage codePage) {
+        ByteArrayOutputStream out = new ByteArrayOutputStream(data.length);
+        for (byte[] record : RecordFormat.FB.read(data, ExportRecords.LENGTH)) {
+            out.writeBytes(ExportRecords.recode(record, CodePage.ASCII, codePage));
+        }
+        return out.toByteArray();
     }
 
     /** {@code PIC 9(09)} as DISPLAYed. */

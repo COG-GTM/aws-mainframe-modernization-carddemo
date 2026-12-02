@@ -3,6 +3,7 @@ package com.carddemo.batch.cbexport;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.carddemo.batch.cbimport.ImportRecords;
+import com.carddemo.common.cobol.CodePage;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -70,5 +71,28 @@ class ExportImportRecordsTest {
         byte[] tran = sample("dailytran.txt", 350);
         assertThat(Arrays.copyOf(ImportRecords.transaction(ExportRecords.transaction(tran, TS, 5)), 330))
                 .isEqualTo(Arrays.copyOf(tran, 330));
+    }
+
+    @Test
+    void recodeTranslatesDisplayBytesToCp037AndKeepsCompFields() throws Exception {
+        byte[][] records = {
+            ExportRecords.customer(sample("custdata.txt", 500), TS, 1),
+            ExportRecords.account(sample("acctdata.txt", 300), TS, 2),
+            ExportRecords.xref(sample("cardxref.txt", 50), TS, 3),
+            ExportRecords.transaction(sample("dailytran.txt", 350), TS, 4),
+            ExportRecords.card(sample("carddata.txt", 150), TS, 5)};
+        for (byte[] ascii : records) {
+            byte[] ebcdic = ExportRecords.recode(ascii, CodePage.ASCII, CodePage.EBCDIC);
+            assertThat(CodePage.EBCDIC.decode(ebcdic, 0, 27)).isEqualTo(new String(ascii, 0, 27,
+                    StandardCharsets.ISO_8859_1));
+            assertThat(Arrays.copyOfRange(ebcdic, 27, 31)).isEqualTo(Arrays.copyOfRange(ascii, 27, 31));
+            assertThat(ExportRecords.recode(ebcdic, CodePage.EBCDIC, CodePage.ASCII)).isEqualTo(ascii);
+        }
+        byte[] account = ExportRecords.recode(records[1], CodePage.ASCII, CodePage.EBCDIC);
+        assertThat(Arrays.copyOfRange(account, 52, 59)).as("EXP-ACCT-CURR-BAL COMP-3")
+                .isEqualTo(Arrays.copyOfRange(records[1], 52, 59));
+        assertThat(account[70]).as("overpunched sign of EXP-ACCT-CREDIT-LIMIT, -fsign=EBCDIC")
+                .isEqualTo(CodePage.EBCDIC.encode(new String(records[1], 70, 1, StandardCharsets.ISO_8859_1))[0]);
+        assertThat(account[70] & 0xF0).isIn(0xC0, 0xD0);
     }
 }

@@ -1,5 +1,6 @@
 package com.carddemo.batch.cbimport;
 
+import com.carddemo.batch.cbexport.ExportRecords;
 import com.carddemo.batch.framework.BatchAbendException;
 import com.carddemo.batch.framework.BatchCommandLine;
 import com.carddemo.batch.framework.DatasetResolver;
@@ -12,6 +13,7 @@ import com.carddemo.batch.utility.JobFiles;
 import com.carddemo.batch.utility.KsdsImage;
 import com.carddemo.batch.utility.Sysout;
 import com.carddemo.batch.utility.SystemOfRecord;
+import com.carddemo.common.cobol.CodePage;
 import com.carddemo.common.traceability.CobolSource;
 import com.carddemo.dataloader.Dataset;
 import com.carddemo.dataloader.Datasets;
@@ -40,7 +42,8 @@ import org.springframework.context.annotation.Configuration;
  * EXPORT.DATA KSDS as written by CBEXPORT, RECFM=F, LRECL 500, read in EXPORT-SEQUENCE-NUM order) is split by record
  * type into CUSTOUT (FB 500), ACCTOUT (FB 300), XREFOUT (FB 50), TRNXOUT (FB 350) and CARDOUT (FB 150); a record of
  * any other type writes an ERROUT line (FB 132). EXPFILE is opened INPUT and left unchanged; the outputs are
- * DISP=(NEW,CATLG,DELETE): written complete or deleted.
+ * DISP=(NEW,CATLG,DELETE): written complete or deleted. EXPFILE is ASCII unless {@code --param=CODEPAGE=EBCDIC}
+ * (cp037, a z/OS branch export); the outputs are always ASCII.
  */
 @Configuration(proxyBeanMethods = false)
 @CobolSource(program = "CBIMPORT")
@@ -74,6 +77,7 @@ public class CbImportJobConfiguration {
                             throw new InvalidJobParametersException("output DD " + dd + " must name a file");
                         }
                     }
+                    ExportRecords.codePage(parameters);
                 })
                 .start(jcl.tasklet("STEP01", new Step01(resolver, tables)::execute).build())
                 .build();
@@ -91,7 +95,8 @@ public class CbImportJobConfiguration {
         }
 
         @CobolSource(program = "CBIMPORT", paragraph = "0000-MAIN-PROCESSING")
-        RepeatStatus execute(StepContribution contribution, ChunkContext context) {
+        RepeatStatus execute(StepContribution contribution, ChunkContext context)
+                throws InvalidJobParametersException {
             StepExecution step = contribution.getStepExecution();
             Sysout.checkBinding(step);
             Sysout sysout = new Sysout(JOB);
@@ -104,7 +109,7 @@ public class CbImportJobConfiguration {
                 }
                 JobFiles.checkDistinct(Map.of(INPUT, expfile), outputs);
                 outputs.values().forEach(JobFiles::delete);
-                List<byte[]> records = run.initialize(expfile);
+                List<byte[]> records = run.initialize(expfile, ExportRecords.codePage(step.getJobParameters()));
                 run.process(records);
                 run.validate();
                 try {
@@ -179,13 +184,14 @@ public class CbImportJobConfiguration {
 
         /** 1000-INITIALIZE: start message, import date/time from FUNCTION CURRENT-DATE, 1100-OPEN-FILES. */
         @CobolSource(program = "CBIMPORT", paragraph = "1000-INITIALIZE")
-        List<byte[]> initialize(Path expfile) {
+        List<byte[]> initialize(Path expfile, CodePage codePage) {
             sysout.display("CBIMPORT: Starting Customer Data Import");
             byte[] bytes = abendOnFailure(sysout, "1100-OPEN-FILES", () -> JobFiles.read(INPUT, expfile));
             sysout.display("CBIMPORT: Import Date: " + now.format(DateTimeFormatter.ofPattern("yyyy-MM-dd")));
             sysout.display("CBIMPORT: Import Time: " + now.format(DateTimeFormatter.ofPattern("HH:mm:ss")));
             return abendOnFailure(sysout, "2100-READ-EXPORT-RECORD", () -> KsdsImage.keyOrder(
-                    RecordFormat.FB.read(bytes, 500), 27, 4));
+                    RecordFormat.FB.read(bytes, 500).stream()
+                            .map(r -> ExportRecords.recode(r, codePage, CodePage.ASCII)).toList(), 27, 4));
         }
 
         /** 2000-PROCESS-EXPORT-FILE / 2200-PROCESS-RECORD-BY-TYPE: EVALUATE EXPORT-REC-TYPE. */

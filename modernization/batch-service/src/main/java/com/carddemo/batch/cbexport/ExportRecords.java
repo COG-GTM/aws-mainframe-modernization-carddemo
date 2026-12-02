@@ -1,6 +1,7 @@
 package com.carddemo.batch.cbexport;
 
 import com.carddemo.common.cobol.BinaryNumber;
+import com.carddemo.common.cobol.CodePage;
 import com.carddemo.common.cobol.PackedDecimal;
 import com.carddemo.common.cobol.ZonedDecimal;
 import com.carddemo.common.traceability.CobolSource;
@@ -9,6 +10,9 @@ import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.Arrays;
+import java.util.Locale;
+import org.springframework.batch.core.job.parameters.InvalidJobParametersException;
+import org.springframework.batch.core.job.parameters.JobParameters;
 
 /**
  * CBEXPORT's record moves into the CVEXPORT {@code EXPORT-RECORD} (500 bytes: type, 26-byte timestamp,
@@ -27,7 +31,19 @@ public final class ExportRecords {
     static final String BRANCH = "0001";
     static final String REGION = "NORTH";
 
+    /** EXPFILE's code page for CBEXPORT and CBIMPORT: {@code ASCII} (default) or {@code EBCDIC} (cp037). */
+    public static final String CODEPAGE = "CODEPAGE";
+
     private ExportRecords() {
+    }
+
+    public static CodePage codePage(JobParameters parameters) throws InvalidJobParametersException {
+        try {
+            return CodePage.valueOf(parameters.getString(CODEPAGE, "ASCII").toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException e) {
+            throw new InvalidJobParametersException(CODEPAGE + " must be ASCII or EBCDIC: "
+                    + parameters.getString(CODEPAGE));
+        }
     }
 
     /** 1050-GENERATE-TIMESTAMP: {@code YYYY-MM-DD HH:MM:SS.00} from ACCEPT DATE YYYYMMDD / ACCEPT TIME. */
@@ -101,6 +117,34 @@ public final class ExportRecords {
         binary(BigDecimal.ZERO, 3, out, DATA + 24); // EXP-CARD-CVV-CD: d-cvv-storage = drop-cvv, the export writes 000
         copy(card, 30, out, DATA + 26, 60);      // embossed name, expiration date
         out[DATA + 86] = card[90];               // CARD-ACTIVE-STATUS
+        return out;
+    }
+
+    /** COMP and COMP-3 fields as {offset, length}: the header's sequence, then each record type's REDEFINES. */
+    private static int[][] binaryFields(char type) {
+        return switch (type) {
+            case 'C' -> new int[][] {{SEQUENCE_OFFSET, 4}, {DATA, 4}, {DATA + 324, 2}};
+            case 'A' -> new int[][] {{SEQUENCE_OFFSET, 4}, {DATA + 12, 7}, {DATA + 31, 7}, {DATA + 80, 8}};
+            case 'X' -> new int[][] {{SEQUENCE_OFFSET, 4}, {DATA + 25, 8}};
+            case 'T' -> new int[][] {{SEQUENCE_OFFSET, 4}, {DATA + 132, 6}, {DATA + 138, 4}};
+            case 'D' -> new int[][] {{SEQUENCE_OFFSET, 4}, {DATA + 16, 8}, {DATA + 24, 2}};
+            default -> new int[][] {{SEQUENCE_OFFSET, 4}};
+        };
+    }
+
+    /**
+     * An export record in another code page (EXPFILE as z/OS writes it is cp037): every DISPLAY byte is translated,
+     * including overpunched signs ({@code -fsign=EBCDIC}), and the COMP/COMP-3 fields are copied unchanged (L5).
+     * An unknown record type keeps only the header's sequence binary.
+     */
+    public static byte[] recode(byte[] record, CodePage from, CodePage to) {
+        if (from == to) {
+            return record.clone();
+        }
+        byte[] out = to.encode(from.decode(record, 0, record.length));
+        for (int[] field : binaryFields(from.decode(record, 0, 1).charAt(0))) {
+            System.arraycopy(record, field[0], out, field[0], field[1]);
+        }
         return out;
     }
 
