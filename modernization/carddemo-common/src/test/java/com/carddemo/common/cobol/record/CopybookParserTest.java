@@ -37,7 +37,11 @@ class CopybookParserTest {
     void reportCopybookWithEditedPicturesParses() {
         List<RecordLayout> records = CopybookParser.parse(Copybooks.source("CVTRA07Y"));
         assertThat(records).extracting(RecordLayout::name).contains("TRANSACTION-DETAIL-REPORT", "REPORT-GRAND-TOTALS");
+        assertThat(records).allSatisfy(r -> assertThat(r.fields().stream().mapToInt(FieldLayout::length).sum())
+                .as(r.name()).isEqualTo(r.length()));
         RecordLayout detail = records.stream().filter(r -> r.name().equals("TRANSACTION-DETAIL-REPORT")).findFirst().orElseThrow();
+        byte[] line = RecordCodec.of(detail, com.carddemo.common.cobol.CodePage.ASCII).encode(DecodedRecord.empty(detail));
+        assertThat(line).hasSize(detail.length());
         assertThat(detail.field("TRAN-REPORT-AMT", Set.of()).picture().category()).isEqualTo(Picture.Category.NUMERIC_EDITED);
     }
 
