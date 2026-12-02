@@ -34,6 +34,13 @@ class KeysetPageTest {
     }
 
     @Test
+    void COTRN00C_STARTBR_TRANSACT_FILE_lowValuesKeyStartsFromTheTop() {
+        var request = new KeysetPageRequest("\0\0\0\0", KeysetDirection.FORWARD, 2);
+        assertThat(request.fromTop()).isTrue();
+        assertThat(KeysetPage.fromProbe(List.of("01"), request).hasPrev()).isFalse();
+    }
+
+    @Test
     void sizeIsBounded() {
         assertThatThrownBy(() -> new KeysetPageRequest(null, null, 0)).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> new KeysetPageRequest(null, null, 501)).isInstanceOf(IllegalArgumentException.class);

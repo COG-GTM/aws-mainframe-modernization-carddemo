@@ -1,5 +1,6 @@
 package com.carddemo.common.paging;
 
+import com.carddemo.common.cobol.CobolText;
 import com.carddemo.common.traceability.CobolSource;
 
 /**
@@ -16,7 +17,7 @@ public record KeysetPageRequest(String startKey, KeysetDirection direction, int 
         if (size < 1 || size > MAX_SIZE) {
             throw new IllegalArgumentException("size must be between 1 and " + MAX_SIZE);
         }
-        startKey = startKey == null || startKey.isBlank() ? null : startKey;
+        startKey = CobolText.trimToNull(startKey) == null ? null : startKey;
         direction = direction == null ? KeysetDirection.FORWARD : direction;
     }
 
