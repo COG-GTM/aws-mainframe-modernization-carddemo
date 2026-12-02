@@ -47,6 +47,11 @@ class NightlyChainGoldenSetIT {
             "CREASTMT", "TRANREPT", "WAITSTEP", "OPENFIL");
     /** NIGHTLY step names that are not the job's name (CardDemo.ca7 CLCIFIL/OPCIFIL run CLOSEFIL/OPENFIL). */
     static final Map<String, String> STEP = Map.of("CLOSEFIL", "CLCIFIL", "OPENFIL", "OPCIFIL");
+    /** Jobs whose outputs are compared, each with a golden/nightly spec (a missing spec fails the test). */
+    static final List<String> COMPARED = List.of("TRANBKP", "POSTTRAN", "INTCALC", "COMBTRAN", "CREASTMT",
+            "TRANREPT");
+    /** Steps that run an unmodified COBOL program: the Java step's RC must be the program's RETURN-CODE. */
+    static final Set<String> PROGRAM_RC = Set.of("POSTTRAN", "INTCALC", "CREASTMT", "TRANREPT");
     private static final Pattern MASKED = Pattern.compile("^OK\\s+(\\S+).*masked \\(reviewed\\): \\{(.*)}$");
 
     @BeforeAll
@@ -57,6 +62,10 @@ class NightlyChainGoldenSetIT {
     @Test
     void theNightlyChainMatchesCobolOverConsecutiveBusinessDays() throws Exception {
         GoldenSetIT.deleteTree(ROOT);
+        for (String spec : List.of("TRANBKP", "POSTTRAN", "POSTTRAN-MONTHLY", "INTCALC", "COMBTRAN", "CREASTMT",
+                "TRANREPT", "END-OF-DAY", "allow-list")) {
+            assertThat(SPECS.resolve(spec + ".tsv")).as("golden/nightly spec").isRegularFile();
+        }
         Path base = GoldenSetIT.editedData(ROOT.resolve("app"), Map.of(), null);
         NightlyChainFixtures.EdgeCards edges = NightlyChainFixtures.edgeCards(base.resolve("ASCII"));
         base = GoldenSetIT.editedData(ROOT.resolve("base"), NightlyChainFixtures.baseEdits(edges), null);
@@ -104,9 +113,13 @@ class NightlyChainGoldenSetIT {
                 Map<String, String> row = new LinkedHashMap<>();
                 for (String job : CHAIN) {
                     String spec = job.equals("POSTTRAN") && monthly ? "POSTTRAN-MONTHLY" : job;
+                    String javaStep = javaRc.getOrDefault(STEP.getOrDefault(job, job), "?");
+                    if (PROGRAM_RC.contains(job) && cobolRc.containsKey(job)) {
+                        assertThat(javaStep).as(job + " return code on " + date)
+                                .isEqualTo("RC%04d".formatted(cobolRc.get(job)));
+                    }
                     String result;
-                    if (!Files.exists(SPECS.resolve(spec + ".tsv")) || (!monthly && Set.of("INTCALC", "CREASTMT")
-                            .contains(job))) {
+                    if (!COMPARED.contains(job) || (!monthly && Set.of("INTCALC", "CREASTMT").contains(job))) {
                         result = "-";
                     } else {
                         String report = check(spec, reference.resolve(job), java.resolve(job));
@@ -116,7 +129,7 @@ class NightlyChainGoldenSetIT {
                         result = report.lines().filter(l -> l.startsWith("g-harness")).findFirst().orElse("?")
                                 .replace("g-harness ", "");
                     }
-                    row.put(job, "Java " + javaRc.getOrDefault(STEP.getOrDefault(job, job), "?") + " / COBOL "
+                    row.put(job, "Java " + javaStep + " / COBOL "
                             + (cobolRc.containsKey(job) ? cobolRc.get(job) : "-") + " / " + result);
                 }
                 String report = check("END-OF-DAY", reference.resolve("END-OF-DAY"), java.resolve("END-OF-DAY"));
@@ -159,25 +172,36 @@ class NightlyChainGoldenSetIT {
      */
     private static void assertCoverage() throws IOException {
         Set<String> reasons = new TreeSet<>();
-        Map<LocalDate, Set<String>> rejected = new LinkedHashMap<>();
         for (LocalDate date : DAYS) {
+            String ymd = date.format(DateTimeFormatter.BASIC_ISO_DATE);
             byte[] rejs = Files.readAllBytes(ROOT.resolve("reference").resolve(date.toString())
                     .resolve("POSTTRAN/DALYREJS"));
-            Set<String> ids = new LinkedHashSet<>();
+            Map<String, String> rejected = new LinkedHashMap<>();
             for (int at = 0; at + 430 <= rejs.length; at += 430) {
-                reasons.add(new String(rejs, at + 350, 4, StandardCharsets.ISO_8859_1));
-                ids.add(new String(rejs, at, 16, StandardCharsets.ISO_8859_1));
+                rejected.put(new String(rejs, at, 16, StandardCharsets.ISO_8859_1),
+                        new String(rejs, at + 350, 4, StandardCharsets.ISO_8859_1));
             }
-            rejected.put(date, ids);
+            reasons.addAll(rejected.values());
+            Map<String, String> expected = new TreeMap<>();
+            NightlyChainFixtures.PROBES.forEach((seq, reason) -> expected.put("D%s%07d".formatted(ymd, seq), reason));
+            String orphan = "D%s%07d".formatted(ymd, NightlyChainFixtures.DAILY_SAMPLES + 2);
+            String leap = "D%s%07d".formatted(ymd, NightlyChainFixtures.LEAP_PROBE);
+            if (date.equals(MONTH_END)) {
+                // clean CARDXREF: the card finds its own account again, whose sample expiration date has passed
+                expected.put(orphan, "0103");
+            }
+            if (date.isAfter(LocalDate.parse(NightlyChainFixtures.LEAP_EXPIRY))) {
+                expected.put(leap, "0103");
+            } else {
+                assertThat(rejected).as("leap-day account posts up to its expiration day " + date)
+                        .doesNotContainKey(leap);
+            }
+            Map<String, String> probes = new TreeMap<>(rejected);
+            probes.keySet().retainAll(expected.keySet());
+            assertThat(probes).as("CBTRN02C 1500-VALIDATE-TRAN reason of each probe on " + date)
+                    .isEqualTo(expected);
         }
-        assertThat(reasons).as("CBTRN02C 1500-VALIDATE-TRAN reject reasons").containsExactly("0100", "0101", "0102",
-                "0103");
-        int leapSeq = NightlyChainFixtures.DAILY_SAMPLES + 6;
-        String leap = "D" + "%s%07d";
-        assertThat(rejected.get(MONTH_END)).as("leap-day account posts on its expiration day")
-                .doesNotContain(leap.formatted("20240229", leapSeq));
-        assertThat(rejected.get(DAYS.get(3))).as("leap-day account expired the day after")
-                .contains(leap.formatted("20240301", leapSeq));
+        assertThat(reasons).as("CBTRN02C reject reasons").containsExactly("0100", "0101", "0102", "0103");
         String sysout = Files.readString(ROOT.resolve("reference").resolve(MONTH_END.toString())
                 .resolve("INTCALC/INTCALC.sysout"), StandardCharsets.ISO_8859_1);
         assertThat(sysout).as("CBACT04C DEFAULT fallback").contains("TRY WITH DEFAULT GROUP CODE");
@@ -212,7 +236,7 @@ class NightlyChainGoldenSetIT {
         long cycle = GoldenSetIT.count("batch", "select max(job_instance_id) from batch.batch_job_instance "
                 + "where job_name = 'NIGHTLY'");
         Map<String, String> rc = new LinkedHashMap<>();
-        for (List<String> step : GoldenSetIT.rows("batch", "select s.step_name, s.exit_code from "
+        for (List<String> step : GoldenSetIT.rows("batch", "select s.step_name, s.exit_message from "
                 + "batch.batch_step_execution s join batch.batch_job_execution e on e.job_execution_id = "
                 + "s.job_execution_id where e.job_instance_id = " + cycle + " order by s.step_execution_id")) {
             rc.put(step.get(0), step.get(1));
@@ -282,7 +306,7 @@ class NightlyChainGoldenSetIT {
     private static String report(Map<String, Map<String, String>> table, StringBuilder checks,
                                  Map<String, Set<String>> masked, List<String[]> allowList) {
         StringBuilder out = new StringBuilder("NIGHTLY full-chain golden set (s6.1): ").append(DAYS.size())
-                .append(" business days, cell = Java step exit / COBOL RC / g-harness\n");
+                .append(" business days, cell = Java step RC / COBOL RC / g-harness\n");
         table.forEach((day, row) -> {
             out.append("\n").append(day).append('\n');
             row.forEach((job, cell) -> out.append(String.format("  %-10s %s%n", job, cell)));
@@ -366,7 +390,6 @@ class NightlyChainGoldenSetIT {
             String clock = date.toString().replace('-', '/') + " 00:00:00.00";
             Map<String, Integer> rc = new LinkedHashMap<>();
             Path bkup = tranbkp(reference.resolve("TRANBKP"));
-            rc.put("TRANBKP", 0);
             rc.put("POSTTRAN", posttran(dalytran, reference.resolve("POSTTRAN"), clock, monthly));
             Path systran = null;
             if (monthly) {

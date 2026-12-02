@@ -29,6 +29,15 @@ final class NightlyChainFixtures {
     static final String LEAP_EXPIRY = "2024-02-29";
     static final String FAR_EXPIRY = "2030-12-31";
     static final int DAILY_SAMPLES = 60;
+    /**
+     * DALYTRAN-AMT +99,999.99 for the 102 probes: far above the account's limit, yet small enough that
+     * {@code WS-TEMP-BAL} (PIC S9(09)V99) cannot wrap below the limit when the day already credited the account.
+     */
+    static final String OVER_LIMIT = "0000999999I";
+    /** DALYTRAN sequence of the probes after the samples, and the CBTRN02C reason each one gets. */
+    static final Map<Integer, String> PROBES = Map.of(DAILY_SAMPLES + 1, "0100", DAILY_SAMPLES + 2, "0101",
+            DAILY_SAMPLES + 3, "0102", DAILY_SAMPLES + 4, "0103", DAILY_SAMPLES + 5, "0103");
+    static final int LEAP_PROBE = DAILY_SAMPLES + 6;
 
     private NightlyChainFixtures() {
     }
@@ -100,9 +109,9 @@ final class NightlyChainFixtures {
         out.add(id(ymd, ++seq) + splice(purchase, 262 - 16, UNKNOWN_CARD));                       // 100
         out.add(id(ymd, ++seq) + splice(purchase, 262 - 16, ORPHAN_CARD));                        // 101
         String limit = splice(purchase, 262 - 16, edges.limitCard());
-        out.add(id(ymd, ++seq) + splice(limit, 132 - 16, "9999999999I"));                          // 102
+        out.add(id(ymd, ++seq) + splice(limit, 132 - 16, OVER_LIMIT));                          // 102
         out.add(id(ymd, ++seq) + splice(limit, 278 - 16, "2099-01-01"));                           // 103
-        out.add(id(ymd, ++seq) + splice(splice(limit, 132 - 16, "9999999999I"), 278 - 16, "2099-01-01")); // 102 -> 103
+        out.add(id(ymd, ++seq) + splice(splice(limit, 132 - 16, OVER_LIMIT), 278 - 16, "2099-01-01")); // 102 -> 103
         // posts up to 2024-02-29 (expiration = transaction date), 103 on 2024-03-01
         out.add(id(ymd, ++seq) + splice(purchase, 262 - 16, edges.leapCard()));
         return out;
