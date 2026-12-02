@@ -165,9 +165,9 @@ public class DalytranInput implements Persistable<DalytranRecordId> {
         return amt;
     }
 
-    /** Stores like a COBOL MOVE into the picture: truncated to scale 2, overflow rejected (L1, L2). */
+    /** Stores like a COBOL MOVE into the picture: decimals truncate, high-order digits drop (L1, L2). */
     public void setAmt(BigDecimal amt) {
-        this.amt = amt == null ? null : CobolDecimal.store(amt, 9, 2);
+        this.amt = amt == null ? null : CobolDecimal.move(amt, 9, 2, true);
     }
 
     public Long getMerchantId() {

@@ -103,27 +103,27 @@ public class Account {
         return currBal;
     }
 
-    /** Stores like a COBOL MOVE into the picture: truncated to scale 2, overflow rejected (L1, L2). */
+    /** Stores like a COBOL MOVE into the picture: decimals truncate, high-order digits drop (L1, L2). */
     public void setCurrBal(BigDecimal currBal) {
-        this.currBal = currBal == null ? null : CobolDecimal.store(currBal, 10, 2);
+        this.currBal = currBal == null ? null : CobolDecimal.move(currBal, 10, 2, true);
     }
 
     public BigDecimal getCreditLimit() {
         return creditLimit;
     }
 
-    /** Stores like a COBOL MOVE into the picture: truncated to scale 2, overflow rejected (L1, L2). */
+    /** Stores like a COBOL MOVE into the picture: decimals truncate, high-order digits drop (L1, L2). */
     public void setCreditLimit(BigDecimal creditLimit) {
-        this.creditLimit = creditLimit == null ? null : CobolDecimal.store(creditLimit, 10, 2);
+        this.creditLimit = creditLimit == null ? null : CobolDecimal.move(creditLimit, 10, 2, true);
     }
 
     public BigDecimal getCashCreditLimit() {
         return cashCreditLimit;
     }
 
-    /** Stores like a COBOL MOVE into the picture: truncated to scale 2, overflow rejected (L1, L2). */
+    /** Stores like a COBOL MOVE into the picture: decimals truncate, high-order digits drop (L1, L2). */
     public void setCashCreditLimit(BigDecimal cashCreditLimit) {
-        this.cashCreditLimit = cashCreditLimit == null ? null : CobolDecimal.store(cashCreditLimit, 10, 2);
+        this.cashCreditLimit = cashCreditLimit == null ? null : CobolDecimal.move(cashCreditLimit, 10, 2, true);
     }
 
     public LocalDate getOpenDate() {
@@ -154,18 +154,18 @@ public class Account {
         return currCycCredit;
     }
 
-    /** Stores like a COBOL MOVE into the picture: truncated to scale 2, overflow rejected (L1, L2). */
+    /** Stores like a COBOL MOVE into the picture: decimals truncate, high-order digits drop (L1, L2). */
     public void setCurrCycCredit(BigDecimal currCycCredit) {
-        this.currCycCredit = currCycCredit == null ? null : CobolDecimal.store(currCycCredit, 10, 2);
+        this.currCycCredit = currCycCredit == null ? null : CobolDecimal.move(currCycCredit, 10, 2, true);
     }
 
     public BigDecimal getCurrCycDebit() {
         return currCycDebit;
     }
 
-    /** Stores like a COBOL MOVE into the picture: truncated to scale 2, overflow rejected (L1, L2). */
+    /** Stores like a COBOL MOVE into the picture: decimals truncate, high-order digits drop (L1, L2). */
     public void setCurrCycDebit(BigDecimal currCycDebit) {
-        this.currCycDebit = currCycDebit == null ? null : CobolDecimal.store(currCycDebit, 10, 2);
+        this.currCycDebit = currCycDebit == null ? null : CobolDecimal.move(currCycDebit, 10, 2, true);
     }
 
     public String getAddrZip() {

@@ -62,8 +62,8 @@ public class DisclosureGroup implements Persistable<DisclosureGroupId> {
         return intRate;
     }
 
-    /** Stores like a COBOL MOVE into the picture: truncated to scale 2, overflow rejected (L1, L2). */
+    /** Stores like a COBOL MOVE into the picture: decimals truncate, high-order digits drop (L1, L2). */
     public void setIntRate(BigDecimal intRate) {
-        this.intRate = intRate == null ? null : CobolDecimal.store(intRate, 4, 2);
+        this.intRate = intRate == null ? null : CobolDecimal.move(intRate, 4, 2, true);
     }
 }
