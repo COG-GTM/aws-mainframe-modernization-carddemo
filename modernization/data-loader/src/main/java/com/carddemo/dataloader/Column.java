@@ -15,7 +15,7 @@ public record Column(String name, String field, Rule rule, boolean key) {
 
     /** Conversion rules of copybook-to-schema.md §2 that the loader applies. */
     @NoCobolSource(reason = "copybook-to-schema conversion rule names")
-    public enum Rule { TEXT, NUMBER, MONEY, DATE, PASSWORD }
+    public enum Rule { TEXT, NUMBER, MONEY, DATE, PASSWORD, TIMESTAMP }
 
     static Column key(String name, String field, Rule rule) {
         return new Column(name, field, rule, true);

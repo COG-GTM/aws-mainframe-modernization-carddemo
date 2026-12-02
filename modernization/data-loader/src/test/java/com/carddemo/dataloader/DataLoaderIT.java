@@ -296,7 +296,7 @@ class DataLoaderIT {
         }
     }
 
-    private static Connection connect(String schema) throws SQLException {
+    static Connection connect(String schema) throws SQLException {
         return DriverManager.getConnection(ENV.get("CARDDEMO_DB_URL"), CarddemoPostgres.username(schema),
                 CarddemoPostgres.password(schema));
     }

@@ -101,7 +101,7 @@ public final class DataLoader {
     /** One decoded dataset ready to write. */
     @NoCobolSource(reason = "decoded dataset")
     record Prepared(Dataset dataset, String file, List<byte[]> records, List<Object[]> rows, Summary source,
-                    String note) {
+                    String note, List<SourceForms.Form> forms) {
     }
 
     private final Options options;
@@ -160,22 +160,56 @@ public final class DataLoader {
             throw new LoadException(dataset.name() + ": source file " + path + " not found");
         }
         RecordCodec codec = codec(dataset);
-        List<byte[]> records = read(dataset, path, codec.layout().length());
-        return switch (dataset.kind()) {
+        List<LineSequentialFile.Line> lines = read(dataset, path, codec.layout().length());
+        List<byte[]> records = lines.stream().map(LineSequentialFile.Line::record).toList();
+        Prepared prepared = switch (dataset.kind()) {
             case TABLE, ALIAS -> prepareTable(dataset, file, codec, records);
             case WORK -> prepareWork(dataset, file, codec, records);
             case STAGING -> prepareStaging(dataset, file, codec, records);
-            case NOT_DATA -> prepareNotData(dataset, file, codec.layout(), records);
+            case NOT_DATA -> prepareNotData(dataset, file, codec, records);
         };
+        return withForms(prepared, lines);
     }
 
-    private List<byte[]> read(Dataset dataset, Path path, int lrecl) {
+    /**
+     * Adds the ASCII line framing to the observed source forms and keeps the rows to store (s3.4: the unloader writes
+     * the file back from the table and these forms).
+     */
+    private Prepared withForms(Prepared p, List<LineSequentialFile.Line> lines) {
+        Map<String, Map<String, String>> observed = new LinkedHashMap<>();
+        for (SourceForms.Form form : p.forms()) {
+            observed.computeIfAbsent(form.recordKey(), k -> new LinkedHashMap<>()).put(form.item(), form.form());
+        }
+        if (options.format() == SourceFormat.ASCII) {
+            List<String> keys = p.dataset().table() != null && p.dataset().kind() != Kind.NOT_DATA
+                    ? recordKeys(p) : IntStream.rangeClosed(1, lines.size()).mapToObj(Integer::toString).toList();
+            for (int i = 0; i < lines.size(); i++) {
+                observed.computeIfAbsent(keys.get(i), k -> new LinkedHashMap<>()).putAll(SourceForms.framing(lines.get(i)));
+            }
+        }
+        List<SourceForms.Form> forms = new ArrayList<>(SourceForms.compress(observed));
+        forms.add(new SourceForms.Form(SourceForms.DATASET, SourceForms.SOURCE_FORMAT, options.format().name()));
+        if (p.dataset().kind() == Kind.NOT_DATA && !p.records().isEmpty()) {
+            forms.add(new SourceForms.Form(SourceForms.DATASET, SourceForms.PLACEHOLDER_RECORDS,
+                    Integer.toString(p.records().size())));
+        }
+        return new Prepared(p.dataset(), p.file(), p.records(), p.rows(), p.source(), p.note(), forms);
+    }
+
+    /** Keys of the source records in file order. */
+    private List<String> recordKeys(Prepared p) {
+        RecordCodec codec = codec(p.dataset());
+        return p.records().stream().map(r -> keyOf(p.dataset().table(), codec.decode(r))).toList();
+    }
+
+    private List<LineSequentialFile.Line> read(Dataset dataset, Path path, int lrecl) {
         try {
             byte[] data = Files.readAllBytes(path);
             if (options.format() == SourceFormat.EBCDIC) {
-                return FixedLengthFile.split(data, lrecl);
+                return FixedLengthFile.split(data, lrecl).stream()
+                        .map(r -> new LineSequentialFile.Line(r, lrecl, new byte[0])).toList();
             }
-            return LineSequentialFile.read(data, lrecl).stream().map(LineSequentialFile.Line::record).toList();
+            return LineSequentialFile.read(data, lrecl);
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         } catch (IllegalArgumentException e) {
@@ -188,6 +222,8 @@ public final class DataLoader {
         List<Object[]> rows = new ArrayList<>(records.size());
         Set<String> keys = new LinkedHashSet<>();
         Map<String, BigDecimal> totals = zeroTotals(table);
+        TableImage image = new TableImage(dataset, codec);
+        List<SourceForms.Form> forms = new ArrayList<>();
         for (int i = 0; i < records.size(); i++) {
             int recordNumber = i + 1;
             Object[] row;
@@ -196,6 +232,9 @@ public final class DataLoader {
                 DecodedRecord decoded = codec.decode(records.get(i));
                 key = keyOf(table, decoded);
                 row = convert(table, decoded, key);
+                String recordKey = key;
+                image.observe(row, key, records.get(i))
+                        .forEach((item, form) -> forms.add(new SourceForms.Form(recordKey, item, form)));
             } catch (RuntimeException e) {
                 throw rejected(dataset, recordNumber, e);
             }
@@ -225,7 +264,7 @@ public final class DataLoader {
         String note = dataset.kind() == Kind.ALIAS
                 ? "byte-identical copy of the ACCTFILE input; reconciled against " + table.qualified() + ", not loaded twice"
                 : null;
-        return new Prepared(dataset, file, records, rows, new Summary(records.size(), keys, totals, null), note);
+        return new Prepared(dataset, file, records, rows, new Summary(records.size(), keys, totals, null), note, forms);
     }
 
     private Prepared prepareWork(Dataset dataset, String file, RecordCodec codec, List<byte[]> records) {
@@ -260,7 +299,7 @@ public final class DataLoader {
                     + " records before storing (d-cvv-storage = drop-cvv)";
         }
         return new Prepared(dataset, file, stored, List.of(), new Summary(records.size(), keys, totals,
-                digest(stored)), note);
+                digest(stored)), note, List.of());
     }
 
     /**
@@ -304,13 +343,19 @@ public final class DataLoader {
         }
         String note = "raw " + options.format() + " records + typed columns, job instance " + STAGING_JOB_NAME + "/"
                 + STAGING_JOB_KEY + " (POSTTRAN input, s4.3)";
-        return new Prepared(dataset, file, records, rows, new Summary(records.size(), keys, totals, digest(records)), note);
+        return new Prepared(dataset, file, records, rows, new Summary(records.size(), keys, totals, digest(records)), note,
+                List.of());
     }
 
     /** L32: every field but FILLER is LOW-VALUES; REPRO of such a record would load a TRAN-ID of x'00's. */
-    private Prepared prepareNotData(Dataset dataset, String file, RecordLayout layout, List<byte[]> records) {
+    private Prepared prepareNotData(Dataset dataset, String file, RecordCodec codec, List<byte[]> records) {
+        RecordLayout layout = codec.layout();
+        TableImage image = new TableImage(dataset, codec);
+        List<SourceForms.Form> forms = new ArrayList<>();
         for (int i = 0; i < records.size(); i++) {
             byte[] record = records.get(i);
+            String recordKey = Integer.toString(i + 1);
+            image.observePlaceholder(record).forEach((item, form) -> forms.add(new SourceForms.Form(recordKey, item, form)));
             for (FieldLayout field : layout.fields()) {
                 if (field.isFiller()) {
                     continue;
@@ -326,7 +371,7 @@ public final class DataLoader {
         String note = records.size() + " placeholder record(s), LOW-VALUES in every field but FILLER, no data (L32): "
                 + dataset.table().qualified() + " starts empty";
         return new Prepared(dataset, file, records, List.of(), new Summary(records.size(), Set.of(), Map.of(), null),
-                note);
+                note, forms);
     }
 
     private static LoadException rejected(Dataset dataset, int recordNumber, RuntimeException e) {
@@ -356,21 +401,28 @@ public final class DataLoader {
         Object[] row = new Object[columns.size() + table.constants().size()];
         for (int c = 0; c < columns.size(); c++) {
             Column column = columns.get(c);
-            String field = column.field();
-            row[c] = switch (column.rule()) {
-                case TEXT -> column.key() ? FieldRules.key(decoded.getString(field), field)
-                        : FieldRules.text(decoded.getString(field), field);
-                case NUMBER -> FieldRules.number(decoded, field);
-                case MONEY -> FieldRules.money(decoded, field);
-                case DATE -> FieldRules.date(decoded.getString(field), field, key);
-                case PASSWORD -> password(decoded.getString(field), field, key);
-            };
+            row[c] = column.rule() == Column.Rule.PASSWORD
+                    ? password(decoded.getString(column.field()), column.field(), key) : value(column, decoded, key);
         }
         int c = columns.size();
         for (Object constant : table.constants().values()) {
             row[c++] = constant;
         }
         return row;
+    }
+
+    /** The stored value of a non-password column (rules K, T, N, M, D, S). */
+    static Object value(Column column, DecodedRecord decoded, String key) {
+        String field = column.field();
+        return switch (column.rule()) {
+            case TEXT -> column.key() ? FieldRules.key(decoded.getString(field), field)
+                    : FieldRules.text(decoded.getString(field), field);
+            case NUMBER -> FieldRules.number(decoded, field);
+            case MONEY -> FieldRules.money(decoded, field);
+            case DATE -> FieldRules.date(decoded.getString(field), field, key);
+            case TIMESTAMP -> decoded.getString(field);
+            case PASSWORD -> throw new IllegalArgumentException("a password is hashed, not read back");
+        };
     }
 
     private String password(String clearText, String field, String key) {
@@ -434,6 +486,8 @@ public final class DataLoader {
                     case ALIAS, NOT_DATA -> {
                     }
                 }
+                insertForms(open.get(p.dataset().table() != null && p.dataset().kind() != Kind.STAGING
+                        && p.dataset().kind() != Kind.WORK ? p.dataset().table().schema() : "batch"), p);
             }
             List<String> committed = new ArrayList<>();
             for (Map.Entry<String, Connection> entry : open.entrySet()) {
@@ -600,6 +654,31 @@ public final class DataLoader {
         }
     }
 
+    /** Replaces the dataset's {@code load_source_form} rows in the schema that owns its records. */
+    private static void insertForms(Connection connection, Prepared p) throws SQLException {
+        try (PreparedStatement delete = connection.prepareStatement(
+                "DELETE FROM " + formsTable(p.dataset()) + " WHERE dataset = ?")) {
+            delete.setString(1, p.dataset().name());
+            delete.executeUpdate();
+        }
+        try (PreparedStatement insert = connection.prepareStatement("INSERT INTO " + formsTable(p.dataset())
+                + " (dataset, record_key, item, form) VALUES (?, ?, ?, ?)")) {
+            for (SourceForms.Form form : p.forms()) {
+                insert.setString(1, p.dataset().name());
+                insert.setString(2, form.recordKey());
+                insert.setString(3, form.item());
+                insert.setString(4, form.form());
+                insert.addBatch();
+            }
+            insert.executeBatch();
+        }
+    }
+
+    /** {@code <schema>.load_source_form} of the schema that owns the dataset's records (s3.4, V3 / batch V6). */
+    static String formsTable(Dataset dataset) {
+        return (dataset.table() == null ? "batch" : dataset.table().schema()) + ".load_source_form";
+    }
+
     private static void insertWork(Connection connection, Prepared p) throws SQLException {
         try (PreparedStatement insert = connection.prepareStatement(
                 "INSERT INTO " + WORK_TABLE + " (dataset, record_seq, record) VALUES (?, ?, ?)")) {
@@ -727,23 +806,28 @@ public final class DataLoader {
     // ---- shared ----------------------------------------------------------------------------------------------
 
     private RecordCodec codec(Dataset dataset) {
+        return codec(dataset, options.dataDir(), options.format(), layouts);
+    }
+
+    /** The dataset's record codec in {@code format}'s code page; layouts are parsed once per {@code cache}. */
+    static RecordCodec codec(Dataset dataset, Path dataDir, SourceFormat format, Map<String, RecordLayout> cache) {
         RecordLayout layout;
         try {
-            layout = layouts.computeIfAbsent(dataset.copybook() + "/" + dataset.record(),
-                    k -> CopybookParser.parse(copybook(dataset.copybook()), dataset.record()));
+            layout = cache.computeIfAbsent(dataset.copybook() + "/" + dataset.record(),
+                    k -> CopybookParser.parse(copybook(dataDir, dataset.copybook()), dataset.record()));
         } catch (IllegalArgumentException e) {
             throw new LoadException(dataset.name() + ": copybook " + dataset.copybook() + " record " + dataset.record()
                     + ": " + e.getMessage(), e);
         }
-        RecordCodec codec = RecordCodec.of(layout, options.format().codePage());
+        RecordCodec codec = RecordCodec.of(layout, format.codePage());
         if (dataset.work() != null && !dataset.work().views().isEmpty()) {
             codec = codec.withViews(ViewSelector.byField(VIEW_FIELD, dataset.work().views()));
         }
         return codec;
     }
 
-    private String copybook(String name) {
-        Path cpy = options.dataDir().toAbsolutePath().normalize().resolveSibling("cpy");
+    private static String copybook(Path dataDir, String name) {
+        Path cpy = dataDir.toAbsolutePath().normalize().resolveSibling("cpy");
         for (String candidate : List.of(name + ".cpy", name + ".CPY")) {
             Path path = cpy.resolve(candidate);
             if (Files.isRegularFile(path)) {
