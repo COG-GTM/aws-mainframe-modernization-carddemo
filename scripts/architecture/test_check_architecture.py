@@ -13,10 +13,9 @@ class CheckArchitectureTest(unittest.TestCase):
         for rel in (ca.ARCH, ca.INVENTORY):
             (self.tmp / rel).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy(ca.ROOT / rel, self.tmp / rel)
-        # Whole trees, so links from the docs to repository sources resolve in the copy too.
-        for tree in ("docs", "app", "scripts", ".github"):
-            shutil.copytree(ca.ROOT / tree, self.tmp / tree, dirs_exist_ok=True, symlinks=True,
-                            ignore=shutil.ignore_patterns("__pycache__"))
+        # The whole checkout, so every link from the docs resolves in the copy too.
+        shutil.copytree(ca.ROOT, self.tmp, dirs_exist_ok=True, symlinks=True,
+                        ignore=shutil.ignore_patterns(".git", "__pycache__", "node_modules"))
         # Drop symlinks from the fixture so test writes can never leave the temporary tree.
         for path in list(self.tmp.rglob("*")):
             if path.is_symlink():
@@ -144,6 +143,12 @@ class CheckArchitectureTest(unittest.TestCase):
         start = time.monotonic()
         ca.check(self.tmp)
         self.assertLess(time.monotonic() - start, 5)
+
+    def test_backticked_program_reference_is_checked(self):
+        path = self.tmp / ca.ARCH
+        path.write_text(path.read_text() + "\nSee `COSGN00C` `NO-SUCH-PARA`.\n")
+        errors, _ = ca.check(self.tmp)
+        self.assertIn("docs/migration/architecture.md: COSGN00C has no paragraph NO-SUCH-PARA", errors)
 
     def test_truncated_row_is_reported(self):
         self.edit(ca.ARCH, "| CBTRN01C | batch | batch-service | Job `CBTRN01C` (CLI only; no JCL on main) |",

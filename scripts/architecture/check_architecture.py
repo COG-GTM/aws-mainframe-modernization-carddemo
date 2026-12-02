@@ -18,7 +18,7 @@ ADR_SECTIONS = ("Status", "Context", "Decision", "Consequences")
 _GAP = r"[ \t]*(?:\n[ \t]*)?"  # spaces with at most one line break, never a blank line
 PARA_REFS = (
     # COSGN00C `READ-USER-SEC-FILE`, also grouped: CBTRN02C `A`, `B` and `C` (may wrap lines)
-    re.compile(r"\b([A-Z][A-Z0-9]{5,7})" + _GAP + r"(`[0-9A-Z][0-9A-Z-]*`(?:(?:" + _GAP + r"?,(?:" + _GAP + r"and)?|"
+    re.compile(r"\b([A-Z][A-Z0-9]{5,7})`?" + _GAP + r"(`[0-9A-Z][0-9A-Z-]*`(?:(?:" + _GAP + r"?,(?:" + _GAP + r"and)?|"
                + _GAP + r"(?:and|then))?" + _GAP + r"`[0-9A-Z][0-9A-Z-]*`)*)"),
     re.compile(r'program = "([A-Z0-9]+)", paragraph = "([0-9A-Z-]+)"'),  # @CobolSource(...)
     re.compile(r"@cobol ([A-Z0-9]+) ([0-9A-Z][0-9A-Z-]*)"),  # React screen header
@@ -67,6 +67,12 @@ def anchors(text):
         out.add(base if n == 0 else f"{base}-{n}")
         seen[base] = n + 1
     return out
+
+
+def cached_anchors(path, cache):
+    if path not in cache:
+        cache[path] = anchors(path.read_text())
+    return cache[path]
 
 
 def first_table(body):
@@ -192,7 +198,7 @@ def check(root=ROOT):
                 errors.append(f"{rel}: broken link {target}")
             elif (fragment and dest.suffix == ".md" and dest.is_file() and not dest.is_symlink()
                   and dest.stat().st_size <= MAX_LINK_TARGET_BYTES
-                  and fragment not in anchor_cache.setdefault(dest, anchors(dest.read_text()))):
+                  and fragment not in cached_anchors(dest, anchor_cache)):
                 errors.append(f"{rel}: broken link {target}#{fragment} (no such heading)")
     summary["paragraph references"] = (refs, refs)
 
