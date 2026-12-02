@@ -29,8 +29,6 @@ final class NightlyChainFixtures {
     static final String LEAP_EXPIRY = "2024-02-29";
     static final String FAR_EXPIRY = "2030-12-31";
     static final int DAILY_SAMPLES = 60;
-    /** DIS-INT-RATE PIC S9(04)V99 +19.90 for the A000000000 rows (no DEFAULT row has it). */
-    static final String OWN_GROUP_RATE = "00199{";
     /**
      * DALYTRAN-AMT +99,999.99 for the 102 probes: far above the account's limit, yet small enough that
      * {@code WS-TEMP-BAL} (PIC S9(09)V99) cannot wrap below the limit when the day already credited the account.
@@ -57,7 +55,7 @@ final class NightlyChainFixtures {
     /**
      * Base data edits (CBACT04C 1200-GET-INTEREST-RATE / 1200-A-GET-DEFAULT-INT-RATE, CBTRN02C 1500-A-LOOKUP-XREF and
      * 1500-B-LOOKUP-ACCT): ACCT-GROUP-ID (offset 112) cycles A000000000 (own DISCGRP rows), ZEROAPR (rate 0), NOSUCHGRP
-     * (no DISCGRP row: DEFAULT fallback) and blank (DEFAULT fallback), with A000000000 rates set apart from DEFAULT; the
+     * (no DISCGRP row: DEFAULT fallback) and blank (DEFAULT fallback), with A000000000 rates unique per type/category; the
      * edge accounts get their expiration dates.
      */
     static Map<String, UnaryOperator<String>> baseEdits(EdgeCards edges) {
@@ -75,9 +73,11 @@ final class NightlyChainFixtures {
                     : null;
             return expiry == null ? out : out.substring(0, 58) + expiry + out.substring(68);
         });
-        // DIS-INT-RATE (offset 16) of the A000000000 rows differs from DEFAULT, so reading the wrong row changes INTCALC
+        // DIS-INT-RATE (offset 16, PIC S9(04)V99) of each A000000000 row becomes 2T.C0 for type T, category C: unique per
+        // type/category and unlike any DEFAULT rate, so reading the wrong DISCGRP row changes INTCALC
         edits.put("discgrp.txt", record -> record.startsWith("A000000000") && record.length() >= 22
-                ? record.substring(0, 16) + OWN_GROUP_RATE + record.substring(22) : record);
+                ? record.substring(0, 16) + "002" + record.charAt(11) + record.charAt(15) + "{" + record.substring(22)
+                : record);
         return edits;
     }
 
