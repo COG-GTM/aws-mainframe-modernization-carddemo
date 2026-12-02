@@ -1,6 +1,7 @@
 package com.carddemo.dataloader;
 
 import com.carddemo.common.cobol.record.CopybookParser;
+import com.carddemo.common.cobol.record.CobolDataException;
 import com.carddemo.common.cobol.record.DecodeMode;
 import com.carddemo.common.cobol.record.DecodedRecord;
 import com.carddemo.common.cobol.record.FieldLayout;
@@ -68,6 +69,7 @@ public final class DataLoader {
 
     static final String WORK_TABLE = "batch.work_dataset_record";
     static final String VIEW_FIELD = "EXPORT-REC-TYPE";
+    private static final java.util.regex.Pattern QUOTED = java.util.regex.Pattern.compile("'[^']*'");
     static final String STAGING_TABLE = "batch.dalytran_input";
     /** The job instance the staged DALYTRAN rows belong to; POSTTRAN (s4.3) reads them by this name and key. */
     static final String STAGING_JOB_NAME = "POSTTRAN";
@@ -325,7 +327,13 @@ public final class DataLoader {
     }
 
     private static LoadException rejected(Dataset dataset, int recordNumber, RuntimeException e) {
-        return new LoadException(dataset.name() + " record " + recordNumber + ": " + e.getMessage(), e);
+        return new LoadException(dataset.name() + " record " + recordNumber + ": " + withholdValues(e), e);
+    }
+
+    /** Decoder errors quote the field's bytes (an SSN, a card number); the field name and offset are enough. */
+    static String withholdValues(RuntimeException e) {
+        return e instanceof CobolDataException ? QUOTED.matcher(e.getMessage()).replaceAll("(value withheld)")
+                : e.getMessage();
     }
 
     private Object[] convert(Table table, DecodedRecord decoded, String key) {

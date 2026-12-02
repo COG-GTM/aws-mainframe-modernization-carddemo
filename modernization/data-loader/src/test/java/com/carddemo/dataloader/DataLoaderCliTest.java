@@ -40,4 +40,11 @@ class DataLoaderCliTest {
         assertThat(ReconciliationReport.mask("acct 00000000001|card 1234567890")).isEqualTo("acct *******0001|card 1234567890");
         assertThat(ReconciliationReport.mask("12345678901234567890")).isEqualTo("12345678901234567890");
     }
+
+    @Test
+    void decoderErrorsWithholdFieldBytes() {
+        String message = DataLoader.withholdValues(new com.carddemo.common.cobol.record.CobolDataException(
+                "CUSTOMER-RECORD", "CUST-SSN", 391, "non-numeric unsigned zoned decimal '12345678X'", null));
+        assertThat(message).contains("CUST-SSN at offset 391").doesNotContain("12345678");
+    }
 }
