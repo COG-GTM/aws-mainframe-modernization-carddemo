@@ -15,7 +15,7 @@ class CobolDateUtilitiesTest {
         assertThat(result.isValid()).isTrue();
         assertThat(result.returnCode()).isZero();
         assertThat(result.message()).hasSize(80)
-                .isEqualTo("0000Mesg Code: 0000 Date is valid   TstDate: 2022-07-18 Mask used:YYYY-MM-DD    ");
+                .isEqualTo("0000Mesg Code: 0000 Date is valid   TstDate: \u0000\n2022-07- Mask used:YYYY-MM-DD    ");
         assertThat(result.severityCode()).isEqualTo("0000");
         assertThat(result.messageNumber()).isEqualTo("0000");
         assertThat(result.lilianDay()).isEqualTo(160_619);
@@ -52,7 +52,7 @@ class CobolDateUtilitiesTest {
     @Test
     void COTRN02C_VALIDATE_INPUT_DATA_FIELDS_accepts2513() {
         Csutldtc.Result early = Csutldtc.validate("1500-01-01", "YYYY-MM-DD");
-        assertThat(early.message()).startsWith("0003Mesg Code: 2513 Unsupp. Range   TstDate: 1500-01-01");
+        assertThat(early.message()).startsWith("0003Mesg Code: 2513 Unsupp. Range   TstDate: \u0000\n1500-01-");
         assertThat(early.returnCode()).isEqualTo(3);
         assertThat(early.acceptedByOnlineEdit()).isTrue();
         assertThat(Csutldtc.validate("2023-02-30", "YYYY-MM-DD").acceptedByOnlineEdit()).isFalse();

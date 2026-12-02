@@ -15,7 +15,7 @@ import java.util.Locale;
  * feedback codes (lessons L34, V2): picture tokens {@code YYYY}, {@code MM}, {@code DD}, {@code DDD} plus literal
  * separators; trailing blanks of date and picture are ignored; checks run picture (2518), length (2507), digits and
  * separators (2520), month (2517), day of month / year (2508), then the Lilian range 1582-10-15..9999-12-31 (2513).
- * One shared implementation for the COTRN02C, CORPT00C and CSUTLDPY ports.
+ * One shared implementation for the COTRN02C, CORPT00C and CSUTLDPY ports (architecture.md maps CSUTLDTC here).
  */
 @CobolSource(program = "CSUTLDTC", paragraph = "A000-MAIN", note = "CALL CEEDAYS, EVALUATE feedback token")
 public final class Csutldtc {
@@ -105,7 +105,13 @@ public final class Csutldtc {
         return new Result(feedback, message(feedback, lsDate, lsFormat), lilian[0]);
     }
 
-    private static String message(Feedback feedback, String date, String format) {
+    /**
+     * After CEEDAYS, A000-MAIN does {@code MOVE WS-DATE-TO-TEST TO WS-DATE}: the 12-byte group (binary
+     * Vstring-length 10, i.e. bytes X'000A', then the date) truncated to X(10). The echo after {@code TstDate:} is
+     * therefore those two bytes (as {@code \u0000\n}, their ASCII/GnuCOBOL reading) plus the first 8 date bytes.
+     */
+    private static String message(Feedback feedback, String lsDate, String format) {
+        String date = "\u0000\n" + lsDate.substring(0, 8);
         String text = String.format(Locale.ROOT, "%04d", feedback.severity())
                 + CobolText.fixedWidth("Mesg Code:", 11)
                 + String.format(Locale.ROOT, "%04d", feedback.messageNumber())
