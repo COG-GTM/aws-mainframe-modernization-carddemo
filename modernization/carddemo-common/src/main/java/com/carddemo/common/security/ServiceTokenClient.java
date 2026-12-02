@@ -1,6 +1,7 @@
 package com.carddemo.common.security;
 
 import com.carddemo.common.traceability.NoCobolSource;
+import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -59,9 +60,16 @@ public class ServiceTokenClient {
         Cached cached = cache.get(key);
         if (cached == null || !clock.instant().isBefore(cached.refreshAt())) {
             cached = fetch(key);
+            Instant now = clock.instant();
+            // finished batch job executions leave their tokens behind: drop every stale entry, not only this key's
+            cache.values().removeIf(c -> !now.isBefore(c.refreshAt()));
             cache.put(key, cached);
         }
         return cached.token();
+    }
+
+    int cachedTokens() {
+        return cache.size();
     }
 
     public void invalidate(String audience, OptionalLong jobExecution) {
@@ -78,7 +86,7 @@ public class ServiceTokenClient {
         }
         Instant requested = clock.instant();
         Map<?, ?> body = http.post()
-                .headers(h -> h.setBasicAuth(clientId, clientSecret))
+                .headers(h -> h.setBasicAuth(clientId, clientSecret, StandardCharsets.UTF_8))
                 .contentType(MediaType.APPLICATION_FORM_URLENCODED)
                 .body(form)
                 .retrieve()

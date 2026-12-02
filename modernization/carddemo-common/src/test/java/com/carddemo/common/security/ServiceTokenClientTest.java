@@ -100,6 +100,18 @@ class ServiceTokenClientTest {
     }
 
     @Test
+    void tokensOfFinishedJobExecutionsAreEvicted() {
+        ServiceTokenClient client = client();
+        for (long job = 1; job <= 5; job++) {
+            client.token("account-service", OptionalLong.of(job));
+        }
+        assertThat(client.cachedTokens()).isEqualTo(5);
+        now.set(now.get().plus(Duration.ofMinutes(10)));
+        client.token("account-service", OptionalLong.of(6));
+        assertThat(client.cachedTokens()).isEqualTo(1);
+    }
+
+    @Test
     void invalidateForcesANewToken() {
         ServiceTokenClient client = client();
         client.token("account-service", OptionalLong.empty());
