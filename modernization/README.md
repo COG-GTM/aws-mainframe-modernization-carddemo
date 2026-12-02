@@ -30,7 +30,7 @@ network segment reach ports published on `127.0.0.1`).
 
 ```bash
 cd modernization
-docker compose up -d --build --wait     # postgres + 5 services, all healthy
+docker compose up -d --build --wait     # postgres + 5 services + web (SPA on 127.0.0.1:8080), all healthy
 scripts/compose-health.sh               # prints each /actuator/health
 docker compose down -v                  # drops the database and generated secrets
 ```
@@ -39,5 +39,5 @@ docker compose down -v                  # drops the database and generated secre
   optional `.env`, see `.env.example`) into the `carddemo-secrets` volume; `postgres/init/01-carddemo-schemas.sh`
   creates one schema and login role per service, and each service mounts only its own password file and reads it with
   `spring.config.import=configtree`.
-- Ports bind to `127.0.0.1`. Override any host port in `.env`, e.g. `TRANSACTION_SERVICE_PORT=18084` when 8084 is taken.
+- Ports bind to `127.0.0.1`. Override any host port in `.env`, e.g. `TRANSACTION_SERVICE_PORT=18084` when 8084 is taken, or `WEB_PORT` for the `web` frontend (8080).
 - Behind a restricted network set `MAVEN_MIRROR_URL` (e.g. `https://maven-central.storage-download.googleapis.com/maven2/`).
