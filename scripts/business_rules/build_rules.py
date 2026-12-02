@@ -88,11 +88,15 @@ def check_curated(prog, curated):
     paras = {p: (s, e) for p, s, e in prog.paragraphs}
     if prog.paragraphs and prog.paragraphs[0][0].startswith("("):
         paras["(entry)"] = paras[prog.paragraphs[0][0]]
+    rowed = set()
+    for head, cells in tables(curated):
+        if head and head[0].lower() == "paragraph" and cells and cells[0]:
+            rowed.update(re.findall(r"\(entry\)|[A-Z0-9][\w-]*", cells[0].replace("`", "")))
     for p in paras:
         if p.endswith("EXIT") or p.startswith("("):
             continue
-        if not re.search(r"(?<![\w-])" + re.escape(p) + r"(?![\w-])", curated):
-            errs.append(f"{prog.name}: paragraph {p} not covered")
+        if p not in rowed:
+            errs.append(f"{prog.name}: paragraph {p} has no row in a Paragraph table")
     for m in CITE_RX.finditer(curated):
         a, b = int(m.group(1)), int(m.group(2) or m.group(1))
         if not (1 <= a <= b <= prog.n):
@@ -126,7 +130,7 @@ def check_curated(prog, curated):
                 for q in re.findall(r"`([^`]+)`", cells[i]):
                     lits = lits if lits is not None else literals(prog)
                     qn = " ".join(q.split())
-                    if not any(qn in l for l in lits):
+                    if qn not in lits:
                         errs.append(f"{prog.name}: message `{q}` is not a literal in the source")
     return errs
 

@@ -44,6 +44,10 @@ class SourceFacts(unittest.TestCase):
         self.assertIn("First Name can NOT be empty...", lits)
         self.assertTrue(any("Invalid key pressed" in s for s in lits))  # CSMSG01Y
 
+    def test_fd_record_from_copybook_maps_to_file(self):
+        io = sf.render(sf.extract(prog("CBIMPORT")))
+        self.assertIn("| WRITE | CUSTOMER-OUTPUT |", io)
+
     def test_bms_map_is_parsed(self):
         md = sf.render(sf.extract(prog("COSGN00C")))
         self.assertIn("USERID", md)
@@ -65,7 +69,7 @@ class Checker(unittest.TestCase):
 
     def test_missing_paragraph_is_reported(self):
         bad = self.curated.replace("DELETE-USER-SEC-FILE", "X")
-        self.assertIn("COUSR03C: paragraph DELETE-USER-SEC-FILE not covered",
+        self.assertIn("COUSR03C: paragraph DELETE-USER-SEC-FILE has no row in a Paragraph table",
                       br.check_curated(self.p, bad))
 
     def test_out_of_range_citation_is_reported(self):
@@ -82,6 +86,18 @@ class Checker(unittest.TestCase):
                               f"L{dict((n, s) for n, s, _ in self.p.paragraphs)['MAIN-PARA']} |\n")
         errs = br.check_curated(self.p, bad)
         self.assertIn("COUSR03C: message `This text is not in the source` is not a literal in the source", errs)
+
+    def test_mention_outside_a_paragraph_row_is_not_coverage(self):
+        lines = [l for l in self.curated.splitlines() if not l.startswith("| DELETE-USER-SEC-FILE ")]
+        bad = "\n".join(lines) + "\nDELETE-USER-SEC-FILE is mentioned in prose only.\n"
+        self.assertIn("COUSR03C: paragraph DELETE-USER-SEC-FILE has no row in a Paragraph table",
+                      br.check_curated(self.p, bad))
+
+    def test_truncated_message_is_reported(self):
+        bad = self.curated.replace("`Press PF5 key to delete this user ...`", "`Press PF5 key`")
+        self.assertNotEqual(bad, self.curated)
+        self.assertIn("COUSR03C: message `Press PF5 key` is not a literal in the source",
+                      br.check_curated(self.p, bad))
 
     def test_row_citing_outside_its_paragraph_is_reported(self):
         bad = self.curated + "\n| Paragraph | Rule | Source |\n|---|---|---|\n| MAIN-PARA | x | L1 |\n"

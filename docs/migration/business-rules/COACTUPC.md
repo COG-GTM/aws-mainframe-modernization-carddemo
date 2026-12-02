@@ -59,7 +59,7 @@ the first error's message is shown (`IF WS-RETURN-MSG-OFF`), but every edit runs
 | 8 | `Current Cycle Credit Limit` | 1250-EDIT-SIGNED-9V2 | L1515-1520 |
 | 9 | `Current Cycle Debit Limit` | 1250-EDIT-SIGNED-9V2 | L1522-1527 |
 | 10 | `SSN` | 1265-EDIT-US-SSN | L1529-1530 |
-| 11 | `Date of Birth` | EDIT-DATE-CCYYMMDD then EDIT-DATE-OF-BIRTH (`app/cpy/CSUTLDPY.cpy:341`) | L1533-1542 |
+| 11 | `Date of Birth` | EDIT-DATE-CCYYMMDD then EDIT-DATE-OF-BIRTH (`app/cpy/CSUTLDPY.cpy:341-368`): must be strictly before today (INTEGER-OF-DATE of today `>` date), so today and future dates fail with `Date of Birth:cannot be in the future ` and day, month and year flagged | L1533-1542 |
 | 12 | `FICO Score` | 1245-EDIT-NUM-REQD length 3, then 1275-EDIT-FICO-SCORE | L1545-1554 |
 | 13 | `First Name` | 1225-EDIT-ALPHA-REQD length 25 | L1560-1565 |
 | 14 | `Middle Name` | 1235-EDIT-ALPHA-OPT length 25 | L1568-1573 |
@@ -138,6 +138,10 @@ Edit paragraphs:
 | 3390-SETUP-INFOMSG-ATTRS | Info line dark when empty; F12 hint bright once changes are made (not after `C`); F5 and F12 bright while confirmation is pending. | L3566-3583 |
 | 3250-SETUP-INFOMSG | Info line: `Enter or update id of account to update` (no details), `Update account details presented above.` (`S`/`E`), `Changes validated.Press F5 to save` (`N`), `Changes committed to database` (`C`), `Changes unsuccessful. Please try again` (`L`/`F`). Error line = WS-RETURN-MSG. | L2955-2982, L466-477 |
 | 3300-SETUP-SCREEN-ATTRS | Not fetched: only the account id is enterable. `S`/`E`: account protected, detail fields unprotected (3320-UNPROTECT-FEW-ATTRS, including balance and cycle fields). `N`/`C`: all protected (3310-PROTECT-ALL-ATTRS). Fields in error red, blank required fields show `*`. | L2986-3561 |
+| 1000-PROCESS-INPUTS | Receive the map (1100-RECEIVE-MAP), then edit it (1200-EDIT-MAP-INPUTS). | L1025-1034 |
+| 3000-SEND-MAP | Screen init, variables, info message, attributes, info-message attributes, then send. | L2649-2662 |
+| 3310-PROTECT-ALL-ATTRS | Sets every input field to protected (`DFHBMPRF`). | L3441-3495 |
+| 3320-UNPROTECT-FEW-ATTRS | Sets the editable detail fields to unprotected (`DFHBMFSE`), e.g. account status; some fields such as ACSTNUM and ACSCTRY stay protected. | L3500-3561 |
 | 3400-SEND-SCREEN | SEND MAP CURSOR ERASE FREEKB. | L3589-3602 |
 
 ### Abend
