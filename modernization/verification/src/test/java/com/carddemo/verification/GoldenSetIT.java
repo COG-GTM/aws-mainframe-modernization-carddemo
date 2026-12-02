@@ -27,6 +27,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.IntFunction;
 import java.util.function.UnaryOperator;
 import java.util.stream.Collectors;
 import org.flywaydb.core.Flyway;
@@ -73,10 +74,12 @@ class GoldenSetIT {
      */
     record GoldenJob(String name, String job, List<Path> sources, List<Ksds> ksds, List<String> outputs,
                      List<String> javaArgs, Map<String, UnaryOperator<String>> edits, List<SeqInput> inputs,
-                     Set<String> updated, int returnCode, DataStep prepare, List<String> services, boolean staged) {
+                     Set<String> updated, int returnCode, DataStep prepare, List<String> services, boolean staged,
+                     Extras extras) {
 
         GoldenJob(String job, List<Path> sources, List<Ksds> ksds, List<String> outputs, List<String> javaArgs) {
-            this(job, job, sources, ksds, outputs, javaArgs, Map.of(), List.of(), Set.of(), 0, null, List.of(), false);
+            this(job, job, sources, ksds, outputs, javaArgs, Map.of(), List.of(), Set.of(), 0, null, List.of(), false,
+                    Extras.NONE);
         }
 
         /**
@@ -86,7 +89,7 @@ class GoldenSetIT {
         GoldenJob(String job, List<Path> sources, List<Ksds> ksds, List<String> outputs, List<String> javaArgs,
                   List<SeqInput> inputs, Set<String> updated, int returnCode) {
             this(job, job, sources, ksds, outputs, javaArgs, Map.of(), inputs, updated, returnCode, null, List.of(),
-                    false);
+                    false, Extras.NONE);
         }
 
         /**
@@ -96,25 +99,31 @@ class GoldenSetIT {
          */
         GoldenJob withServices(String... names) {
             return new GoldenJob(name, job, sources, ksds, outputs, javaArgs, edits, inputs, updated, returnCode,
-                    prepare, List.of(names), true);
+                    prepare, List.of(names), true, extras);
+        }
+
+        GoldenJob(String name, String job, List<Path> sources, List<Ksds> ksds, List<String> outputs,
+                  List<String> javaArgs, Map<String, UnaryOperator<String>> edits, Extras extras) {
+            this(name, job, sources, ksds, outputs, javaArgs, edits, List.of(), Set.of(), 0, null, List.of(), false,
+                    extras);
         }
 
         /** The same job on app/data/ASCII with each named file's lines edited (both sides read the edited copy). */
         GoldenJob variant(String suffix, Map<String, UnaryOperator<String>> lineEdits) {
             return new GoldenJob(job + "-" + suffix, job, sources, ksds, outputs, javaArgs, lineEdits, inputs,
-                    updated, returnCode, prepare, services, staged);
+                    updated, returnCode, prepare, services, staged, extras);
         }
 
         /** Its input data built by {@code step}; the Java job also calls {@code domainServices} (KSDS still bound). */
         GoldenJob withData(DataStep step, List<String> domainServices) {
             return new GoldenJob(name, job, sources, ksds, outputs, javaArgs, edits, inputs, updated, returnCode, step,
-                    domainServices, staged);
+                    domainServices, staged, extras);
         }
 
         /** {@link #variant} ending with another return code. */
         GoldenJob variant(String suffix, Map<String, UnaryOperator<String>> lineEdits, int rc) {
             return new GoldenJob(job + "-" + suffix, job, sources, ksds, outputs, javaArgs, lineEdits, inputs,
-                    updated, rc, prepare, services, staged);
+                    updated, rc, prepare, services, staged, extras);
         }
     }
 
@@ -123,6 +132,30 @@ class GoldenSetIT {
      * sides read the same fixed-length copy.
      */
     record SeqInput(String dd, String asciiFile, int lrecl) {
+    }
+
+    /**
+     * Generated input DDs (s4.5): bound for the GnuCOBOL reference, the Java job or both. With a key length the
+     * reference side is a GnuCOBOL indexed file loaded from the line-sequential content.
+     */
+    record Fixture(String dd, boolean reference, boolean java, FixtureContent content, int lrecl, int keyLength) {
+    }
+
+    @FunctionalInterface
+    interface FixtureContent {
+        byte[] build(Path data) throws IOException;
+    }
+
+    /**
+     * A reference-only compile shim applied to a copy of an unmodified source: lines {@code first..last} (1-based)
+     * become comments, and the build fails unless they still begin and end with the recorded text.
+     */
+    record SourcePatch(String source, int first, int last, String firstText, String lastText, String reason) {
+    }
+
+    /** Copybook shim directories, source patches and fixtures of a job (s4.5). */
+    record Extras(List<Path> includes, List<SourcePatch> patches, List<Fixture> fixtures) {
+        static final Extras NONE = new Extras(List.of(), List.of(), List.of());
     }
 
     static final List<Ksds> STATE = List.of(
@@ -241,6 +274,77 @@ class GoldenSetIT {
             return line++ % 2 == 0 ? record.substring(0, 17) + "0000000000{" + record.substring(28) : record;
         }
     }));
+
+    /**
+     * Read-only KSDS lookups (opened INPUT) as fixtures rather than {@link Ksds}: the sample file is the Java job's DD
+     * and the reference's indexed file, the Java job must leave it unchanged, and no unload is compared (GnuCOBOL's
+     * unload pads the short sample lines to LRECL, so it would only compare the harness with itself).
+     */
+    static Fixture lookup(String dd, String asciiFile, int lrecl, int keyLength) {
+        return new Fixture(dd, true, true, data -> Files.readAllBytes(data.resolve("ASCII").resolve(asciiFile)), lrecl,
+                keyLength);
+    }
+
+    /**
+     * s4.5 TRANREPT (STEP05R SORT, CBTRN03C): TRANSACT from dailytran.txt, every tenth record posted on the frozen
+     * 2022-07-18, so the JCL window 2022-01-01..2022-07-06 (SORT INCLUDE and DATEPARM alike) drops it.
+     */
+    static GoldenJob tranrept(String name, IntFunction<String> procDate, String parmStart, String parmEnd) {
+        String start = "2022-01-01";
+        String end = "2022-07-06";
+        return new GoldenJob(name, "TRANREPT",
+                List.of(GnuCobol.REPO.resolve("app/cbl/CBTRN03C.cbl"), GnuCobol.SHIMS.resolve("CEE3ABD.c")),
+                List.of(), List.of("TRANREPT"), List.of(), Map.of(), new Extras(List.of(), List.of(), List.of(
+                        lookup("CARDXREF", "cardxref.txt", 50, 16),
+                        lookup("TRANTYPE", "trantype.txt", 60, 2),
+                        lookup("TRANCATG", "trancatg.txt", 60, 6),
+                        new Fixture("TRANSACT", false, true,
+                                data -> ReportFixtures.lineSequential(ReportFixtures.transact(data, procDate)), 350, 0),
+                        new Fixture("TRANFILE", true, false, data -> ReportFixtures.tranreptSort(
+                                ReportFixtures.transact(data, procDate), start, end), 350, 0),
+                        new Fixture("DATEPARM", true, true, data -> ReportFixtures.dateParm(parmStart, parmEnd), 80,
+                                0))));
+    }
+
+    static final GoldenJob TRANREPT = tranrept("TRANREPT", ReportFixtures::postedDate, "2022-01-01", "2022-07-06");
+
+    /**
+     * DATEPARM narrower than the SORT window: the first card-ordered record outside it hits CBTRN03C's
+     * {@code NEXT SENTENCE}, which leaves the read loop, so the report stops there without page or grand totals.
+     */
+    static final GoldenJob TRANREPT_DATEPARM = tranrept("TRANREPT-DATEPARM", ReportFixtures::spreadDate,
+            "2022-06-01", "2022-06-20");
+
+    /**
+     * s4.5 CREASTMT (STEP010 SORT, STEP020 REPRO, CBSTM03A + CBSTM03B): the reference reads TRXFL.VSAM.KSDS built by
+     * re-doing STEP010/STEP020 from the same TRANSACT. Reference-only shims: CUSTREC.cpy with its tab indentation
+     * expanded (src/test/cobol/cpy), and the z/OS TIOT walk of the first paragraph commented out (it only DISPLAYs
+     * DD names through PSA/TCB/TIOT control blocks, which do not exist under GnuCOBOL).
+     */
+    static final GoldenJob CREASTMT = new GoldenJob("CREASTMT", "CREASTMT",
+            List.of(GnuCobol.REPO.resolve("app/cbl/CBSTM03A.CBL"), GnuCobol.REPO.resolve("app/cbl/CBSTM03B.CBL"),
+                    GnuCobol.SHIMS.resolve("CEE3ABD.c")),
+            List.of(), List.of("STMTFILE", "HTMLFILE"), List.of(), Map.of(),
+            new Extras(List.of(GnuCobol.SHIMS.resolve("cpy")),
+                    List.of(new SourcePatch("app/cbl/CBSTM03A.CBL", 266, 291, "SET ADDRESS OF PSA-BLOCK", "END-IF.",
+                            "TIOT walk (z/OS control blocks)")),
+                    List.of(lookup("XREFFILE", "cardxref.txt", 50, 16),
+                            lookup("CUSTFILE", "custdata.txt", 500, 9),
+                            lookup("ACCTFILE", "acctdata.txt", 300, 11),
+                            new Fixture("TRANSACT", false, true, data -> ReportFixtures.lineSequential(
+                                    ReportFixtures.transact(data, ReportFixtures::postedDate)), 350, 0),
+                            new Fixture("TRNXFILE", true, false, data -> ReportFixtures.creastmtSort(
+                                    ReportFixtures.transact(data, ReportFixtures::postedDate)), 350, 32))));
+
+    /**
+     * s4.5 PRTCATBL (STEP05R REPRO, STEP10R SORT/OUTREC): STEP10R is DFSORT only, so the reference is
+     * src/test/cobol/PRTCATBL.cbl, a COBOL SORT re-doing the JCL's SORT FIELDS and OUTREC (41 bytes into LRECL 40).
+     */
+    static final GoldenJob PRTCATBL = new GoldenJob("PRTCATBL", "PRTCATBL",
+            List.of(GnuCobol.SHIMS.resolve("PRTCATBL.cbl")), List.of(), List.of("SORTOUT"), List.of(), Map.of(),
+            new Extras(List.of(), List.of(), List.of(
+                    new Fixture("TCATBALF", false, true, ReportFixtures::tcatbal, 50, 0),
+                    new Fixture("SORTIN", true, false, ReportFixtures::tcatbal, 50, 0))));
 
     static final Map<String, String> ENV = new HashMap<>();
 
@@ -380,6 +484,27 @@ class GoldenSetIT {
     }
 
     @Test
+    void tranreptMatchesCbtrn03cUnderGnuCobol() throws Exception {
+        String report = goldenSet(TRANREPT);
+
+        assertThat(report).contains("g-harness OK: 1 dataset").doesNotContain("MISMATCH");
+    }
+
+    @Test
+    void tranreptStopsLikeCbtrn03cOnADateOutsideDateparm() throws Exception {
+        String report = goldenSet(TRANREPT_DATEPARM);
+
+        assertThat(report).contains("g-harness OK: 1 dataset").doesNotContain("MISMATCH");
+    }
+
+    @Test
+    void creastmtMatchesCbstm03aUnderGnuCobol() throws Exception {
+        String report = goldenSet(CREASTMT);
+
+        assertThat(report).contains("g-harness OK: 2 datasets").doesNotContain("MISMATCH");
+    }
+
+    @Test
     void intcalcMatchesCbact04cAfterPosttran() throws Exception {
         String report = goldenSet(INTCALC);
 
@@ -399,6 +524,13 @@ class GoldenSetIT {
         String report = goldenSet(INTCALC_ZEROBAL);
 
         assertThat(report).contains("g-harness OK: 5 datasets").doesNotContain("MISMATCH");
+    }
+
+    @Test
+    void prtcatblMatchesTheJclSortUnderGnuCobol() throws Exception {
+        String report = goldenSet(PRTCATBL);
+
+        assertThat(report).contains("g-harness OK: 1 dataset").doesNotContain("MISMATCH");
     }
 
     /** COBSWAIT's CALL 'MVSWAIT' runs through the C shim: SYSIN 00000020 waits 20 hundredths of a second. */
@@ -442,7 +574,7 @@ class GoldenSetIT {
         Path javaOut = Files.createDirectories(root.resolve("java"));
 
         // GnuCOBOL reference: KSDS loaded from app/data/ASCII, program run, KSDS state unloaded
-        Path exe = GnuCobol.compile(work, job.job(), job.sources());
+        Path exe = GnuCobol.compile(work, job.job(), patched(work, job), job.extras().includes());
         Map<String, Path> dds = new LinkedHashMap<>();
         Map<String, Path> sequential = new LinkedHashMap<>();
         for (SeqInput in : job.inputs()) {
@@ -457,6 +589,22 @@ class GoldenSetIT {
             GnuCobol.loadKsds(work, k.name(), source, ksds, k.lrecl(), k.keyOffset(), k.keyLength(), k.altOffset(),
                     k.altLength());
             dds.put(k.dd(), ksds);
+        }
+        Path fixtures = Files.createDirectories(root.resolve("fixtures"));
+        Map<String, Path> javaFixtures = new LinkedHashMap<>();
+        for (Fixture f : job.extras().fixtures()) {
+            Path file = Files.write(fixtures.resolve(f.dd() + (!f.reference() ? ".java" : f.java() ? ".both" : ".reference")),
+                    f.content().build(data));
+            if (f.java()) {
+                javaFixtures.put(f.dd(), file);
+            }
+            if (f.reference() && f.keyLength() > 0) {
+                Path ksds = work.resolve(f.dd() + ".fixture.ksds");
+                GnuCobol.loadKsds(work, f.dd(), file, ksds, f.lrecl(), 0, f.keyLength());
+                dds.put(f.dd(), ksds);
+            } else if (f.reference()) {
+                dds.put(f.dd(), file);
+            }
         }
         job.outputs().forEach(dd -> dds.put(dd, reference.resolve(dd)));
         GnuCobol.Run cobol = GnuCobol.run(exe, dds, null);
@@ -507,6 +655,10 @@ class GoldenSetIT {
                 Path file = input.resolve("ASCII").resolve(k.asciiFile());
                 inputs.put(file, Files.readAllBytes(file));
             }
+        }
+        for (Map.Entry<String, Path> f : javaFixtures.entrySet()) {
+            batch.add("--dd=" + f.getKey() + "=" + f.getValue());
+            inputs.put(f.getValue(), Files.readAllBytes(f.getValue()));
         }
         job.outputs().forEach(dd -> batch.add("--dd=" + dd + "=" + javaOut.resolve(dd)));
         batch.addAll(job.javaArgs());
@@ -588,6 +740,34 @@ class GoldenSetIT {
         System.out.println("golden set " + job.name() + ":\n" + report);
         assertThat(check.exitCode()).as("g-harness " + job.name() + ":\n" + report).isZero();
         return report;
+    }
+
+    /** The job's sources, each {@link SourcePatch}ed source replaced by a checked, patched copy in {@code work}. */
+    private static List<Path> patched(Path work, GoldenJob job) throws IOException {
+        List<Path> sources = new ArrayList<>();
+        for (Path source : job.sources()) {
+            List<SourcePatch> patches = job.extras().patches().stream()
+                    .filter(p -> source.endsWith(p.source())).toList();
+            if (patches.isEmpty()) {
+                sources.add(source);
+                continue;
+            }
+            List<String> lines = new ArrayList<>(Files.readAllLines(source, StandardCharsets.ISO_8859_1));
+            for (SourcePatch p : patches) {
+                assertThat(lines.get(p.first() - 1).trim()).as("patch " + p.reason() + " at " + source + ":" + p.first())
+                        .startsWith(p.firstText());
+                assertThat(lines.get(p.last() - 1).trim()).as("patch " + p.reason() + " at " + source + ":" + p.last())
+                        .startsWith(p.lastText());
+                for (int i = p.first() - 1; i < p.last(); i++) {
+                    String line = lines.get(i);
+                    lines.set(i, line.length() < 7 ? line : line.substring(0, 6) + "*" + line.substring(7));
+                }
+            }
+            Path copy = Files.createDirectories(work.resolve("patched")).resolve(source.getFileName());
+            Files.write(copy, lines, StandardCharsets.ISO_8859_1);
+            sources.add(copy);
+        }
+        return sources;
     }
 
     /**
