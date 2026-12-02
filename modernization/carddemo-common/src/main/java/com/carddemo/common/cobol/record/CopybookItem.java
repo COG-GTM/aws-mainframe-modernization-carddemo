@@ -57,6 +57,7 @@ public final class CopybookItem {
             if (child.redefines != null) {
                 // A longer REDEFINES (COMEN02Y's OCCURS 12 over 11 entries) extends the group, as the compiler allows.
                 child.offset = sibling(child.redefines).offset;
+                cursor = Math.max(cursor, child.offset + child.length * child.occurs);
             } else {
                 child.offset = cursor;
                 cursor += child.length * child.occurs;

@@ -88,6 +88,23 @@ class CopybookParserTest {
     }
 
     @Test
+    void itemsAfterALongerRedefinesStartAfterIt() {
+        String source = """
+                       01  R.
+                           05  BASE           PIC X(2).
+                           05  LONGER REDEFINES BASE PIC X(5).
+                           05  NEXT-FIELD     PIC X(3).
+                """;
+        RecordLayout layout = CopybookParser.parse(source, "R");
+        assertThat(layout.length()).isEqualTo(8);
+        assertThat(layout.field("NEXT-FIELD", Set.of()).offset()).isEqualTo(5);
+        assertThat(layout.fields()).extracting(FieldLayout::key).containsExactly("BASE", "FILLER@2", "NEXT-FIELD");
+        assertThatThrownBy(() -> Copybooks.record("CVEXPORT", "EXPORT-RECORD")
+                .fields(Set.of("EXPORT-CUSTOMER-DATA", "EXPORT-ACCOUNT-DATA")))
+                .hasMessageContaining("both redefine EXPORT-RECORD-DATA");
+    }
+
+    @Test
     void picturesParse() {
         Picture balance = Picture.parse("S9(10)V99");
         assertThat(balance.digits()).isEqualTo(12);
