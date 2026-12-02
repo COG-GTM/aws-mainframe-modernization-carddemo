@@ -1,0 +1,71 @@
+package com.carddemo.batch.cbexport;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.carddemo.batch.cbimport.ImportRecords;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.LocalDateTime;
+import java.util.Arrays;
+import java.util.HexFormat;
+import org.junit.jupiter.api.Test;
+
+/** CBEXPORT then CBIMPORT on the sample records: the CVEXPORT encoding and the INITIALIZE/FILLER rules. */
+class ExportImportRecordsTest {
+
+    static final String TS = ExportRecords.timestamp(LocalDateTime.of(2022, 7, 18, 0, 0));
+
+    static byte[] sample(String file, int lrecl) throws Exception {
+        Path repo = Path.of("").toAbsolutePath();
+        while (!Files.isDirectory(repo.resolve("app/data/ASCII"))) {
+            repo = repo.getParent();
+        }
+        String line = Files.readAllLines(repo.resolve("app/data/ASCII").resolve(file), StandardCharsets.ISO_8859_1)
+                .get(0);
+        byte[] record = Arrays.copyOf(line.getBytes(StandardCharsets.ISO_8859_1), lrecl);
+        Arrays.fill(record, line.length(), lrecl, (byte) ' ');
+        return record;
+    }
+
+    @Test
+    void headerHoldsTypeTimestampBinarySequenceBranchAndRegion() throws Exception {
+        byte[] exp = ExportRecords.customer(sample("custdata.txt", 500), TS, 258);
+        assertThat(exp).hasSize(500);
+        assertThat(new String(exp, 0, 27, StandardCharsets.ISO_8859_1)).isEqualTo("C2022-07-18 00:00:00.00    ");
+        assertThat(HexFormat.of().formatHex(exp, 27, 31)).isEqualTo("00000102");
+        assertThat(new String(exp, 31, 9, StandardCharsets.ISO_8859_1)).isEqualTo("0001NORTH");
+        assertThat(ImportRecords.sequence(exp)).isEqualTo(258);
+    }
+
+    @Test
+    void customerRoundTripsAndFillerStaysLowValues() throws Exception {
+        byte[] cust = sample("custdata.txt", 500);
+        byte[] back = ImportRecords.customer(ExportRecords.customer(cust, TS, 1));
+        assertThat(Arrays.copyOf(back, 332)).isEqualTo(Arrays.copyOf(cust, 332));
+        assertThat(Arrays.copyOfRange(back, 332, 500)).containsOnly((byte) 0);
+    }
+
+    @Test
+    void accountRoundTrips() throws Exception {
+        byte[] acct = sample("acctdata.txt", 300);
+        byte[] exp = ExportRecords.account(acct, TS, 2);
+        assertThat(exp[40 + 11]).isEqualTo(acct[11]);
+        byte[] back = ImportRecords.account(exp);
+        assertThat(Arrays.copyOf(back, 122)).isEqualTo(Arrays.copyOf(acct, 122));
+        assertThat(Arrays.copyOfRange(back, 122, 300)).containsOnly((byte) 0);
+    }
+
+    @Test
+    void xrefCardAndTransactionRoundTrip() throws Exception {
+        byte[] xref = sample("cardxref.txt", 50);
+        assertThat(Arrays.copyOf(ImportRecords.xref(ExportRecords.xref(xref, TS, 3)), 36))
+                .isEqualTo(Arrays.copyOf(xref, 36));
+        byte[] card = sample("carddata.txt", 150);
+        byte[] cardBack = ImportRecords.card(ExportRecords.card(card, TS, 4));
+        assertThat(Arrays.copyOf(cardBack, 91)).isEqualTo(Arrays.copyOf(card, 91));
+        byte[] tran = sample("dailytran.txt", 350);
+        assertThat(Arrays.copyOf(ImportRecords.transaction(ExportRecords.transaction(tran, TS, 5)), 330))
+                .isEqualTo(Arrays.copyOf(tran, 330));
+    }
+}

@@ -1,0 +1,2 @@
+# s4.6 golden set for READXREF (CBACT03C). Columns: dataset, file, RECFM, LRECL, layout source, records.
+READXREF.SYSOUT	SYSOUT	LS	50	modernization/verification/src/test/cobol/SYSOUT.cpy	SYSOUT-LINE-50

@@ -40,15 +40,37 @@ class GoldenSetIT {
     static final String JAVA = ProcessHandle.current().info().command().orElse("java");
 
     /** A KSDS: its line-sequential source under app/data/ASCII (null: empty), LRECL and key position. */
-    record Ksds(String dd, String name, String asciiFile, int lrecl, int keyOffset, int keyLength) {
+    record Ksds(String dd, String name, String asciiFile, int lrecl, int keyOffset, int keyLength, Path source,
+                boolean fixed) {
+
+        Ksds(String dd, String name, String asciiFile, int lrecl, int keyOffset, int keyLength) {
+            this(dd, name, asciiFile, lrecl, keyOffset, keyLength, null, false);
+        }
+
+        /**
+         * An input KSDS loaded from {@code source} on both sides (line sequential, or RECFM=F when {@code fixed}):
+         * the COBOL program reads it as an indexed file, the Java job gets the file itself. It is not part of the
+         * s3.3/s3.4 data, so its state is not unloaded.
+         */
+        static Ksds input(String dd, Path source, boolean fixed, int lrecl, int keyOffset, int keyLength) {
+            return new Ksds(dd, dd, null, lrecl, keyOffset, keyLength, source, fixed);
+        }
     }
+
+    /** Output DD {@code SYSOUT}: the COBOL program's DISPLAY output (stdout) and the Java job's SYSOUT file. */
+    static final String SYSOUT = "SYSOUT";
 
     /**
      * One batch program of the golden set: COBOL sources (main program first, then shims), the KSDS it reads or
      * updates, its sequential output DDs, and the Java job's extra arguments.
      */
     record GoldenJob(String name, String job, List<Path> sources, List<Ksds> ksds, List<String> outputs,
-                     List<String> javaArgs, Map<String, UnaryOperator<String>> edits) {
+                     List<String> javaArgs, Map<String, UnaryOperator<String>> edits, List<Ksds> indexedOutputs) {
+
+        GoldenJob(String name, String job, List<Path> sources, List<Ksds> ksds, List<String> outputs,
+                  List<String> javaArgs, Map<String, UnaryOperator<String>> edits) {
+            this(name, job, sources, ksds, outputs, javaArgs, edits, List.of());
+        }
 
         GoldenJob(String job, List<Path> sources, List<Ksds> ksds, List<String> outputs, List<String> javaArgs) {
             this(job, job, sources, ksds, outputs, javaArgs, Map.of());
@@ -56,7 +78,19 @@ class GoldenSetIT {
 
         /** The same job on app/data/ASCII with each named file's lines edited (both sides read the edited copy). */
         GoldenJob variant(String suffix, Map<String, UnaryOperator<String>> lineEdits) {
-            return new GoldenJob(job + "-" + suffix, job, sources, ksds, outputs, javaArgs, lineEdits);
+            return new GoldenJob(job + "-" + suffix, job, sources, ksds, outputs, javaArgs, lineEdits, indexedOutputs);
+        }
+
+        /**
+         * Output DDs the COBOL program writes as an indexed file (a KSDS): unloaded in key order as RECFM=F, which
+         * is what the Java job writes.
+         */
+        GoldenJob withIndexedOutputs(List<Ksds> indexed) {
+            return new GoldenJob(name, job, sources, ksds, outputs, javaArgs, edits, indexed);
+        }
+
+        List<Ksds> stateKsds() {
+            return ksds.stream().filter(k -> k.source() == null).toList();
         }
     }
 
@@ -84,6 +118,42 @@ class GoldenSetIT {
             return debit == null ? record : record.substring(0, 90) + debit + record.substring(102);
         }
     }));
+
+    static final Path CEE3ABD = GnuCobol.SHIMS.resolve("CEE3ABD.c");
+    static final List<String> FROZEN_CLOCK = List.of("--param=CURRENT-DATE=2022-07-18T00:00");
+
+    /**
+     * A sample file of app/data/ASCII as an input KSDS on both sides. The s4.6 readers and CBEXPORT only read their
+     * KSDS DDs, so they get the sample itself rather than its database round trip (which drops CARD-CVV-CD, rule V).
+     */
+    static Ksds sample(String dd, String asciiFile, int lrecl, int keyLength) {
+        return Ksds.input(dd, DATA.resolve("ASCII").resolve(asciiFile), false, lrecl, 0, keyLength);
+    }
+
+    /** s4.6 KSDS listings: SYSOUT holds every record DISPLAYed in key order. */
+    static final GoldenJob READCARD = new GoldenJob("READCARD",
+            List.of(GnuCobol.REPO.resolve("app/cbl/CBACT02C.cbl"), CEE3ABD),
+            List.of(sample("CARDFILE", "carddata.txt", 150, 16)), List.of(SYSOUT), List.of());
+    static final GoldenJob READXREF = new GoldenJob("READXREF",
+            List.of(GnuCobol.REPO.resolve("app/cbl/CBACT03C.cbl"), CEE3ABD),
+            List.of(sample("XREFFILE", "cardxref.txt", 50, 16)), List.of(SYSOUT), List.of());
+    static final GoldenJob READCUST = new GoldenJob("READCUST",
+            List.of(GnuCobol.REPO.resolve("app/cbl/CBCUS01C.cbl"), CEE3ABD),
+            List.of(sample("CUSTFILE", "custdata.txt", 500, 9)), List.of(SYSOUT), List.of());
+
+    /**
+     * s4.6 CBEXPORT (with the EXPFILE key shim). TRANSACT has no sample file, so the DALYTRAN sample (the same
+     * 350-byte TRAN-RECORD layout) is loaded as the transaction KSDS to cover 5000-EXPORT-TRANSACTIONS.
+     */
+    static final GoldenJob CBEXPORT = new GoldenJob("CBEXPORT",
+            List.of(GnuCobol.REPO.resolve("app/cbl/CBEXPORT.cbl"), CEE3ABD),
+            List.of(sample("CUSTFILE", "custdata.txt", 500, 9),
+                    sample("ACCTFILE", "acctdata.txt", 300, 11),
+                    sample("XREFFILE", "cardxref.txt", 50, 16),
+                    sample("TRANSACT", "dailytran.txt", 350, 16),
+                    sample("CARDFILE", "carddata.txt", 150, 16)),
+            List.of(SYSOUT), FROZEN_CLOCK)
+            .withIndexedOutputs(List.of(Ksds.input("EXPFILE", null, true, 500, 27, 4)));
 
     static final Map<String, String> ENV = new HashMap<>();
 
@@ -125,6 +195,53 @@ class GoldenSetIT {
         assertThat(report).contains("g-harness OK: 5 datasets").doesNotContain("MISMATCH");
     }
 
+    @Test
+    void readcardMatchesCbact02cUnderGnuCobol() throws Exception {
+        assertThat(goldenSet(READCARD)).contains("g-harness OK: 1 datasets").doesNotContain("MISMATCH");
+    }
+
+    @Test
+    void readxrefMatchesCbact03cUnderGnuCobol() throws Exception {
+        assertThat(goldenSet(READXREF)).contains("g-harness OK: 1 datasets").doesNotContain("MISMATCH");
+    }
+
+    @Test
+    void readcustMatchesCbcus01cUnderGnuCobol() throws Exception {
+        assertThat(goldenSet(READCUST)).contains("g-harness OK: 1 datasets").doesNotContain("MISMATCH");
+    }
+
+    @Test
+    void cbexportMatchesCbexportUnderGnuCobol() throws Exception {
+        assertThat(goldenSet(CBEXPORT)).contains("g-harness OK: 2 datasets").doesNotContain("MISMATCH");
+    }
+
+    /**
+     * CBIMPORT reads what CBEXPORT wrote: the reference EXPFILE of the CBEXPORT run (all five record types) plus one
+     * record of an unknown type 'Z', which takes 2700-PROCESS-UNKNOWN-RECORD and writes ERROUT.
+     */
+    @Test
+    void cbimportMatchesCbimportUnderGnuCobol() throws Exception {
+        Path export = TARGET.resolve("CBEXPORT/reference/EXPFILE");
+        if (!Files.exists(export)) {
+            goldenSet(CBEXPORT);
+        }
+        byte[] records = Files.readAllBytes(export);
+        assertThat(records.length % 500).isZero();
+        byte[] unknown = java.util.Arrays.copyOfRange(records, records.length - 500, records.length);
+        unknown[0] = 'Z';
+        int sequence = records.length / 500 + 1;
+        java.nio.ByteBuffer.wrap(unknown, 27, 4).putInt(sequence);
+        Path input = Files.createDirectories(TARGET.resolve("CBIMPORT-input")).resolve("EXPFILE");
+        Files.write(input, records);
+        Files.write(input, unknown, java.nio.file.StandardOpenOption.APPEND);
+        GoldenJob cbimport = new GoldenJob("CBIMPORT",
+                List.of(GnuCobol.REPO.resolve("app/cbl/CBIMPORT.cbl"), CEE3ABD),
+                List.of(Ksds.input("EXPFILE", input, true, 500, 27, 4)),
+                List.of("CUSTOUT", "ACCTOUT", "XREFOUT", "TRNXOUT", "CARDOUT", "ERROUT", SYSOUT), FROZEN_CLOCK);
+
+        assertThat(goldenSet(cbimport)).contains("g-harness OK: 7 datasets").doesNotContain("MISMATCH");
+    }
+
     /** COBSWAIT's CALL 'MVSWAIT' runs through the C shim: SYSIN 00000020 waits 20 hundredths of a second. */
     @Test
     void cobswaitWaitsThroughTheMvswaitShim() throws Exception {
@@ -144,7 +261,8 @@ class GoldenSetIT {
         List<String> specFiles = Files.readAllLines(spec).stream().filter(l -> !l.isBlank() && !l.startsWith("#"))
                 .map(l -> l.split("\t")[1]).toList();
         assertThat(specFiles).as("every output DD and KSDS of " + job.job() + " is compared").containsAll(job.outputs())
-                .containsAll(job.ksds().stream().map(k -> "ASCII/" + asciiName(k)).toList());
+                .containsAll(job.indexedOutputs().stream().map(Ksds::dd).toList())
+                .containsAll(job.stateKsds().stream().map(k -> "ASCII/" + asciiName(k)).toList());
         Path root = TARGET.resolve(job.name());
         deleteTree(root);
         Path data = job.edits().isEmpty() ? DATA : editedData(root.resolve("app"), job.edits());
@@ -153,20 +271,32 @@ class GoldenSetIT {
         Path javaOut = Files.createDirectories(root.resolve("java"));
 
         // GnuCOBOL reference: KSDS loaded from app/data/ASCII, program run, KSDS state unloaded
-        Path exe = GnuCobol.compile(work, job.job(), job.sources());
+        List<Path> sources = new ArrayList<>();
+        for (Path source : job.sources()) {
+            sources.add(GnuCobol.patched(work.resolve("shimmed"), source));
+        }
+        Path exe = GnuCobol.compile(work, job.job(), sources);
         Map<String, Path> dds = new LinkedHashMap<>();
         for (Ksds k : job.ksds()) {
-            Path source = k.asciiFile() == null ? Files.createFile(work.resolve(k.name() + ".empty"))
-                    : data.resolve("ASCII").resolve(k.asciiFile());
+            Path source = k.source() != null ? k.source() : k.asciiFile() == null
+                    ? Files.createFile(work.resolve(k.name() + ".empty")) : data.resolve("ASCII").resolve(k.asciiFile());
             Path ksds = work.resolve(k.name() + ".ksds");
-            GnuCobol.loadKsds(work, k.name(), source, ksds, k.lrecl(), k.keyOffset(), k.keyLength());
+            GnuCobol.loadKsds(work, k.name(), source, ksds, k.lrecl(), k.keyOffset(), k.keyLength(), k.fixed());
             dds.put(k.dd(), ksds);
         }
-        job.outputs().forEach(dd -> dds.put(dd, reference.resolve(dd)));
+        job.outputs().stream().filter(dd -> !dd.equals(SYSOUT)).forEach(dd -> dds.put(dd, reference.resolve(dd)));
+        job.indexedOutputs().forEach(k -> dds.put(k.dd(), work.resolve(k.dd() + ".out.ksds")));
         GnuCobol.Run cobol = GnuCobol.run(exe, dds, null);
         Files.writeString(root.resolve("reference.sysout"), cobol.output(), StandardCharsets.ISO_8859_1);
         assertThat(cobol.exitCode()).as("GnuCOBOL " + job.job() + " RC:\n" + tail(cobol.output())).isZero();
-        for (Ksds k : job.ksds()) {
+        if (job.outputs().contains(SYSOUT)) {
+            Files.writeString(reference.resolve(SYSOUT), cobol.output(), StandardCharsets.ISO_8859_1);
+        }
+        for (Ksds k : job.indexedOutputs()) {
+            GnuCobol.unloadKsds(work, k.dd() + "O", dds.get(k.dd()), reference.resolve(k.dd()), k.lrecl(),
+                    k.keyOffset(), k.keyLength(), true);
+        }
+        for (Ksds k : job.stateKsds()) {
             GnuCobol.unloadKsds(work, k.name(), dds.get(k.dd()), reference.resolve("ASCII").resolve(asciiName(k)),
                     k.lrecl(), k.keyOffset(), k.keyLength());
         }
@@ -178,20 +308,25 @@ class GoldenSetIT {
         dataLoader("--source=ASCII", "--data-dir=" + data, "--unload=" + input);
         List<String> batch = new ArrayList<>(List.of(JAVA, "-jar", jar("batch-service").toString(),
                 "--job=" + job.job(), "--param=GOLDEN=" + job.name()));
+        Path direct = Files.createDirectories(root.resolve("java-input-dd"));
         for (Ksds k : job.ksds()) {
-            if (k.asciiFile() != null) {
+            if (k.source() != null) {
+                Path copy = Files.copy(k.source(), direct.resolve(k.dd()));
+                batch.add("--dd=" + k.dd() + "=" + copy);
+            } else if (k.asciiFile() != null) {
                 batch.add("--dd=" + k.dd() + "=" + input.resolve("ASCII").resolve(k.asciiFile()));
             }
         }
         // input DDs are opened INPUT by the COBOL program: the Java job must leave them unchanged
         Map<Path, byte[]> inputs = new java.util.LinkedHashMap<>();
         for (Ksds k : job.ksds()) {
-            if (k.asciiFile() != null) {
-                Path file = input.resolve("ASCII").resolve(k.asciiFile());
+            if (k.source() != null || k.asciiFile() != null) {
+                Path file = k.source() != null ? direct.resolve(k.dd()) : input.resolve("ASCII").resolve(k.asciiFile());
                 inputs.put(file, Files.readAllBytes(file));
             }
         }
         job.outputs().forEach(dd -> batch.add("--dd=" + dd + "=" + javaOut.resolve(dd)));
+        job.indexedOutputs().forEach(k -> batch.add("--dd=" + k.dd() + "=" + javaOut.resolve(k.dd())));
         batch.addAll(job.javaArgs());
         Map<String, String> batchEnv = Map.of(
                 "SPRING_DATASOURCE_URL", ENV.get("CARDDEMO_DB_URL"),

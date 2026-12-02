@@ -1,0 +1,4 @@
+# s4.6 golden set for CBEXPORT. Columns: dataset, file, RECFM, LRECL, layout source, records.
+# EXPFILE is the EXPORT.DATA KSDS unloaded in key order (EXPORT-SEQUENCE-NUM).
+AWS.M2.CARDDEMO.EXPORT.DATA	EXPFILE	FB	500	app/cpy/CVEXPORT.cpy	EXPORT-RECORD
+CBEXPORT.SYSOUT	SYSOUT	LS	80	modernization/verification/src/test/cobol/SYSOUT.cpy	SYSOUT-LINE-80

@@ -167,3 +167,18 @@ Every IDCAMS, REPROC, IEFBR14 and IEBGENER step of the inventory:
 | XREFFILE | STEP30 | IDCAMS | BLDINDEX AWS.M2.CARDDEMO.CARDXREF.VSAM.KSDS | No-op: `Idcams.noOp`; the alternate index is a Flyway index on the owning table |
 | REPROC (proc) | PRC001 | IDCAMS | REPRO FILEIN → FILEOUT (control card REPROCT) | Shared unload step: owning service unload → `GenerationOutput` (see the REPROC rows) |
 | TRANREPT (proc) | STEP01R | REPROC | REPRO AWS.M2.CARDDEMO.TRANSACT.VSAM.KSDS → AWS.M2.CARDDEMO.TRANSACT.BKUP(+1) | Unload to generation: rows of transaction-service `transaction.transactions` in key order → `GenerationOutput` AWS.M2.CARDDEMO.TRANSACT.BKUP(+1) |
+
+## 6. s4.6 utilities, readers and housekeeping jobs
+
+| JCL member | Java | Notes |
+|---|---|---|
+| READCARD / READXREF / READCUST | Jobs in `com.carddemo.batch.readcard` / `readxref` / `readcust`, step `STEP05` | CBACT02C / CBACT03C / CBCUS01C: every KSDS record DISPLAYed in key order. The KSDS DD is its unload (`--dd=CARDFILE=...`); DISPLAY lines go to the log and to `--dd=SYSOUT=...`. Golden set: SYSOUT and KSDS state |
+| CBEXPORT | Job `com.carddemo.batch.cbexport`: `STEP01` `Idcams.deleteDefine` on work dataset `EXPORT.DATA`, `STEP02` CBEXPORT | CVEXPORT records (COMP/COMP-3 big-endian) in key order to EXPFILE (FB 500) and `EXPORT.DATA`. Golden set: EXPFILE, SYSOUT, the four sample KSDS |
+| CBIMPORT | Job `com.carddemo.batch.cbimport`, step `STEP01` | EXPFILE (FB 500) split into CUSTOUT/ACCTOUT/XREFOUT/TRNXOUT/CARDOUT; FILLER left as binary zeros (L9); unknown types to ERROUT. CBIMPORT.jcl has no CARDOUT DD (source defect: OPEN OUTPUT would fail on z/OS); the Java job requires `--dd=CARDOUT=...` |
+| WAITSTEP | Job `com.carddemo.batch.waitstep`, step `WAIT` | COBSWAIT/MVSWAIT: SYSIN columns 1-8 = wait in hundredths of a second (`--sysin=path`) |
+| TRANBKP | Job `com.carddemo.batch.tranbkp`: `STEP05R` (REPROC), `STEP05`, `STEP10` | Until transaction-service exposes its unload-and-reset call (§5, architecture.md §11.1), TRANSACT is bound as its unload (`--dd=FILEIN=...`): STEP05R writes it in key order to `TRANSACT.BKUP(+1)` (RC 4 when empty), STEP05 empties it, STEP10 is a no-op (Flyway) |
+| COMBTRAN | Job `com.carddemo.batch.combtran`: `STEP05R` (SORT), `STEP10` (REPRO) | SORTIN `TRANSACT.BKUP(0)` + SORTIN2 `SYSTRAN(0)` sorted on TRAN-ID (stable) to `TRANSACT.COMBINED(+1)`; STEP10 loads it into `--dd=TRANVSAM=...` (the KSDS unload), keeping existing keys and ending RC 8 on duplicates, until the transaction-service bulk insert is available |
+| CLOSEFIL / OPENFIL | Jobs in `com.carddemo.batch.batchwindow`, steps `CLCIFIL` / `OPCIFIL` (`allowStartIfComplete`) | `batch.batch_window` (Flyway V7). Online services set `carddemo.batch-window.url`/`files`; `BatchWindowFilter` (carddemo-common) answers 503 `NOTOPEN` while a file they use is closed. Operators: `GET/DELETE /api/v1/batch/windows` |
+| DALYREJS | No job | GDG base seeded by batch Flyway V4 (§4) |
+| TRANIDX | No job | AIX = transaction-service Flyway index `proc_ts` (V2) |
+| ACCTFILE, CARDFILE, CUSTFILE, XREFFILE, TRANFILE, TCATBALF, DISCGRP, TRANTYPE, TRANCATG (DEFINE steps) | No job | Clusters are the owning services' Flyway tables (§5 rows) |

@@ -1,0 +1,2 @@
+# s4.6 golden set for READCUST (CBCUS01C). Columns: dataset, file, RECFM, LRECL, layout source, records.
+READCUST.SYSOUT	SYSOUT	LS	500	modernization/verification/src/test/cobol/SYSOUT.cpy	SYSOUT-LINE-500

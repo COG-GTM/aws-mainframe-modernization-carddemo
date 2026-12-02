@@ -40,6 +40,34 @@ final class GnuCobol {
         }
     }
 
+    /**
+     * A compile shim kept as a checked-in patch ({@code src/test/cobol/<source>.patch}) against the unmodified source:
+     * applied with no fuzz, and the run fails unless {@code diff -u} of the result reproduces the recorded patch
+     * exactly, so neither the source nor the shim can drift unnoticed. Sources without a patch are used as they are.
+     */
+    static Path patched(Path work, Path source) throws IOException, InterruptedException {
+        Path patch = SHIMS.resolve(source.getFileName() + ".patch");
+        if (!Files.exists(patch)) {
+            return source;
+        }
+        Files.createDirectories(work);
+        Path out = work.resolve(source.getFileName());
+        Run applied = exec(List.of("patch", "--fuzz=0", "--quiet", "-o", out.toString(), source.toString(),
+                patch.toString()), Map.of(), null, work);
+        if (applied.exitCode() != 0) {
+            throw new IllegalStateException("shim " + patch.getFileName() + " no longer applies:\n" + applied.output());
+        }
+        String recorded = Files.readString(patch, StandardCharsets.ISO_8859_1);
+        String[] labels = recorded.lines().limit(2).map(l -> l.substring(4)).toArray(String[]::new);
+        Run diff = exec(List.of("diff", "-u", "--label", labels[0], "--label", labels[1], source.toString(),
+                out.toString()), Map.of(), null, work);
+        if (!diff.output().equals(recorded)) {
+            throw new IllegalStateException("applying " + patch.getFileName() + " changed more than the recorded patch:\n"
+                    + diff.output());
+        }
+        return out;
+    }
+
     /** Compiles an executable from {@code sources} (the first is the main program; .cbl or .c). */
     static Path compile(Path outDir, String name, List<Path> sources) throws IOException, InterruptedException {
         Files.createDirectories(outDir);
@@ -91,8 +119,16 @@ final class GnuCobol {
      */
     static void loadKsds(Path work, String name, Path lineSequential, Path ksds, int lrecl, int keyOffset, int keyLength)
             throws IOException, InterruptedException {
-        Path exe = compile(work, "LD" + name, List.of(write(work, "LD" + name, repro(lrecl, keyOffset, keyLength,
-                true))));
+        loadKsds(work, name, lineSequential, ksds, lrecl, keyOffset, keyLength, false);
+    }
+
+    /** As above; {@code fixed}: the source is RECFM=F (ORGANIZATION SEQUENTIAL), for records holding binary fields. */
+    static void loadKsds(Path work, String name, Path source, Path ksds, int lrecl, int keyOffset, int keyLength,
+                         boolean fixed) throws IOException, InterruptedException {
+        Path lineSequential = source;
+        String program = (fixed ? "LF" : "LD") + name;
+        Path exe = compile(work, program, List.of(write(work, program, repro(lrecl, keyOffset, keyLength,
+                true, fixed))));
         Run run = run(exe, Map.of("INFILE", lineSequential, "KSDSFILE", ksds), null);
         if (run.exitCode() != 0) {
             throw new IllegalStateException("KSDS load " + name + " failed:\n" + run.output());
@@ -102,8 +138,16 @@ final class GnuCobol {
     /** Unloads a KSDS in key order to a line-sequential file (the s3.4 unloader's ASCII form). */
     static void unloadKsds(Path work, String name, Path ksds, Path lineSequential, int lrecl, int keyOffset,
                            int keyLength) throws IOException, InterruptedException {
-        Path exe = compile(work, "UL" + name, List.of(write(work, "UL" + name, repro(lrecl, keyOffset, keyLength,
-                false))));
+        unloadKsds(work, name, ksds, lineSequential, lrecl, keyOffset, keyLength, false);
+    }
+
+    /** As above; {@code fixed}: unloaded RECFM=F (ORGANIZATION SEQUENTIAL), as for an indexed output DD. */
+    static void unloadKsds(Path work, String name, Path ksds, Path target, int lrecl, int keyOffset, int keyLength,
+                           boolean fixed) throws IOException, InterruptedException {
+        Path lineSequential = target;
+        String program = (fixed ? "UF" : "UL") + name;
+        Path exe = compile(work, program, List.of(write(work, program, repro(lrecl, keyOffset, keyLength,
+                false, fixed))));
         Files.createDirectories(lineSequential.getParent());
         Run run = run(exe, Map.of("INFILE", lineSequential, "KSDSFILE", ksds), null);
         if (run.exitCode() != 0) {
@@ -118,7 +162,7 @@ final class GnuCobol {
     }
 
     /** IDCAMS REPRO between a line-sequential file and an indexed file, either direction. */
-    private static String repro(int lrecl, int keyOffset, int keyLength, boolean load) {
+    private static String repro(int lrecl, int keyOffset, int keyLength, boolean load, boolean fixed) {
         String prefix = keyOffset == 0 ? "" : "           05 FILLER              PIC X(" + keyOffset + ").\n";
         int rest = lrecl - keyOffset - keyLength;
         String suffix = rest == 0 ? "" : "           05 FILLER              PIC X(" + rest + ").\n";
@@ -132,7 +176,7 @@ final class GnuCobol {
                        INPUT-OUTPUT SECTION.
                        FILE-CONTROL.
                            SELECT LS-FILE ASSIGN TO INFILE
-                                  ORGANIZATION IS LINE SEQUENTIAL
+                                  ORGANIZATION IS %s
                                   FILE STATUS IS LS-STATUS.
                            SELECT KSDS-FILE ASSIGN TO KSDSFILE
                                   ORGANIZATION IS INDEXED
@@ -170,6 +214,7 @@ final class GnuCobol {
                            END-PERFORM
                            CLOSE LS-FILE KSDS-FILE
                            GOBACK.
-                """.formatted(lrecl, prefix, keyLength, suffix, open, read, write, "READ");
+                """.formatted(fixed ? "SEQUENTIAL" : "LINE SEQUENTIAL", lrecl, prefix, keyLength, suffix, open, read, write,
+                "READ");
     }
 }
