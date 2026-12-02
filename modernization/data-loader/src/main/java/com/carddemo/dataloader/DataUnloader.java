@@ -112,6 +112,8 @@ public final class DataUnloader {
                 String schema = dataset.table() == null ? "batch" : dataset.table().schema();
                 unloaded.add(unload(dataset, open.get(schema)));
             }
+            // release the snapshot locks before touching the filesystem: a stalled write must not hold up a --replace
+            closeAll(open);
             // every read succeeded: only now replace files, so a failed unload leaves none half-written
             for (Unloaded u : unloaded) {
                 write(u.path(), u.bytes());
@@ -120,14 +122,19 @@ public final class DataUnloader {
         } catch (SQLException e) {
             throw new LoadException("unload read failed: " + DataLoader.sqlError(e), e);
         } finally {
-            for (Connection connection : open.values()) {
-                try {
-                    connection.close();
-                } catch (SQLException ignored) {
-                    // read-only: nothing to lose
-                }
+            closeAll(open);
+        }
+    }
+
+    private static void closeAll(Map<String, Connection> open) {
+        for (Connection connection : open.values()) {
+            try {
+                connection.close();
+            } catch (SQLException ignored) {
+                // read-only: nothing to lose
             }
         }
+        open.clear();
     }
 
     /** The tables each schema's unload reads, schema-qualified. */
