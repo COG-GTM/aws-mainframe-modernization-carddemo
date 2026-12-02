@@ -74,6 +74,15 @@ public final class DataLoader {
             Datasets.CUSTOMERS, INTEREST_CYCLES, Datasets.ACCOUNTS, Datasets.DISCLOSURE_GROUPS, Datasets.TRAN_CATEGORIES,
             Datasets.TRAN_TYPES, Datasets.USERS);
 
+    /**
+     * {@code --replace}: ledgers derived from a table, cleared just before it: the TRAN-ID idempotency rows of
+     * POSTTRAN's posting APIs (s4.3, CBTRN02C 2000-POST-TRANSACTION), which a rerun would otherwise replay against
+     * the reloaded data.
+     */
+    static final Map<Table, List<String>> DERIVED_LEDGERS = Map.of(
+            Datasets.TRANSACTIONS, List.of("transaction.posting_outbox"),
+            Datasets.ACCOUNTS, List.of("account.account_postings"));
+
     static final String WORK_TABLE = "batch.work_dataset_record";
     static final String VIEW_FIELD = "EXPORT-REC-TYPE";
     private static final java.util.regex.Pattern QUOTED = java.util.regex.Pattern.compile("(?s)'.*'");
@@ -576,6 +585,15 @@ public final class DataLoader {
                 continue;
             }
             Connection connection = open.get(table.schema());
+            for (String ledger : DERIVED_LEDGERS.getOrDefault(table, List.of())) {
+                if (options.replace()) {
+                    try (Statement truncate = connection.createStatement()) {
+                        truncate.execute("TRUNCATE TABLE " + ledger);
+                    }
+                } else if (count(connection, "SELECT count(*) FROM " + ledger, null) > 0) {
+                    throw notEmpty(ledger);
+                }
+            }
             if (options.replace()) {
                 try (Statement truncate = connection.createStatement()) {
                     truncate.execute("TRUNCATE TABLE " + table.qualified() + " RESTART IDENTITY");

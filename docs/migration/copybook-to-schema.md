@@ -289,12 +289,14 @@ Primary key `(job_instance_id, record_seq)`, FK to the rejected `dalytran_input`
   N, M, D, S on load. The JPA entities and Spring Data repositories over these tables (s3.2) live in each owning
   service's `domain` package; `@Version` is on users, accounts, customers, cards and tran_cat_balances, and AIX
   finders order by `(aix_key, insert_seq)`.
-- `account.account_postings` and `transaction.posting_outbox` are not VSAM records; they come with the posting tickets.
+- `account.account_postings` (account-service V5) and `transaction.posting_outbox` (transaction-service V4) are not VSAM records: they are the idempotency rows of POSTTRAN's posting APIs (s4.3, architecture.md §5 C2), one per posted TRAN-ID. `account_postings` keeps the account and amount of CBTRN02C `2800-UPDATE-ACCOUNT-REC` with the balances it left; `posting_outbox` keeps a SHA-256 of the posted content (every DALYTRAN field and the account, not TRAN-PROC-TS), the TCATBALF balance before and after `2700-UPDATE-TCATBAL`, and the TransactionPosted event, written in the TCATBALF/TRANSACT transaction. A replay with the same content returns the stored row; other content is 409.
   The GDG catalog and batch work datasets (s4.1, `V4__batch_gdg_catalog.sql`) are not VSAM records either. A service table with no copybook is listed in the table below, with its reason, so
   the schema check accepts it without a field mapping:
 
 | Table without a copybook | Reason |
 |---|---|
+| `account.account_postings` | POSTTRAN account deltas, one per posted TRAN-ID: the idempotency rows of account-service `POST /internal/v1/postings` (s4.3, below) |
+| `transaction.posting_outbox` | POSTTRAN postings, one per TRAN-ID: idempotency rows and TransactionPosted outbox of transaction-service `POST /internal/v1/postings` (s4.3, below) |
 | `batch.gdg_base` | GDG base definitions from DEFGDGB/DEFGDGD/DALYREJS `DEFINE GENERATIONDATAGROUP` (s4.1) |
 | `batch.dataset_generation` | GDG generation catalog (s4.1) |
 | `batch.dataset_generation_use` | GDG (0)/(-n) references resolved per job instance (s4.1) |

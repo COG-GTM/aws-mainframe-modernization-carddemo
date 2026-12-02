@@ -102,8 +102,10 @@ class SourceFormsTest {
         assertThat(ReviewedException.all()).extracting(ReviewedException::dataset, ReviewedException::field)
                 .containsExactly(org.assertj.core.groups.Tuple.tuple("AWS.M2.CARDDEMO.CARDDATA.PS", "CARD-CVV-CD"),
                         org.assertj.core.groups.Tuple.tuple("AWS.M2.CARDDEMO.EXPORT.DATA.PS", "EXP-CARD-CVV-CD"),
-                        org.assertj.core.groups.Tuple.tuple("AWS.M2.CARDDEMO.USRSEC.PS", "SEC-USR-PWD"));
-        assertThat(ReviewedException.all()).allSatisfy(e ->
-                assertThat(Datasets.ALL).extracting(Dataset::name).contains(e.dataset()));
+                        org.assertj.core.groups.Tuple.tuple("AWS.M2.CARDDEMO.USRSEC.PS", "SEC-USR-PWD"),
+                        org.assertj.core.groups.Tuple.tuple("AWS.M2.CARDDEMO.TCATBALF.VSAM.KSDS", "FILLER@28"));
+        assertThat(ReviewedException.all()).allSatisfy(e -> assertThat(
+                java.util.stream.Stream.concat(Datasets.ALL.stream(), Datasets.BATCH_OUTPUTS.stream()))
+                .extracting(Dataset::name).contains(e.dataset()));
     }
 }

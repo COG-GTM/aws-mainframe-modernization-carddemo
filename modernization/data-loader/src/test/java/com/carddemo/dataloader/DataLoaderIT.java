@@ -186,6 +186,33 @@ class DataLoaderIT {
         assertThat(rowCounts()).containsEntry("transaction.transactions", 0);
     }
 
+    /** s4.3: a reload must not leave POSTTRAN's TRAN-ID ledgers to replay stale postings on the next run. */
+    @Test
+    void replaceAlsoClearsThePostingLedgers() throws Exception {
+        assertThat(load("--source=ASCII", "--replace", "--data-dir=" + DATA).exitCode()).isZero();
+        try (Connection c = connect("account"); Statement s = c.createStatement()) {
+            s.executeUpdate("INSERT INTO account.account_postings (tran_id, acct_id, amt, curr_bal_before,"
+                    + " curr_bal_after, curr_cyc_credit_after, curr_cyc_debit_after)"
+                    + " VALUES ('0000000000000001', 1, 1.00, 0, 1.00, 1.00, 0)");
+        }
+        try (Connection c = connect("transaction"); Statement s = c.createStatement()) {
+            s.executeUpdate("INSERT INTO transaction.posting_outbox (tran_id, acct_id, type_cd, cat_cd, amt,"
+                    + " content_sha256, tcatbal_created, tcatbal_before, tcatbal_after, event_type, payload)"
+                    + " VALUES ('0000000000000001', 1, '01', 1, 1.00, repeat('0', 64), true, 0, 1.00,"
+                    + " 'TransactionPosted', '{}')");
+        }
+
+        assertThat(load("--source=ASCII", "--replace", "--data-dir=" + DATA).exitCode()).isZero();
+
+        for (String ledger : List.of("account.account_postings", "transaction.posting_outbox")) {
+            try (Connection c = connect(ledger.substring(0, ledger.indexOf('.'))); Statement s = c.createStatement();
+                 ResultSet rs = s.executeQuery("SELECT count(*) FROM " + ledger)) {
+                rs.next();
+                assertThat(rs.getInt(1)).as(ledger).isZero();
+            }
+        }
+    }
+
     @Test
     void replaceClearsAppliedInterestCyclesWithTheBalances() throws Exception {
         assertThat(load("--source=ASCII", "--replace", "--data-dir=" + DATA).exitCode()).isZero();

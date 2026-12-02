@@ -205,10 +205,10 @@ class CopybookSchemaCheckTest(unittest.TestCase):
 
     def test_table_without_copybook_can_be_listed(self):
         path = self.tmp / MIGRATIONS.format("account") / "V9__postings.sql"
-        path.write_text("CREATE TABLE account_postings (\n    id                   BIGINT NOT NULL\n);\n")
-        self.assertTrue(any("account.account_postings: table has no section" in e for e in self.errors()))
+        path.write_text("CREATE TABLE account_ledger_example (\n    id                   BIGINT NOT NULL\n);\n")
+        self.assertTrue(any("account.account_ledger_example: table has no section" in e for e in self.errors()))
         doc = self.tmp / c.DOC
-        doc.write_text(doc.read_text() + "| `account.account_postings` | posting ledger |\n")
+        doc.write_text(doc.read_text() + "| `account.account_ledger_example` | posting ledger |\n")
         self.assertEqual([], self.errors())
 
     def test_type_rules(self):

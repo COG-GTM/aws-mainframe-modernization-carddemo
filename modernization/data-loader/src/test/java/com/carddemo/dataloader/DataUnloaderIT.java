@@ -6,6 +6,7 @@ import com.carddemo.common.cobol.CodePage;
 import com.carddemo.common.cobol.record.CopybookParser;
 import com.carddemo.common.cobol.record.FieldLayout;
 import com.carddemo.common.cobol.record.FixedLengthFile;
+import com.carddemo.common.cobol.record.LineSequentialFile;
 import com.carddemo.common.cobol.record.RecordCodec;
 import com.carddemo.common.cobol.record.RecordLayout;
 import com.carddemo.common.testsupport.CarddemoPaths;
@@ -108,7 +109,13 @@ class DataUnloaderIT {
                 .containsExactly("0000000000000001", "0000000000000002");
         assertThat(codec.decode(lines.get(1).record()).getDecimal("TRAN-AMT")).isEqualByComparingTo("-12.34");
         assertThat(new String(lines.get(1).record(), 140, 3, StandardCharsets.ISO_8859_1)).isEqualTo("23M");
-        assertThat(Files.exists(out.resolve("ASCII/acctdata.txt"))).isFalse();
+        // s4.3: POSTTRAN posts ACCTDATA and TCATBALF through the services; their outputs are full-LRECL lines too
+        assertThat(result.out()).contains("unloaded AWS.M2.CARDDEMO.ACCTDATA.VSAM.KSDS",
+                "unloaded AWS.M2.CARDDEMO.TCATBALF.VSAM.KSDS");
+        assertThat(LineSequentialFile.read(Files.readAllBytes(out.resolve("ASCII/acctdata.txt")), 300))
+                .isNotEmpty().allSatisfy(l -> assertThat(l.physicalLength()).isEqualTo(300));
+        assertThat(LineSequentialFile.read(Files.readAllBytes(out.resolve("ASCII/tcatbal.txt")), 50))
+                .isNotEmpty().allSatisfy(l -> assertThat(l.physicalLength()).isEqualTo(50));
     }
 
     /** NULLs loaded from LOW-VALUES, zero dates and blanks, and a negative zero, unload as the bytes they came from. */

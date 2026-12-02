@@ -45,7 +45,7 @@ public final class DataLoaderCli {
               --sample-users          also load USRSEC into auth.users (local only: well-known demo passwords)
               --unload=DIR            unload instead (s3.4): write each loaded dataset back to DIR/<EBCDIC|ASCII>/<file>
                                       in --source's layout and compare it byte for byte with the source (g-roundtrip)
-              --unload-outputs        with --unload: write the batch output datasets (TRANSACT) instead, canonically
+              --unload-outputs        with --unload: write the batch output datasets (TRANSACT, ACCTDATA, TCATBALF) instead, canonically
                                       encoded in key order; nothing to compare them with (s4.2 golden set)
               --golden=SPEC           compare batch outputs instead (s4.2 g-harness): every dataset listed in SPEC
                                       under --reference=DIR (GnuCOBOL) with --actual=DIR (Java), bytes and fields
