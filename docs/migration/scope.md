@@ -119,7 +119,7 @@ the CICS programs show when the program is absent (`COMEN01C` `PROCESS-ENTER-KEY
 | CREASTMT | CA-7 | Port | s4.5 | `CREASTMT` job: SORT into TRXFL, CBSTM03A | golden set |
 | PRTCATBL | CA-7 | Port | s4.5 | `PRTCATBL` job: TCATBALF backup generation + sorted listing | golden set |
 | COMBTRAN | Control-M | Port | s4.6 | `COMBTRAN` job: merge SYSTRAN(0) with TRANSACT.BKUP(0) and reload TRANSACT | golden set |
-| TRANBKP | Control-M | Port | s4.6 | `TRANBKP` job: TRANSACT → TRANSACT.BKUP(+1) generation | golden set |
+| TRANBKP | Control-M | Port | s4.6 | `TRANBKP` job: TRANSACT → TRANSACT.BKUP(+1) generation, then empty TRANSACT (STEP05/STEP10 delete and redefine it), so COMBTRAN's reload does not meet existing keys | golden set |
 | READACCT | CA-7 | Port | s4.6 | `READACCT` job (CBACT01C) | golden set |
 | READCARD | CA-7 | Port | s4.6 | `READCARD` job (CBACT02C) | golden set |
 | READCUST | CA-7 | Port | s4.6 | `READCUST` job (CBCUS01C) | golden set |
@@ -209,8 +209,8 @@ the Java code and the golden-set comparer (s2.4, s3.1; prior-work rule §7.3). `
 
 | Layer | Method | Reference | Plan step |
 |---|---|---|---|
-| Batch jobs | **Golden-set diff**: the unmodified COBOL runs under GnuCOBOL 3.1 (`cobc -x -std=ibm -fsign=EBCDIC -I app/cpy`), clock frozen at `2022-07-18`, and the Java job runs on the same inputs. Outputs are compared **byte for byte** for text and **field by field** for fixed-width records, using one layout definition shared with the Java code (§7.3). Account and other table after-images are unloaded in key order (s3.4). | COBOL on GnuCOBOL | per job in s4.3–s4.6, harness s4.2 |
-| Batch chain | **Multi-day full-chain golden set**: POSTTRAN → INTCALC → COMBTRAN → TRANREPT → CREASTMT (plus TRANBKP and PRTCATBL) over several consecutive business days, so balances, TCATBALF and cycle totals carried between days are compared. Inputs: sample data plus a generated DALYTRAN set covering every reject reason, every disclosure group including the DEFAULT fallback, month-end and leap day. GDG generations are modeled and the harness asserts which generation COMBTRAN consumed (§7.1). | COBOL on GnuCOBOL | s6.1 |
+| Batch jobs | **Golden-set diff**: the unmodified COBOL runs under GnuCOBOL 3.1 (`cobc -x -std=ibm -fsign=EBCDIC -I app/cpy`), clock frozen at `2022-07-18`. The only exceptions are the reference-only compile shims of prior-work rule §7.2 (CBSTM03A `CUSTREC.cpy` tabs and TIOT walk, CBEXPORT/CBIMPORT FD key, a COBOL version of Assembler `COBDATFT` so CBACT01C/READACCT runs, a `CEE3ABD` stub), each kept as a checked-in patch that the harness verifies before it runs; and the Java job runs on the same inputs. Outputs are compared **byte for byte** for text and **field by field** for fixed-width records, using one layout definition shared with the Java code (§7.3). Account and other table after-images are unloaded in key order (s3.4). | COBOL on GnuCOBOL | per job in s4.3–s4.6, harness s4.2 |
+| Batch chain | **Multi-day full-chain golden set**: POSTTRAN → INTCALC → COMBTRAN → TRANREPT → CREASTMT (plus TRANBKP and PRTCATBL) over several consecutive business days, so balances, TCATBALF and cycle totals carried between days are compared. Inputs: sample data plus a generated DALYTRAN set covering every reject reason, every disclosure group including the DEFAULT fallback, month-end and leap day. GDG generations are modeled and the harness asserts which generation COMBTRAN consumed (§7.1). TRANREPT runs twice per day: once with the checked-in window (`2022-01-01`–`2022-07-06`, parity with the JCL) and once with a window that covers the frozen run date, so the day's new postings are reported too (§7.5). | COBOL on GnuCOBOL | s6.1 |
 | Online | **Automated UI flow tests**: one Playwright suite drives every online transaction through the React UI against the Compose stack: sign-on (admin and user), menus, user admin, account view/update with each validation error, card list/view/update, transaction list/view/add, bill payment, report submission to download, and role boundaries in the UI and API. Expected messages, edit order and field order are read from the COBOL source; each test is named after program + paragraph (L28) and mapped to the s1.3 business-rules files. | COBOL source + s1.3 rules | per screen in s5.x, suite s6.2 |
 | Data | **Loader reconciliation**: record counts and per-field checksums from `app/data/ASCII` and `app/data/EBCDIC` against the loaded tables, and a load → unload round trip that reproduces the input bytes. | `app/data` | s3.3, s3.4 |
 | Units | Unit tests for the data-type library (money truncation, overpunch, COMP/COMP-3, ids) and services, on PostgreSQL via Testcontainers, never H2 (§7.9). | copybook pictures | s2.4 onward |
@@ -303,7 +303,7 @@ workload?* The answer is **go** when all of the following hold at the end of s6.
 Reading the result:
 
 - **Go**: S1–S7 all met. Next is a real workload pilot, with an inventory and scope step like this one.
-- **Go with changes**: S1–S5 met but S6 or S7 missed. Fix the process (for example, more edge-case
+- **Go with changes**: S1–S4 met but S5, S6 or S7 missed. Fix the process (for example, more edge-case
   inputs earlier or smaller tickets), then repeat on a second slice before a real workload.
 - **No go**: any of S1–S4 missed. Parity or completeness could not be shown on a reference app.
 
