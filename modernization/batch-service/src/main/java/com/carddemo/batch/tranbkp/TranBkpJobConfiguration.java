@@ -49,6 +49,7 @@ public class TranBkpJobConfiguration {
     static final int LRECL = 350;
     private static final String FILEOUT = "FILEOUT";
     private static final String BACKUP_WRITTEN = "TRANBKP.STEP05R.FILEOUT";
+    private static final String BACKUP_DIGEST = "TRANBKP.STEP05R.SHA256";
 
     @Bean
     Job tranBkpJob(JclJobs jcl, Idcams idcams, GdgCatalog catalog, SystemOfRecord tables) {
@@ -75,13 +76,15 @@ public class TranBkpJobConfiguration {
                         .filter(g -> g.status() == Generation.Status.CATALOGED)
                 : java.util.Optional.<Generation>empty();
         if (cataloged.isPresent()) {
-            remember(step, cataloged.get().path());
+            Path path = cataloged.get().path();
+            remember(step, path, JobFiles.read(FILEOUT, path));
             return RepeatStatus.FINISHED;
         }
         List<byte[]> records = tables.unload(Datasets.TRANSACTIONS);
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         records.forEach(r -> out.writeBytes(RecordFormat.FB.encode(r, LRECL)));
-        remember(step, DatasetOutput.write(catalog, step, FILEOUT, BACKUP, out.toByteArray()));
+        byte[] data = out.toByteArray();
+        remember(step, DatasetOutput.write(catalog, step, FILEOUT, BACKUP, data), data);
         contribution.incrementWriteCount(records.size());
         if (records.isEmpty()) {
             ReturnCode.set(contribution, ReturnCode.WARNING);
@@ -91,7 +94,8 @@ public class TranBkpJobConfiguration {
 
     /**
      * STEP05: IDCAMS {@code DELETE ... CLUSTER}, limited to the rows STEP05R backed up. It reads the file STEP05R
-     * wrote, kept in the job's execution context, so a restart that rebinds FILEOUT still deletes only those rows.
+     * wrote, kept in the job's execution context with its SHA-256, so a restart that rebinds FILEOUT still deletes only
+     * those rows, and a backup replaced since fails the step before anything is deleted.
      */
     @CobolSource(program = "TRANBKP", note = "STEP05 DELETE CLUSTER, DELETE ALTERNATEINDEX")
     static RepeatStatus delete(StepContribution contribution, GdgCatalog catalog, SystemOfRecord tables) {
@@ -102,6 +106,9 @@ public class TranBkpJobConfiguration {
         }
         Path backup = Path.of(written);
         byte[] data = JobFiles.read(FILEOUT, backup);
+        if (!digest(data).equals(step.getJobExecution().getExecutionContext().getString(BACKUP_DIGEST, null))) {
+            throw new IllegalStateException("FILEOUT " + backup + " is not the backup STEP05R wrote; nothing is deleted");
+        }
         List<byte[]> records = new ArrayList<>(data.length / LRECL);
         for (int at = 0; at + LRECL <= data.length; at += LRECL) {
             records.add(Arrays.copyOfRange(data, at, at + LRECL));
@@ -110,8 +117,18 @@ public class TranBkpJobConfiguration {
         return RepeatStatus.FINISHED;
     }
 
-    private static void remember(org.springframework.batch.core.step.StepExecution step, Path backup) {
-        step.getJobExecution().getExecutionContext().putString(BACKUP_WRITTEN, backup.toAbsolutePath().normalize().toString());
+    private static void remember(org.springframework.batch.core.step.StepExecution step, Path backup, byte[] data) {
+        var context = step.getJobExecution().getExecutionContext();
+        context.putString(BACKUP_WRITTEN, backup.toAbsolutePath().normalize().toString());
+        context.putString(BACKUP_DIGEST, digest(data));
+    }
+
+    private static String digest(byte[] data) {
+        try {
+            return java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(data));
+        } catch (java.security.NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     private static String base(String reference) {
