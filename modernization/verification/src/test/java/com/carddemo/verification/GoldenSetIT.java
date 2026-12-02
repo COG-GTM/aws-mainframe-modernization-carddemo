@@ -15,6 +15,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.function.UnaryOperator;
 import java.util.stream.Collectors;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Assumptions;
@@ -46,7 +47,17 @@ class GoldenSetIT {
      * One batch program of the golden set: COBOL sources (main program first, then shims), the KSDS it reads or
      * updates, its sequential output DDs, and the Java job's extra arguments.
      */
-    record GoldenJob(String job, List<Path> sources, List<Ksds> ksds, List<String> outputs, List<String> javaArgs) {
+    record GoldenJob(String name, String job, List<Path> sources, List<Ksds> ksds, List<String> outputs,
+                     List<String> javaArgs, Map<String, UnaryOperator<String>> edits) {
+
+        GoldenJob(String job, List<Path> sources, List<Ksds> ksds, List<String> outputs, List<String> javaArgs) {
+            this(job, job, sources, ksds, outputs, javaArgs, Map.of());
+        }
+
+        /** The same job on app/data/ASCII with each named file's lines edited (both sides read the edited copy). */
+        GoldenJob variant(String suffix, Map<String, UnaryOperator<String>> lineEdits) {
+            return new GoldenJob(job + "-" + suffix, job, sources, ksds, outputs, javaArgs, lineEdits);
+        }
     }
 
     static final List<Ksds> STATE = List.of(
@@ -57,6 +68,22 @@ class GoldenSetIT {
             List.of(GnuCobol.REPO.resolve("app/cbl/CBACT01C.cbl"), GnuCobol.SHIMS.resolve("COBDATFT.cbl"),
                     GnuCobol.SHIMS.resolve("CEE3ABD.c")),
             STATE, List.of("OUTFILE", "ARRYFILE", "VBRCFILE"), List.of());
+
+    /**
+     * The sample accounts all have a zero cycle debit, so 1300-POPUL-ACCT-RECORD always takes its MOVE. This variant
+     * gives every third account a nonzero ACCT-CURR-CYC-DEBIT (+125.00 or -0.99) to cover the path that keeps the
+     * previous record's OUT-ACCT-CURR-CYC-DEBIT.
+     */
+    static final GoldenJob READACCT_DEBIT = READACCT.variant("DEBIT", Map.of("acctdata.txt", new UnaryOperator<>() {
+        private int line;
+
+        @Override
+        public String apply(String record) {
+            int n = line++;
+            String debit = n % 6 == 0 ? "00000001250{" : n % 6 == 3 ? "00000000099R" : null;
+            return debit == null ? record : record.substring(0, 90) + debit + record.substring(102);
+        }
+    }));
 
     static final Map<String, String> ENV = new HashMap<>();
 
@@ -89,6 +116,13 @@ class GoldenSetIT {
         assertThat(report).contains("g-harness OK: 5 datasets").doesNotContain("MISMATCH");
     }
 
+    @Test
+    void readacctMatchesCbact01cWithNonzeroCycleDebits() throws Exception {
+        String report = goldenSet(READACCT_DEBIT);
+
+        assertThat(report).contains("g-harness OK: 5 datasets").doesNotContain("MISMATCH");
+    }
+
     /** COBSWAIT's CALL 'MVSWAIT' runs through the C shim: SYSIN 00000020 waits 20 hundredths of a second. */
     @Test
     void cobswaitWaitsThroughTheMvswaitShim() throws Exception {
@@ -109,8 +143,9 @@ class GoldenSetIT {
                 .map(l -> l.split("\t")[1]).toList();
         assertThat(specFiles).as("every output DD and KSDS of " + job.job() + " is compared").containsAll(job.outputs())
                 .containsAll(job.ksds().stream().map(k -> "ASCII/" + asciiName(k)).toList());
-        Path root = TARGET.resolve(job.job());
+        Path root = TARGET.resolve(job.name());
         deleteTree(root);
+        Path data = job.edits().isEmpty() ? DATA : editedData(root.resolve("app"), job.edits());
         Path work = Files.createDirectories(root.resolve("work"));
         Path reference = Files.createDirectories(root.resolve("reference"));
         Path javaOut = Files.createDirectories(root.resolve("java"));
@@ -120,7 +155,7 @@ class GoldenSetIT {
         Map<String, Path> dds = new LinkedHashMap<>();
         for (Ksds k : job.ksds()) {
             Path source = k.asciiFile() == null ? Files.createFile(work.resolve(k.name() + ".empty"))
-                    : DATA.resolve("ASCII").resolve(k.asciiFile());
+                    : data.resolve("ASCII").resolve(k.asciiFile());
             Path ksds = work.resolve(k.name() + ".ksds");
             GnuCobol.loadKsds(work, k.name(), source, ksds, k.lrecl(), k.keyOffset(), k.keyLength());
             dds.put(k.dd(), ksds);
@@ -135,11 +170,11 @@ class GoldenSetIT {
         }
 
         // Java: s3.3 load, s3.4 unload as the job's KSDS input, the job, s3.4 unload of the KSDS state
-        dataLoader("--source=ASCII", "--replace", "--data-dir=" + DATA);
+        dataLoader("--source=ASCII", "--replace", "--data-dir=" + data);
         Path input = root.resolve("java-input");
-        dataLoader(8, "--source=ASCII", "--data-dir=" + DATA, "--unload=" + input);
+        dataLoader(8, "--source=ASCII", "--data-dir=" + data, "--unload=" + input);
         List<String> batch = new ArrayList<>(List.of(JAVA, "-jar", jar("batch-service").toString(),
-                "--job=" + job.job()));
+                "--job=" + job.job(), "--param=GOLDEN=" + job.name()));
         for (Ksds k : job.ksds()) {
             if (k.asciiFile() != null) {
                 batch.add("--dd=" + k.dd() + "=" + input.resolve("ASCII").resolve(k.asciiFile()));
@@ -155,18 +190,42 @@ class GoldenSetIT {
         GnuCobol.Run javaRun = GnuCobol.exec(batch, batchEnv, null, work);
         Files.writeString(root.resolve("java.log"), javaRun.output(), StandardCharsets.UTF_8);
         assertThat(javaRun.exitCode()).as("Java " + job.job() + " RC:\n" + tail(javaRun.output())).isZero();
-        dataLoader(8, "--source=ASCII", "--data-dir=" + DATA, "--unload=" + javaOut);
-        dataLoader("--source=ASCII", "--data-dir=" + DATA, "--unload=" + javaOut, "--unload-outputs");
+        dataLoader(8, "--source=ASCII", "--data-dir=" + data, "--unload=" + javaOut);
+        dataLoader("--source=ASCII", "--data-dir=" + data, "--unload=" + javaOut, "--unload-outputs");
 
         GnuCobol.Run check = GnuCobol.exec(List.of(JAVA, "-jar", jar("data-loader").toString(),
                 "--golden=" + spec, "--reference=" + reference, "--actual=" + javaOut),
                 Map.of(), null, work);
         String report = check.output().lines().filter(l -> !l.startsWith("NOTE: Picked up JDK_JAVA_OPTIONS"))
                 .collect(Collectors.joining("\n", "", "\n"));
-        Files.writeString(TARGET.resolve(job.job() + ".txt"), report, StandardCharsets.UTF_8);
-        System.out.println("golden set " + job.job() + ":\n" + report);
-        assertThat(check.exitCode()).as("g-harness " + job.job() + ":\n" + report).isZero();
+        Files.writeString(TARGET.resolve(job.name() + ".txt"), report, StandardCharsets.UTF_8);
+        System.out.println("golden set " + job.name() + ":\n" + report);
+        assertThat(check.exitCode()).as("g-harness " + job.name() + ":\n" + report).isZero();
         return report;
+    }
+
+    /** A copy of app/data with edited files; the rest of app/ (cpy, ...) is linked, as the loader reads data/../cpy. */
+    private static Path editedData(Path app, Map<String, UnaryOperator<String>> edits) throws IOException {
+        Path data = app.resolve(DATA.getFileName());
+        Path ascii = Files.createDirectories(data.resolve("ASCII"));
+        try (var siblings = Files.list(DATA.getParent())) {
+            for (Path sibling : siblings.filter(p -> !p.getFileName().equals(DATA.getFileName())).toList()) {
+                Files.createSymbolicLink(app.resolve(sibling.getFileName()), sibling);
+            }
+        }
+        try (var files = Files.list(DATA.resolve("ASCII"))) {
+            for (Path file : files.filter(Files::isRegularFile).toList()) {
+                UnaryOperator<String> edit = edits.get(file.getFileName().toString());
+                if (edit == null) {
+                    Files.copy(file, ascii.resolve(file.getFileName()));
+                } else {
+                    List<String> lines = Files.readAllLines(file, StandardCharsets.ISO_8859_1).stream().map(edit)
+                            .toList();
+                    Files.write(ascii.resolve(file.getFileName()), lines, StandardCharsets.ISO_8859_1);
+                }
+            }
+        }
+        return data;
     }
 
     private static String asciiName(Ksds k) {
