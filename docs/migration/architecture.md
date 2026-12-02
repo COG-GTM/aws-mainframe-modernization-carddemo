@@ -1,0 +1,367 @@
+# CardDemo target architecture (Java 21 / Spring Boot 3.3 / React 18)
+
+Plan step **s2.1** (phase *Set up target architecture*). This file and the ADRs in [`docs/adr/`](../adr/README.md)
+fix the stack and conventions every later ticket on `migrations/carddemo-java-2` follows. A change to anything
+here needs a new or superseding ADR in the same PR.
+
+No customer reference architecture was provided, so this is the recommended default. If the customer has one,
+their Cognition contact replaces it here and the affected ADRs are superseded.
+
+Inputs: [`inventory.md`](inventory.md) / `inventory.json` (s1.1) for the estate and
+[`prior-work-lessons.md`](prior-work-lessons.md) (s1.2, rules `L1`–`L41`) for the traps. Rules from the lessons
+are referenced by id and not repeated here.
+
+`scripts/architecture/check_architecture.py` (run in CI by `.github/workflows/architecture.yml`) checks this
+file against the inventory: every program, BMS mapset, CICS transaction, VSAM cluster and JCL member is
+allocated exactly once, and every `PROGRAM` `PARAGRAPH` reference names a paragraph that exists.
+
+## 1. Decisions in force
+
+| Id | Decision | Where |
+|---|---|---|
+| d-baseline | Start fresh from `main` | [prior-work-lessons.md](prior-work-lessons.md) |
+| d-scope | Core app only (31 programs, 17 screens, VSAM batch) | §5–§8 |
+| d-validation | Golden-set batch diff plus automated UI flow tests | [ADR-0013](../adr/0013-verification-golden-set-and-flow-tests.md) |
+| d-ui-style | Same screens and flow with a modern web look | [ADR-0003](../adr/0003-frontend-stack.md) |
+| d-scheduler | In-app Spring Batch flow with cron and CLI triggers | [ADR-0010](../adr/0010-batch-spring-batch-flow-and-triggers.md) |
+| d-deploy | Local Docker Compose stack and CI | [ADR-0011](../adr/0011-runtime-docker-compose-and-github-actions.md) |
+| d-service-shape | Domain services with a schema per service | [ADR-0004](../adr/0004-domain-services-with-schema-per-service.md) |
+
+## 2. Stack
+
+| Layer | Choice | Version pin | ADR |
+|---|---|---|---|
+| Language / runtime | Java (Eclipse Temurin) | 21 LTS | [0002](../adr/0002-backend-stack.md) |
+| Framework | Spring Boot (Web, Data JPA, Validation, Security, Actuator, Batch) | 3.3.x | [0002](../adr/0002-backend-stack.md) |
+| Batch | Spring Batch (via Boot) | 5.1.x | [0010](../adr/0010-batch-spring-batch-flow-and-triggers.md) |
+| Database | PostgreSQL | 16 | [0004](../adr/0004-domain-services-with-schema-per-service.md), [0012](../adr/0012-data-types-and-persistence-conventions.md) |
+| Migrations | Flyway (one history table per schema) | Boot-managed | [0012](../adr/0012-data-types-and-persistence-conventions.md) |
+| API docs | springdoc-openapi (`/v3/api-docs`), committed spec per service | 2.6.x | [0003](../adr/0003-frontend-stack.md) |
+| Build | Maven multi-module, `JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64` | 3.9.x | [0002](../adr/0002-backend-stack.md) |
+| Backend tests | JUnit 5, Spring Boot Test, Testcontainers PostgreSQL (never H2), ArchUnit | Testcontainers ≥ 1.21 | [0013](../adr/0013-verification-golden-set-and-flow-tests.md) |
+| Frontend | React + TypeScript + Vite, React Router | React 18.3, TS 5.x, Vite 5.x, Router 6.x | [0003](../adr/0003-frontend-stack.md) |
+| API client | Generated from the OpenAPI specs (`openapi-typescript` + `openapi-fetch`) | — | [0003](../adr/0003-frontend-stack.md) |
+| Flow tests | Playwright (against the Compose stack) | 1.4x | [0013](../adr/0013-verification-golden-set-and-flow-tests.md) |
+| Runtime | Docker Compose locally; GitHub Actions CI | Compose v2 | [0011](../adr/0011-runtime-docker-compose-and-github-actions.md) |
+
+## 3. System view
+
+```mermaid
+flowchart LR
+  B[Browser<br/>React SPA] -->|/api/v1/**<br/>Bearer JWT| W[web<br/>nginx: SPA + path proxy]
+  W --> AUTH[auth-service<br/>schema auth]
+  W --> ACCT[account-service<br/>schema account]
+  W --> CARD[card-service<br/>schema card]
+  W --> TRAN[transaction-service<br/>schema transaction]
+  W --> BAT[batch-service<br/>schema batch]
+  TRAN -->|/internal/v1 postings<br/>xref lookups| ACCT
+  CARD -->|/internal/v1 account check| ACCT
+  BAT -->|/internal/v1 bulk read/load| ACCT
+  BAT --> CARD
+  BAT --> TRAN
+  BAT -->|role re-check| AUTH
+  AUTH & ACCT & CARD & TRAN & BAT --> PG[(PostgreSQL 16<br/>one DB, 5 schemas)]
+  BAT --> V[(datasets volume<br/>GDG generations)]
+```
+
+- One PostgreSQL 16 database `carddemo`, one schema and one login role per service; a role can only touch its
+  own schema (ADR-0004). No service reads another service's tables.
+- `/api/v1/**` is the public API (end-user JWT). `/internal/v1/**` is service-to-service only: not proxied by
+  `web`, and it needs a service token (ADR-0008).
+- Ports (bound to `127.0.0.1`, L39): `web` 8080, `auth-service` 8081, `account-service` 8082, `card-service` 8083,
+  `transaction-service` 8084 (override with `TRANSACTION_SERVICE_PORT`; 8084 is often taken on dev VMs),
+  `batch-service` 8085, `postgres` 5432.
+
+## 4. Repository layout
+
+```
+modernization/
+  pom.xml                     # parent: Java 21, Boot 3.3 BOM, Testcontainers, ArchUnit, springdoc
+  carddemo-common/            # shared library: @CobolSource, error envelope, CICS RESP mapping, money/id/date
+                              # types, CSUTLDTC date validation, JWT verification, fixed-width record codec
+  auth-service/               # com.carddemo.auth
+  account-service/            # com.carddemo.account
+  card-service/               # com.carddemo.card
+  transaction-service/        # com.carddemo.transaction
+  batch-service/              # com.carddemo.batch  (Spring Batch jobs, flow, scheduler, CLI)
+  frontend/                   # React 18 + TS + Vite, src/screens/<MAPSET>/..., src/api/<service>/ (generated)
+  api/                        # committed OpenAPI specs, one per service (<service>.json)
+  verification/               # golden-set harness (GnuCOBOL reference), Playwright flow tests
+  docker-compose.yml
+  .env.example                # names only, no working secrets (L36)
+```
+
+Each service: `api` (controllers, DTOs) → `service` (business logic per COBOL program) → `domain` (JPA entities,
+repositories) → `client` (calls to other services' `/internal/v1`). Packages never scan outside their own root (L40).
+
+## 5. Services and data ownership (d-service-shape)
+
+Allocation rule (L16, L17): the records one COBOL unit of work rewrites together stay in one service where possible.
+COACTUPC rewrites account **and** customer in one task, so customer, account and the card cross-reference share
+`account-service`. Where a unit of work still spans two services (COBIL00C, CBTRN02C, CBACT04C) it goes through
+the posting outbox in §5.2.
+
+### 5.1 VSAM cluster → table → owner
+
+| Cluster | Record copybook | Owner service | Table | Notes |
+|---|---|---|---|---|
+| AWS.M2.CARDDEMO.USRSEC.VSAM.KSDS | CSUSR01Y | auth-service | `auth.users` | `SEC-USR-PWD` replaced by `password_hash` (BCrypt); `@Version` |
+| AWS.M2.CARDDEMO.CUSTDATA.VSAM.KSDS | CVCUS01Y | account-service | `account.customers` | `@Version` |
+| AWS.M2.CARDDEMO.ACCTDATA.VSAM.KSDS | CVACT01Y | account-service | `account.accounts` | `@Version`; balances `NUMERIC(12,2)` (L2) |
+| AWS.M2.CARDDEMO.CARDXREF.VSAM.KSDS | CVACT03Y | account-service | `account.card_xref` | AIX CXACAIX → non-unique index `(acct_id, insert_seq)` (L13) |
+| AWS.M2.CARDDEMO.CARDDATA.VSAM.KSDS | CVACT02Y | card-service | `card.cards` | AIX CARDAIX → non-unique index `(acct_id, insert_seq)`; `@Version` |
+| AWS.M2.CARDDEMO.TRANSACT.VSAM.KSDS | CVTRA05Y | transaction-service | `transaction.transactions` | AIX on `TRAN-PROC-TS`; ids from a sequence (L14); provenance column (L7) |
+| AWS.M2.CARDDEMO.TCATBALF.VSAM.KSDS | CVTRA01Y | transaction-service | `transaction.tran_cat_balances` | written by POSTTRAN |
+| AWS.M2.CARDDEMO.DISCGRP.VSAM.KSDS | CVTRA02Y | transaction-service | `transaction.disclosure_groups` | interest rates for INTCALC |
+| AWS.M2.CARDDEMO.TRANTYPE.VSAM.KSDS | CVTRA03Y | transaction-service | `transaction.tran_types` | reference data |
+| AWS.M2.CARDDEMO.TRANCATG.VSAM.KSDS | CVTRA04Y | transaction-service | `transaction.tran_categories` | reference data |
+| AWS.M2.CARDDEMO.TRXFL.VSAM.KSDS | COSTM01 | batch-service | `batch` work dataset | CREASTMT sort work file, rebuilt per run |
+| AWS.M2.CARDDEMO.EXPORT.DATA | CVEXPORT | batch-service | `batch` dataset | CBEXPORT/CBIMPORT file, kept as bytes (L5, L6) |
+| AWS.CUSTDATA.CLUSTER | CVCUS01Y | none | — | DEFCUST sample definition; no program opens it. Not migrated |
+| AWS.M2.CARDDEMO.USRSEC.VSAM.ESDS | CSUSR01Y | none | — | ESDSRRDS demo copy of USRSEC; no program opens it. Not migrated |
+| AWS.M2.CARDDEMO.USRSEC.VSAM.RRDS | CSUSR01Y | none | — | ESDSRRDS demo copy of USRSEC; no program opens it. Not migrated |
+
+Extra tables (not VSAM): `account.account_postings` (posting ledger, unique `tran_id`, L16),
+`transaction.posting_outbox`, `batch.*` (Spring Batch `JobRepository`, `dataset_generation` catalog for GDGs,
+`batch_window`, `report_request`).
+
+### 5.2 Cross-service units of work
+
+| COBOL unit of work | Records | Target |
+|---|---|---|
+| COBIL00C `WRITE-TRANSACT-FILE` then `UPDATE-ACCTDAT-FILE` (C1) | TRANSACT + ACCTDAT | transaction-service writes the transaction **and** an outbox row in one local transaction, then calls account-service `POST /internal/v1/accounts/{acctId}/postings` (idempotent by TRAN-ID + type, L16). A relay retries pending outbox rows; a reconciliation query lists postings without a transaction and the reverse (L17). |
+| CBTRN02C `2700-UPDATE-TCATBAL`, `2800-UPDATE-ACCOUNT-REC`, `2900-WRITE-TRANSACTION-FILE` (C2) | TCATBALF + ACCTDAT + TRANSACT | Same posting path: TCATBAL + TRANSACT + outbox locally, account delta through the idempotent posting API. |
+| CBACT04C `1050-UPDATE-ACCOUNT` | ACCTDAT | account-service `POST /internal/v1/accounts/{acctId}/interest-cycles` idempotent by (account, PARM-DATE) (L15, L22). |
+| COACTUPC `9600-WRITE-PROCESSING` (C3) | ACCTDAT + CUSTDAT | One local transaction in account-service (co-located). |
+
+## 6. Program allocation
+
+| Program | Kind | Service | Implemented as |
+|---|---|---|---|
+| COSGN00C | online | auth-service | `POST /api/v1/auth/signon` + screen COSGN00 |
+| COMEN01C | online | auth-service | `GET /api/v1/menus/main` (COMEN02Y options, filtered by role) + screen COMEN01 |
+| COADM01C | online | auth-service | `GET /api/v1/menus/admin` (COADM02Y options; extension entries hidden) + screen COADM01 |
+| COUSR00C | online | auth-service | `GET /api/v1/users` (keyset page) + screen COUSR00 |
+| COUSR01C | online | auth-service | `POST /api/v1/users` + screen COUSR01 |
+| COUSR02C | online | auth-service | `GET/PUT /api/v1/users/{userId}` + screen COUSR02 |
+| COUSR03C | online | auth-service | `GET/DELETE /api/v1/users/{userId}` + screen COUSR03 |
+| COACTVWC | online | account-service | `GET /api/v1/accounts/{acctId}` (account + customer via CXACAIX) + screen COACTVW |
+| COACTUPC | online | account-service | `GET/PUT /api/v1/accounts/{acctId}` + screen COACTUP |
+| COCRDLIC | online | card-service | `GET /api/v1/cards` (keyset page, account/card filters) + screen COCRDLI |
+| COCRDSLC | online | card-service | `GET /api/v1/cards/{cardNum}` + screen COCRDSL |
+| COCRDUPC | online | card-service | `GET/PUT /api/v1/cards/{cardNum}` + screen COCRDUP |
+| COTRN00C | online | transaction-service | `GET /api/v1/transactions` (keyset page) + screen COTRN00 |
+| COTRN01C | online | transaction-service | `GET /api/v1/transactions/{tranId}` + screen COTRN01 |
+| COTRN02C | online | transaction-service | `POST /api/v1/transactions` (card/account via account-service) + screen COTRN02 |
+| COBIL00C | online | transaction-service | `GET /api/v1/bill-payments/{acctId}`, `POST /api/v1/bill-payments` + screen COBIL00 |
+| CORPT00C | online | batch-service | `POST /api/v1/reports/transactions` (launches TRANREPT only) + screen CORPT00 |
+| CSUTLDTC | subprogram | carddemo-common | `CsutldtcDateValidator`, one implementation for every caller (L34) |
+| CBTRN02C | batch | batch-service | Job `POSTTRAN` |
+| CBACT04C | batch | batch-service | Job `INTCALC` |
+| CBTRN03C | batch | batch-service | Job `TRANREPT` |
+| CBSTM03A | batch | batch-service | Job `CREASTMT` |
+| CBSTM03B | subprogram | batch-service | Readers used by `CREASTMT` (TRNXFILE/XREFFILE/CUSTFILE/ACCTFILE access) |
+| CBTRN01C | batch | batch-service | Job `CBTRN01C` (CLI only; no JCL on main) |
+| CBACT01C | batch | batch-service | Job `READACCT` (COBDATFT re-expressed in Java) |
+| CBACT02C | batch | batch-service | Job `READCARD` |
+| CBACT03C | batch | batch-service | Job `READXREF` |
+| CBCUS01C | batch | batch-service | Job `READCUST` |
+| CBEXPORT | batch | batch-service | Job `CBEXPORT` |
+| CBIMPORT | batch | batch-service | Job `CBIMPORT` |
+| COBSWAIT | batch | batch-service | Tasklet `WAITSTEP` (MVSWAIT re-expressed as a bounded sleep) |
+
+COCRDSEC (transaction CDV1) is defined in the CSD with no source in `app/cbl` and is not migrated.
+COPAUS0C, COTRTLIC and COTRTUPC appear in the menu tables but live in the optional extensions (d-scope);
+their menu entries are shown disabled with the COBOL "not installed" message.
+
+## 7. Screens, transactions and routes
+
+`MAP` is the BMS mapset, `Tran` the CICS transaction. Every screen keeps the BMS field order, labels and messages
+(d-ui-style); the look is a modern responsive form. PF keys are buttons with the original key as a keyboard
+shortcut (§8).
+
+| Mapset | Map | Tran | Program | Route | Role |
+|---|---|---|---|---|---|
+| COSGN00 | COSGN0A | CC00 | COSGN00C | `/signon` | public |
+| COMEN01 | COMEN1A | CM00 | COMEN01C | `/menu` | U, A |
+| COADM01 | COADM1A | CA00 | COADM01C | `/admin` | A |
+| COACTVW | CACTVWA | CAVW | COACTVWC | `/accounts/view` | U, A |
+| COACTUP | CACTUPA | CAUP | COACTUPC | `/accounts/update` | U, A |
+| COCRDLI | CCRDLIA | CCLI | COCRDLIC | `/cards` | U, A |
+| COCRDSL | CCRDSLA | CCDL | COCRDSLC | `/cards/view` | U, A |
+| COCRDUP | CCRDUPA | CCUP | COCRDUPC | `/cards/update` | U, A |
+| COTRN00 | COTRN0A | CT00 | COTRN00C | `/transactions` | U, A |
+| COTRN01 | COTRN1A | CT01 | COTRN01C | `/transactions/view` | U, A |
+| COTRN02 | COTRN2A | CT02 | COTRN02C | `/transactions/new` | U, A |
+| CORPT00 | CORPT0A | CR00 | CORPT00C | `/reports/transactions` | U, A |
+| COBIL00 | COBIL0A | CB00 | COBIL00C | `/bill-payment` | U, A |
+| COUSR00 | COUSR0A | CU00 | COUSR00C | `/admin/users` | A |
+| COUSR01 | COUSR1A | CU01 | COUSR01C | `/admin/users/new` | A |
+| COUSR02 | COUSR2A | CU02 | COUSR02C | `/admin/users/update` | A |
+| COUSR03 | COUSR3A | CU03 | COUSR03C | `/admin/users/delete` | A |
+| — | — | CDV1 | COCRDSEC | not migrated (no source) | — |
+
+Selected keys travel as query parameters (`/accounts/view?acctId=00000000001`, `/cards/update?acctId=…&cardNum=…`),
+replacing `CDEMO-ACCT-ID` / `CDEMO-CARD-NUM` in the COMMAREA. Admin (A) users have every U authority, as COMEN01C
+only blocks type U from type-A options.
+
+## 8. CICS → Java/React mapping
+
+Detail in [ADR-0005](../adr/0005-cics-to-rest-mapping.md), [ADR-0006](../adr/0006-optimistic-locking-for-read-update-rewrite.md),
+[ADR-0007](../adr/0007-error-envelope-resp-codes-and-abends.md).
+
+| CICS / COBOL construct | Target |
+|---|---|
+| COMMAREA `CARDDEMO-COMMAREA` (COCOM01Y) | `CDEMO-USER-ID` / `CDEMO-USER-TYPE` → claims of the signed session token (JWT). Customer/account/card keys → request DTO fields and route query parameters. `CDEMO-FROM-PROGRAM` / `CDEMO-FROM-TRANID` → React Router `location.state.from` (back target for PF3). `CDEMO-LAST-MAP*` → not needed. |
+| Pseudo-conversational `RETURN TRANSID` + `RECEIVE MAP` / `SEND MAP` | Stateless REST: first display (`EIBCALEN = 0` / `CDEMO-PGM-ENTER`) = `GET`; ENTER on a re-entered screen (`CDEMO-PGM-REENTER`) = `POST`/`PUT`/`DELETE`. No server session. |
+| `SEND MAP … ERASE` with `WS-MESSAGE` / `ERRMSGO` | Response body field `message` (info) or the error envelope (`message`, `fieldErrors`). |
+| Cursor positioning (`MOVE -1 TO …L`) | `fieldErrors[0].field` → React focuses that input. |
+| `READ … UPDATE` + `REWRITE` | JPA `@Version`; GET returns `version`, PUT requires it; mismatch → 409 `CHANGED` with the COBOL text (L18). |
+| `WRITE` with `DUPREC`/`DUPKEY` | Unique constraint → 409 `DUPREC`. |
+| `STARTBR`/`READNEXT`/`READPREV`/`ENDBR` | Keyset pagination: `?startKey=&direction=FORWARD|BACKWARD&size=` with `COLLATE "C"` ordering (L11, L19); page size = BMS row count. |
+| `RESP(WS-RESP-CD)` + `EVALUATE DFHRESP(…)` | One `CicsResp` enum → HTTP status through the error envelope (§9). |
+| `HANDLE ABEND` / `ABEND ABCODE` / `CEE3ABD` | Online: logged 500 `ABEND`. Batch: step `FAILED`, process exit code 16, never a skipped record (L21). |
+| `SYNCPOINT` / `SYNCPOINT ROLLBACK` | `@Transactional` boundary per request; rollback on any exception. |
+| `XCTL PROGRAM(…)` | React Router `navigate()` to the target screen's route. |
+| `LINK` / `CALL` (CSUTLDTC, CBSTM03B) | Plain Java method call inside the service. |
+| `ASSIGN`, `ASKTIME`, `FORMATTIME` | Injected `java.time.Clock` (frozen in golden-set runs). |
+| `WRITEQ TD QUEUE('JOBS')` (CORPT00C → internal reader) | `POST /api/v1/reports/transactions` → batch-service launches `TRANREPT` with validated dates. |
+| `INQUIRE` (COMEN01C checks a program is installed) | Menu entry for an extension program is disabled. |
+| PF keys | ENTER = submit, PF3 = back to `from` (or menu), PF4 = clear, PF5 = save/confirm delete, PF7/PF8 = page back/forward, PF12 = cancel. Buttons plus `F3`… keyboard shortcuts. |
+| BMS attributes (protected, bright, colour) | Read-only inputs, emphasis and error styling; no 3270 colours. |
+| `CEMT SET FILE CLOSED/OPEN` (CLOSEFIL/OPENFIL) | Batch window: `batch.batch_window` flag; while set, online writes in the affected service return 503 `NOTOPEN`. |
+
+## 9. Error envelope and RESP codes
+
+Every non-2xx response from every service has this body (`application/problem+json` compatible):
+
+```json
+{
+  "status": 409,
+  "code": "CHANGED",
+  "message": "Record changed by some one else. Please review",
+  "program": "COACTUPC",
+  "paragraph": "9700-CHECK-CHANGE-IN-REC",
+  "fieldErrors": [{ "field": "acctCreditLimit", "message": "..." }],
+  "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+}
+```
+
+| COBOL condition | `code` | HTTP | Example |
+|---|---|---|---|
+| `DFHRESP(NORMAL)` | — | 200 / 201 / 204 | — |
+| `DFHRESP(NOTFND)` | `NOTFND` | 404 | COTRN01C `READ-TRANSACT-FILE` "Transaction ID NOT found..." |
+| `DFHRESP(DUPREC)` / `DFHRESP(DUPKEY)` | `DUPREC` | 409 | COUSR01C `WRITE-USER-SEC-FILE` "User ID already exist..." |
+| `DFHRESP(ENDFILE)` | — | 200, empty page, `message` set | COTRN00C `READNEXT-TRANSACT-FILE` "You are at the bottom of the page..." |
+| Record changed between screens | `CHANGED` | 409 | COACTUPC `9700-CHECK-CHANGE-IN-REC`, COCRDUPC `9300-CHECK-CHANGE-IN-REC` |
+| Edit failure (`WS-ERR-FLG` / `INPUT-ERROR`) | `VALIDATION` | 400 | COTRN02C `VALIDATE-INPUT-DATA-FIELDS` |
+| Sign-on rejected | `SIGNON_FAILED` | 401 | COSGN00C `READ-USER-SEC-FILE` "Wrong Password. Try again ..." |
+| No / expired token | `NOTAUTH` | 401 | — |
+| Role not allowed (user type) | `NOTAUTH` | 403 | COMEN01C `PROCESS-ENTER-KEY` admin-only option |
+| Batch window open (file closed) | `NOTOPEN` | 503 | CLOSEFIL |
+| `WHEN OTHER` RESP | `IOERR` | 500 | COSGN00C `READ-USER-SEC-FILE` "Unable to verify the User ..." (logged at ERROR) |
+| ABEND / unhandled exception | `ABEND` | 500 | COACTUPC `ABEND-ROUTINE` (logged at ERROR with program, paragraph, traceId) |
+
+Messages are copied from the COBOL source (L28). Validation runs in COBOL edit order and returns the first error
+as `message`; all field errors found up to that point are in `fieldErrors`.
+
+## 10. Security
+
+[ADR-0008](../adr/0008-security-bcrypt-jwt-and-server-side-roles.md).
+
+- **Passwords.** USRSEC `SEC-USR-PWD` is plaintext `PIC X(08)`. The loader hashes it with BCrypt (cost 12) on load;
+  plaintext is never stored, logged or copied into seed files. COSGN00C `PROCESS-ENTER-KEY` upper-cases the input, so
+  the hash is of the upper-cased password and sign-on upper-cases before verifying (L33). COUSR02C `UPDATE-USER-INFO`
+  re-hashes only when the password field changed.
+- **Sign-on** issues an RS256 JWT: `sub` = user id, `typ` = `A`|`U`, `tv` = token version, 30-minute expiry, no refresh
+  (sign on again). auth-service publishes the public key at `/.well-known/jwks.json`; the other services verify with
+  Spring Security's resource server. The private key comes from the environment; non-`local` profiles fail start-up
+  without it (L36).
+- **Roles** are enforced on the server: `ROLE_ADMIN` (type A) includes `ROLE_USER` (type U). User admin, admin menu
+  and generic batch launch need A. Admin operations re-read the caller's row (type and `token_version`) before acting,
+  so a demoted or deleted admin loses access at once (L35).
+- **Service-to-service.** `/internal/v1/**` needs a service JWT from auth-service's client-credentials endpoint
+  (secrets from env). Only batch-service job executions get the `BATCH` identity (L37).
+- **Batch launch.** `/api/v1/batch/**` needs A; CORPT00C's report request needs U and can only start TRANREPT (L38).
+
+## 11. Batch
+
+[ADR-0010](../adr/0010-batch-spring-batch-flow-and-triggers.md). Jobs are named after the JCL member; steps after
+the JCL step. Business-day parameters (`PARM-DATE`, report window) are resolved once per execution and passed to
+every step (L15). Datasets and GDGs live on the `datasets` volume with a catalog in `batch.dataset_generation`;
+each DD has an explicit record format (L24).
+
+Flows (from `app/scheduler/CardDemo.controlm` and `CardDemo.ca7`):
+
+| Flow | Steps | Default trigger |
+|---|---|---|
+| `dailyTransactionBackup` | CLOSEFIL → TRANBKP → WAITSTEP → OPENFIL | cron, daily 23:00 |
+| `dailyPosting` (CA-7) | CLOSEFIL → POSTTRAN → WAITSTEP → OPENFIL | cron, daily |
+| `weeklyDisclosureGroupsRefresh` | CLOSEFIL → DISCGRP → WAITSTEP → OPENFIL | cron, Saturday 23:00 |
+| `monthlyInterestCalculation` | CLOSEFIL → INTCALC → COMBTRAN → WAITSTEP → OPENFIL | cron, monthly |
+| `statements` (CA-7) | CREASTMT | after monthly interest |
+| `goldenChain` (verification) | POSTTRAN → TRANBKP → INTCALC → COMBTRAN → TRANREPT → CREASTMT | CLI only |
+
+Cron is off by default in the `local` profile. CLI: `java -jar batch-service.jar --job=POSTTRAN --dd=DALYTRAN=… --parm=…`
+exits with the job's return code. A job instance is keyed by its business date, so a second launch for the same period
+is refused (L22).
+
+### 11.1 JCL disposition
+
+| JCL member | Disposition |
+|---|---|
+| POSTTRAN | Job `POSTTRAN` (CBTRN02C) |
+| INTCALC | Job `INTCALC` (CBACT04C) |
+| COMBTRAN | Job `COMBTRAN` (SORT BKUP(0)+SYSTRAN, replace TRANSACT through transaction-service bulk load) |
+| TRANBKP | Job `TRANBKP` (unload TRANSACT in key order to `TRANSACT.BKUP(+1)`) |
+| TRANREPT | Job `TRANREPT` (unload, SORT with date window, CBTRN03C) |
+| CREASTMT | Job `CREASTMT` (CBSTM03A/CBSTM03B; TRXFL work dataset) |
+| PRTCATBL | Job `PRTCATBL` (unload TCATBALF to `TCATBALF.BKUP(+1)`, SORT report) |
+| READACCT | Job `READACCT` (CBACT01C) |
+| READCARD | Job `READCARD` (CBACT02C) |
+| READCUST | Job `READCUST` (CBCUS01C) |
+| READXREF | Job `READXREF` (CBACT03C) |
+| CBEXPORT | Job `CBEXPORT` |
+| CBIMPORT | Job `CBIMPORT` |
+| WAITSTEP | Tasklet `WAITSTEP` (COBSWAIT) |
+| CLOSEFIL | Tasklet `CLOSEFIL` (set batch window) |
+| OPENFIL | Tasklet `OPENFIL` (clear batch window) |
+| ACCTFILE | Load job `ACCTFILE` (REPRO `app/data/ASCII` → account-service bulk load) |
+| CARDFILE | Load job `CARDFILE` → card-service |
+| CUSTFILE | Load job `CUSTFILE` → account-service |
+| XREFFILE | Load job `XREFFILE` → account-service |
+| TRANFILE | Load job `TRANFILE` → transaction-service |
+| TCATBALF | Load job `TCATBALF` → transaction-service |
+| DISCGRP | Load job `DISCGRP` → transaction-service |
+| TRANTYPE | Load job `TRANTYPE` → transaction-service |
+| TRANCATG | Load job `TRANCATG` → transaction-service |
+| DUSRSECJ | Load job `DUSRSECJ` → auth-service, BCrypt on load, `local` profile only (L36) |
+| DEFGDGB | Flyway seed of `batch.dataset_generation` GDG bases |
+| DEFGDGD | Flyway seed of GDG bases (+ IEBGENER backups as generation copies) |
+| DALYREJS | Flyway seed of the DALYREJS GDG base |
+| REPTFILE | Flyway seed of the TRANREPT GDG base |
+| TRANIDX | Flyway index on `transactions.proc_ts` (AIX) |
+| CBADMCDJ | Not migrated: CICS CSD definitions (replaced by §6/§7) |
+| DEFCUST | Not migrated: defines an unused cluster |
+| ESDSRRDS | Not migrated: ESDS/RRDS demo copies of USRSEC |
+| FTPJCL | Not migrated: FTP transfer; datasets are on the shared volume |
+| INTRDRJ1 | Not migrated: internal-reader demo (replaced by the batch launch API) |
+| INTRDRJ2 | Not migrated: internal-reader demo (replaced by the batch launch API) |
+| TXT2PDF1 | Deferred: TSO TXT2PDF of statements; CREASTMT already writes HTML |
+| REPROC (proc) | Shared `RepRoStep` (fixed-width copy between datasets / services) |
+| TRANREPT (proc) | Same job as `TRANREPT` with overridable SYMNAMES/DATEPARM parameters (CORPT00C) |
+
+## 12. Conventions every ticket follows
+
+- **Traceability** ([ADR-0009](../adr/0009-traceability-to-cobol-program-and-paragraph.md)): every Java class carries
+  `@CobolSource(program = "…")` and every method that implements COBOL logic
+  `@CobolSource(program = "…", paragraph = "…")`; classes with no COBOL counterpart carry `@NoCobolSource(reason = "…")`.
+  Entities carry `@CobolRecord(copybook, record)` and fields `@CobolField("ACCT-CURR-BAL")`. React screens start
+  with `/** @cobol COSGN00C PROCESS-ENTER-KEY */`. An ArchUnit test fails the build on a missing or unknown name
+  (checked against `inventory.json`).
+- **Data types** ([ADR-0012](../adr/0012-data-types-and-persistence-conventions.md)): money `BigDecimal`
+  `RoundingMode.DOWN` (L1), columns sized from the landing field (L2), ids `BIGINT` + `CHECK` serialised zero-padded (L3),
+  `COLLATE "C"` keys (L11), TRAN-ID sequence (L14).
+- **Tests** are named `PROGRAM_PARAGRAPH_behaviour` (L28) and run on PostgreSQL via Testcontainers.
+- **Kept COBOL defects and open decisions** go in `docs/migration/residual-risks.md` with the decision
+  (prior-work-lessons §9).

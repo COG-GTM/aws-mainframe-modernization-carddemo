@@ -1,0 +1,34 @@
+# ADR-0004: Domain services with a schema per service
+
+## Status
+Accepted (plan step s2.1; decision d-service-shape)
+
+## Context
+The previous branch split customer, account and card into separate services, which left two-commit windows (C1–C3,
+L16, L17): COACTUPC rewrites account and customer in one CICS task; COBIL00C and CBTRN02C write TRANSACT and rewrite
+ACCTDAT in one unit of work.
+
+## Decision
+Five Spring Boot services plus a shared library, one PostgreSQL database with one schema and login role per service:
+
+| Service | Schema | Owns (VSAM) | Programs |
+|---|---|---|---|
+| auth-service | `auth` | USRSEC | COSGN00C, COMEN01C, COADM01C, COUSR00C–03C |
+| account-service | `account` | CUSTDATA, ACCTDATA, CARDXREF (+ posting ledger) | COACTVWC, COACTUPC |
+| card-service | `card` | CARDDATA | COCRDLIC, COCRDSLC, COCRDUPC |
+| transaction-service | `transaction` | TRANSACT, TCATBALF, DISCGRP, TRANTYPE, TRANCATG (+ outbox) | COTRN00C–02C, COBIL00C |
+| batch-service | `batch` | GDG catalog, work datasets, JobRepository | CORPT00C and all batch programs |
+
+Rules:
+1. A role has privileges only on its own schema; Flyway runs per service with `spring.flyway.schemas=<schema>`.
+2. Cross-service reads and writes go through `/internal/v1/**` APIs, never SQL.
+3. Records rewritten in one COBOL unit of work are co-located (account + customer + xref in account-service).
+4. A unit of work that still spans services (balance updates from COBIL00C, CBTRN02C, CBACT04C) uses a transactional
+   outbox in transaction-service and an idempotent posting API in account-service keyed by TRAN-ID + posting type
+   (replay with identical content succeeds; any difference → 409), plus a reconciliation query and repair job.
+5. batch-service reads and loads domain data through chunked, keyset-paged internal endpoints.
+
+## Consequences
+Clear ownership and per-service deployability; the posting path is eventually consistent for a short window,
+measured by the reconciliation job. Batch throughput depends on internal API chunk size (sample data is small; size
+chunks at 500).

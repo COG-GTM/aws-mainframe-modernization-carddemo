@@ -1,0 +1,22 @@
+# ADR-0010: Batch as Spring Batch jobs in one flow with cron and CLI triggers
+
+## Status
+Accepted (plan step s2.1; decision d-scheduler)
+
+## Context
+Batch runs as JCL jobs scheduled by Control-M and CA-7 (`app/scheduler`), using GDGs and sequential files. The old
+branch had no scheduler and never built TRANBKP/PRTCATBL (prior-work-lessons §8).
+
+## Decision
+- batch-service hosts every job; job name = JCL member, step name = JCL step. Jobs use the owning services'
+  internal APIs (ADR-0004); the JobRepository lives in schema `batch`.
+- Flows mirror the schedules (architecture.md §11): daily backup, daily posting, weekly disclosure refresh, monthly
+  interest (INTCALC → COMBTRAN), statements, and a CLI-only golden chain.
+- Triggers: Spring `@Scheduled` cron per flow (off in `local`), CLI `--job=NAME` with DD and PARM arguments (exit code
+  = return code), and `POST /api/v1/batch/jobs/{name}` for role A.
+- Job instances are keyed by business date, so a period runs once (L22). Parameters are resolved once and shared by
+  steps (L15). Datasets and GDG generations live on a volume, cataloged in `batch.dataset_generation`, each with an
+  explicit record format (L24). CLOSEFIL/OPENFIL set and clear a batch window.
+
+## Consequences
+One place to run, schedule and restart batch work. Financial jobs never run from smoke tests by default.

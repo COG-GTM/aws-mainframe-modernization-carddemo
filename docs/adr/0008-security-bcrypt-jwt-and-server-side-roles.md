@@ -1,0 +1,22 @@
+# ADR-0008: BCrypt passwords, JWT sign-on, server-side roles
+
+## Status
+Accepted (plan step s2.1)
+
+## Context
+USRSEC stores `SEC-USR-PWD PIC X(08)` in clear text; COSGN00C compares it after upper-casing. Roles are
+`SEC-USR-TYPE` A/U. The old branch shipped open endpoints, a default token secret and non-revocable tokens (L35–L38).
+
+## Decision
+- Hash with BCrypt (cost 12) of the upper-cased password at load and on change; plaintext is never stored, logged or
+  committed. Re-hash only when the password field changes (L33).
+- Sign-on (`POST /api/v1/auth/signon`) issues an RS256 JWT: `sub`, `typ` (A/U), `tv` (token version), 30-minute expiry.
+  Public key at `/.well-known/jwks.json`; services verify with Spring Security's resource server.
+- Roles: `ROLE_ADMIN` ⊃ `ROLE_USER`, enforced with `@PreAuthorize` on the server. Admin operations re-read the
+  caller's row (type, `token_version`); changing type, password or deleting a user bumps `token_version`.
+- Internal APIs need a service JWT (client credentials from env); only batch job executions carry `BATCH`.
+- Keys and DB credentials come from env; non-`local` profiles fail start-up without them. Compose binds 127.0.0.1.
+
+## Consequences
+Sign-on messages stay as in COSGN00C (user-not-found and wrong-password differ); that user-enumeration exposure is
+logged as a residual risk for a keep/fix decision.

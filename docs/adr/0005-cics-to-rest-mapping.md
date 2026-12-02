@@ -1,0 +1,26 @@
+# ADR-0005: CICS pseudo-conversations become stateless REST and React routes
+
+## Status
+Accepted (plan step s2.1)
+
+## Context
+The 17 online programs are pseudo-conversational: each ENTER re-enters the program with the COMMAREA
+`CARDDEMO-COMMAREA` (COCOM01Y), which carries the user, the selected customer/account/card and the calling program.
+Navigation is `XCTL` driven by menu options (COMEN02Y, COADM02Y) and PF keys.
+
+## Decision
+- COMMAREA → request DTOs plus a signed session token. User id and type are JWT claims (ADR-0008); selected keys
+  are request fields and route query parameters; `CDEMO-FROM-PROGRAM` is React Router `location.state.from`.
+- First display (`EIBCALEN = 0`, `CDEMO-PGM-ENTER`) is a `GET`; ENTER on a re-entered screen is `POST`/`PUT`/`DELETE`.
+  No server-side conversation state.
+- `XCTL` and PF-key navigation → React routes (architecture.md §7). ENTER submit, PF3 back, PF4 clear,
+  PF5 save/delete, PF7/PF8 page, PF12 cancel; each is a button with the function key as shortcut.
+- Browses (`STARTBR`/`READNEXT`/`READPREV`) → keyset pages, page size = BMS rows; ENDFILE → empty page with the
+  COBOL message.
+- `LINK`/`CALL` → in-process method calls; `WRITEQ TD` job submit (CORPT00C) → batch launch API.
+- Service methods mirror COBOL paragraphs, e.g. COSGN00C `PROCESS-ENTER-KEY` → `processEnterKey`, COSGN00C
+  `READ-USER-SEC-FILE` → `readUserSecFile`.
+
+## Consequences
+The UI keeps the same screens and flow without terminal state. Browser back/refresh is safe because every request is
+self-contained.
