@@ -304,7 +304,8 @@ public final class DataUnloader {
     @CobolSource(program = "TRANFILE")
     private static List<byte[]> placeholderRecords(Connection connection, Dataset dataset, RecordCodec codec,
                                                    SourceForms forms, List<String> keys) throws SQLException {
-        List<byte[]> rows = tableRecords(connection, dataset, codec, forms, keys);
+        // posted rows are not the seed: the seed's FILLER forms do not describe them
+        List<byte[]> rows = tableRecords(connection, dataset, codec, SourceForms.NONE, keys);
         if (!rows.isEmpty()) {
             return rows;
         }
