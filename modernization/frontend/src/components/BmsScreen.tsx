@@ -1,4 +1,4 @@
-import type { FormEvent, ReactNode } from 'react';
+import type { FormEvent, KeyboardEvent, ReactNode } from 'react';
 import { MessageLine } from './MessageLine';
 import { PfKeyBar } from './PfKeyBar';
 import { INVALID_KEY_MESSAGE, usePfKeys, type PfKeyBinding } from './pfKeys';
@@ -30,11 +30,18 @@ export function BmsScreen({ tranId, program, title, onEnter, enterLabel = 'Submi
     else onInvalidKey?.(INVALID_KEY_MESSAGE);
   }
 
+  // Implicit submission needs a submit button or a single field; screens without ENTER have neither.
+  function onKeyDown(event: KeyboardEvent<HTMLFormElement>) {
+    if (event.key !== 'Enter' || !(event.target instanceof HTMLInputElement)) return;
+    event.preventDefault();
+    event.currentTarget.requestSubmit();
+  }
+
   const bindings: PfKeyBinding[] = onEnter ? [{ key: 'ENTER', label: enterLabel, action: onEnter }, ...pfKeys] : [...pfKeys];
   return (
     <main className={styles.screen} data-program={program}>
       <ScreenHeader tranId={tranId} program={program} title={title} />
-      <form className={styles.body} onSubmit={submit} noValidate>
+      <form className={styles.body} onSubmit={submit} onKeyDown={onKeyDown} noValidate>
         {children}
         <MessageLine message={message} error={messageIsError} />
         <PfKeyBar bindings={bindings} />

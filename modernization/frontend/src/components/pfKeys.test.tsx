@@ -23,6 +23,7 @@ function setup(onEnter?: () => void) {
       onInvalidKey={invalid}
     >
       <input aria-label="Search" />
+      <input aria-label="Other" readOnly />
     </BmsScreen>,
   );
   return { prev, next, back, invalid };
