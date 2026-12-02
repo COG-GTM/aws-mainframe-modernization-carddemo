@@ -77,7 +77,7 @@ procs (inventory summary).
 | CBIMPORT | batch (CBIMPORT) | Port | s4.6 | `CBIMPORT` job | golden set |
 | CBTRN01C | batch (no JCL on main) | Port | s4.6 | `CBTRN01C` job, CLI-only (no schedule entry, as on main) | golden set |
 | CSUTLDTC | subprogram | Port | s2.4 | one shared date-validation component used by COTRN02C, CORPT00C and CSUTLDPY ports (L34) | unit tests + UI flow tests |
-| COBSWAIT | batch (WAITSTEP) | Replace | s4.7 | no wait step: the Spring Batch flow sequences jobs directly | review |
+| COBSWAIT | batch (WAITSTEP) | Port | s4.7 | `WAITSTEP` step in each scheduled flow: sleeps for the SYSIN value in centiseconds (business-rules/COBSWAIT.md) | unit tests |
 
 ### 1.3 BMS mapsets (17 screens)
 
@@ -143,7 +143,7 @@ the CICS programs show when the program is absent (`COMEN01C` `PROCESS-ENTER-KEY
 | REPTFILE | on demand | Replace | s4.1 | generation store (TRANREPT base; the LIMIT 5 vs 10 conflict is resolved to DEFGDGB's 5 unless sign-off says otherwise) | unit tests |
 | CLOSEFIL | CA-7, Control-M | Replace | s4.7 | batch-window guard: every scheduled window that CLOSEFIL brackets, in the CA-7 and the Control-M schedules alike (for example CREASTMT, the daily backup, the weekly disclosure refresh, the monthly interest run), sets a lock (`batch.batch_window`, architecture.md) that makes online screen-API reads and writes of the files CLOSEFIL closes (TRANSACT, CCXREF, ACCTDAT, CXACAIX, USRSEC) answer "unavailable" until OPENFIL's step, as closed CICS files do. Sign-on and the batch recovery APIs are exempt, so an operator can still sign in and clear a stuck window. TRANBKP therefore cannot drop a transaction written after its snapshot | integration test |
 | OPENFIL | CA-7, Control-M | Replace | s4.7 | releases the CLOSEFIL batch-window guard | integration test |
-| WAITSTEP | CA-7, Control-M | Replace | s4.7 | not needed (COBSWAIT) | review |
+| WAITSTEP | CA-7, Control-M | Port | s4.7 | `WAITSTEP` step before OPENFIL in each flow (architecture.md flows) | unit tests |
 | CBADMCDJ | on demand | Drop | - | CICS CSD definitions; routes live in Spring and React | - |
 | DEFCUST | on demand | Drop | - | defines `AWS.CUSTDATA.CLUSTER`, key 10@0 matches no CVCUS01Y field and no program reads it; CUSTFILE is the real customer load | - |
 | ESDSRRDS | on demand | Drop | - | ESDS/RRDS copies of USRSEC that no core program reads | - |
@@ -180,7 +180,7 @@ the CICS programs show when the program is absent (`COMEN01C` `PROCESS-ENTER-KEY
 | Routine | Disposition | Plan step | Target |
 |---|---|---|---|
 | COBDATFT | Replace | s4.6 | Java date formatting inside the READACCT job (CBACT01C's only caller) |
-| MVSWAIT | Replace | s4.7 | not needed (called only by COBSWAIT) |
+| MVSWAIT | Replace | s4.7 | Java sleep inside the `WAITSTEP` step (COBSWAIT's only callee) |
 
 Copybooks (30) are not listed one by one: each becomes the single record-layout definition shared by
 the Java code and the golden-set comparer (s2.4, s3.1; prior-work rule §7.3). `UNUSED1Y` has no
@@ -241,8 +241,9 @@ CI green:
 | Coverage matrix (s6.3) | s6.3 | `coverage-matrix.md` lists every inventory item with its counterpart, verification method and status, and a CI check fails if an item is missing; `residual-risks.md` lists every deviation, kept defect, drop from section 1 and "not proven" item. |
 | `g-handover` | s6.4 | A fresh clone runs end to end from the README alone: build, `docker compose up`, load data, run the nightly chain, sign in and walk the main flows. The handover ties each success criterion in section 3.3 to its evidence. |
 
-Every per-step PR before phase 6 also has to show its own golden-set or flow-test output, and new
-code names the COBOL program and paragraph it implements.
+Every functional per-step PR before phase 6 also has to show its own golden-set or flow-test output
+(ADR 0013); scaffolding PRs show their build and test output. New code names the COBOL program and
+paragraph it implements, or carries `@NoCobolSource`.
 
 ---
 
@@ -325,7 +326,7 @@ Questions that need a human answer before the steps named (the list is frozen at
 | Q7 | KSDS key collation (L12): ASCII or EBCDIC order? | ASCII (`COLLATE "C"`), log as "not proven" | s3.1 |
 | Q8 | Are the manual estimate (section 3.1) and the go thresholds S6–S7 acceptable? | as written | s2.1 |
 | Q9 | CBTRN02C `1500-B-LOOKUP-ACCT` replaces reject 102 (over limit) with 103 (expired) when both apply: keep for parity or fix? | Keep, log in residual risks | s4.3 |
-| Q10 | COMBTRAN merges only the latest TRANSACT.BKUP generation, so transactions backed up on earlier days are not restored at month-end: keep for parity or fix? | Keep, log in residual risks; the harness reports the count | s4.6 |
+| Q10 | COMBTRAN merges only the latest TRANSACT.BKUP generation, so transactions backed up on earlier days (or replaced by a later TRANREPT backup, residual risk R5) are not restored at month-end: keep for parity or fix? | Keep, log in residual risks; the harness reports the count | s4.6 |
 
 | Role | Name | Date | Decision |
 |---|---|---|---|
