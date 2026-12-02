@@ -255,15 +255,12 @@ class HousekeepingJobsIT {
     @Test
     void waitstepWaitsTheSysinHundredths() throws IOException {
         Path sysin = DATASETS.resolve("waitstep.sysin");
-        Files.writeString(sysin, "00000000\n");
-        long start = System.nanoTime();
-        assertThat(run("WAITSTEP", "--sysin=" + sysin).returnCode()).isZero();
-        long overhead = System.nanoTime() - start;
         Files.writeString(sysin, "00000050\n");
-        start = System.nanoTime();
         BatchRunResult wait = run("WAITSTEP", "--sysin=" + sysin);
         assertThat(wait.returnCode()).isZero();
-        assertThat(System.nanoTime() - start - overhead).as("waits 0.5 s beyond a zero wait")
-                .isGreaterThanOrEqualTo(400_000_000L);
+        var step = wait.execution().getStepExecutions().stream().filter(e -> e.getStepName().equals("WAIT"))
+                .findFirst().orElseThrow();
+        assertThat(java.time.Duration.between(step.getStartTime(), step.getEndTime())).as("step WAIT itself")
+                .isGreaterThanOrEqualTo(java.time.Duration.ofMillis(500));
     }
 }
