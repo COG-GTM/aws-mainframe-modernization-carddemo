@@ -28,6 +28,8 @@ Rules:
    row per TRAN-ID that records the posting type, as TRANSACT's unique key requires). A replay succeeds only if
    account, amount, date and type all match; the same TRAN-ID with any difference → 409 and no second debit (L16).
    The transaction-service side is idempotent by TRAN-ID in the same way, so a replayed batch chunk is safe.
+   Bill payment also takes a per-account lock and applies only if the account `version` it read still matches
+   (architecture.md §5.2), standing in for COBIL00C's `READ … UPDATE`.
    A reconciliation query (transactions that have an outbox row vs. the ledger) and a repair job cover the outbox
    window (L17). CBACT04C is different: it rewrites the
    account through an interest-cycle API keyed by (account, cycle month) and writes its transactions to the
