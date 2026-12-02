@@ -56,24 +56,30 @@ class BatchWindowFilterTest {
     }
 
     @Test
-    void batchInternalActuatorAndExemptPathsPassWhileClosed() throws Exception {
+    void internalActuatorAndExemptPathsPassWhileClosed() throws Exception {
         closed.set(Set.of("ACCTDAT"));
         BatchWindowFilter filter = filter(properties);
-        for (String path : List.of("/api/v1/batch/windows", "/internal/v1/accounts/1", "/actuator/health",
-                "/api/v1/auth/signon")) {
+        for (String path : List.of("/internal/v1/accounts/1", "/actuator/health", "/api/v1/auth/signon")) {
             assertThat(call(filter, path).getStatus()).as(path).isEqualTo(200);
         }
         assertThat(fetches).hasValue(0);
     }
 
     @Test
-    void anUnreachableBatchServiceKeepsTheLastList() throws Exception {
-        BatchWindowFilter filter = filter(properties);
-        closed.set(Set.of("ACCTDAT"));
-        assertThat(call(filter, "/api/v1/accounts/1").getStatus()).isEqualTo(503);
+    void aFailedPollClosesEveryFileOfTheService() throws Exception {
         closed.set(null);
-        assertThat(call(filter, "/api/v1/accounts/1").getStatus()).isEqualTo(503);
-        assertThat(call(filter(properties), "/api/v1/accounts/1").getStatus()).as("no list yet").isEqualTo(200);
+        BatchWindowFilter filter = filter(properties);
+        MockHttpServletResponse response = call(filter, "/api/v1/accounts/1");
+        assertThat(response.getStatus()).as("no list yet").isEqualTo(503);
+        assertThat(response.getContentAsString()).contains("File ACCTDAT, CXACAIX is closed for the batch window");
+        closed.set(Set.of());
+        assertThat(call(filter, "/api/v1/accounts/1").getStatus()).as("next poll succeeds").isEqualTo(200);
+    }
+
+    @Test
+    void aBatchWindowUrlNeedsAClientSecret() {
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> BatchWindowFilter.fromBatchService("http://batch", null))
+                .isInstanceOf(IllegalStateException.class).hasMessageContaining("client-secret");
     }
 
     @Test

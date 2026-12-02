@@ -30,6 +30,7 @@ services:
       BATCH_DB_PASSWORD: ${BATCH_DB_PASSWORD:-}
       # Service-to-service auth (ADR-0008 / architecture §10): random when unset, as above.
       AUTH_SIGNING_KEY: ${AUTH_SIGNING_KEY:-}
+      AUTH_CLIENT_SECRET: ${AUTH_CLIENT_SECRET:-}
       ACCOUNT_CLIENT_SECRET: ${ACCOUNT_CLIENT_SECRET:-}
       CARD_CLIENT_SECRET: ${CARD_CLIENT_SECRET:-}
       TRANSACTION_CLIENT_SECRET: ${TRANSACTION_CLIENT_SECRET:-}
@@ -62,6 +63,8 @@ services:
     environment:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/carddemo
       CARDDEMO_BATCH_WINDOW_URL: http://batch-service:8085
+      # its own token endpoint: the batch-window poll carries an auth-service token
+      CARDDEMO_INTERNALAUTH_TOKENURI: http://localhost:8081/oauth2/token
     volumes:
       - type: volume
         source: carddemo-secrets

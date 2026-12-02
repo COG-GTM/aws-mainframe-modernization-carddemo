@@ -85,7 +85,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Service-to-service secrets through env (ADR-0008 / architecture §10)
         run: |
-          for svc in ACCOUNT CARD TRANSACTION BATCH; do
+          for svc in AUTH ACCOUNT CARD TRANSACTION BATCH; do
             value="$(openssl rand -hex 24)"
             echo "::add-mask::$value"
             echo "${svc}_CLIENT_SECRET=$value" >> "$GITHUB_ENV"

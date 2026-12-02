@@ -24,9 +24,9 @@ import org.springframework.web.filter.OncePerRequestFilter;
 /**
  * Honours the CLOSEFIL/OPENFIL batch window (architecture.md §8): while batch-service reports one of this service's
  * CICS files closed, every online {@code /api/**} request answers 503 {@code NOTOPEN}, as a CICS file request on a
- * closed file fails with RESP NOTOPEN. {@code /api/v1/batch/**}, {@code /internal/**}, actuator and the configured
- * exempt paths always pass. The closed-file list is cached for {@code cache-ttl}; if batch-service cannot be reached
- * the last list fetched is kept (none before the first fetch), so an outage of batch-service does not close files.
+ * closed file fails with RESP NOTOPEN. {@code /internal/**}, actuator and the configured exempt paths always pass.
+ * The closed-file list is cached for {@code cache-ttl}. The poll fails closed: if batch-service cannot be reached or
+ * refuses the call, all of this service's files count as closed until a poll succeeds (residual-risks R13).
  */
 @CobolSource(program = "CLOSEFIL", note = "CEMT SET FILE CLOSED: CICS file requests then fail with RESP NOTOPEN")
 public class BatchWindowFilter extends OncePerRequestFilter {
@@ -49,7 +49,7 @@ public class BatchWindowFilter extends OncePerRequestFilter {
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
         String path = request.getRequestURI().substring(request.getContextPath().length());
-        if (properties.files().isEmpty() || !path.startsWith("/api/") || path.startsWith("/api/v1/batch/")) {
+        if (properties.files().isEmpty() || !path.startsWith("/api/")) {
             return true;
         }
         return properties.exemptPaths().stream().anyMatch(path::startsWith);
@@ -94,24 +94,24 @@ public class BatchWindowFilter extends OncePerRequestFilter {
         try {
             cached = Set.copyOf(closedFiles.get());
         } catch (RuntimeException e) {
-            log.warn("batch window: cannot read closed files from {} ({}); keeping {}", properties.url(),
+            cached = Set.copyOf(properties.files());
+            log.warn("batch window: cannot read closed files from {} ({}); treating {} as closed", properties.url(),
                     e.getMessage(), cached);
         }
         fetchedAt = now;
         return cached;
     }
 
-    /**
-     * Fetches {@code GET /internal/v1/batch-window/closed-files} from batch-service with this service's token
-     * ({@code internal} null: no client secret configured, the call goes without one and is refused).
-     */
+    /** Fetches {@code GET /internal/v1/batch-window/closed-files} from batch-service with this service's token. */
     static Supplier<Set<String>> fromBatchService(String url, InternalApiClients internal) {
+        if (internal == null) {
+            throw new IllegalStateException(
+                    "carddemo.internal-auth.client-secret is required to poll the batch window at " + url);
+        }
         var timeouts = new org.springframework.http.client.SimpleClientHttpRequestFactory();
         timeouts.setConnectTimeout(java.time.Duration.ofSeconds(2));
         timeouts.setReadTimeout(java.time.Duration.ofSeconds(2));
-        var builder = internal != null ? internal.forService(url, ServiceTokens.BATCH_CLIENT).mutate()
-                : org.springframework.web.client.RestClient.builder().baseUrl(url);
-        var client = builder.requestFactory(timeouts).build();
+        var client = internal.forService(url, ServiceTokens.BATCH_CLIENT).mutate().requestFactory(timeouts).build();
         return () -> {
             String[] files = client.get().uri("/internal/v1/batch-window/closed-files").retrieve().body(String[].class);
             return files == null ? Set.of() : Set.copyOf(List.of(files));
