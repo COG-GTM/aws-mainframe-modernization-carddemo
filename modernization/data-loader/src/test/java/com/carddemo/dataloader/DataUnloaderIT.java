@@ -272,8 +272,22 @@ class DataUnloaderIT {
             java.util.concurrent.CompletableFuture<DataLoaderIT.Result> unload =
                     java.util.concurrent.CompletableFuture.supplyAsync(() -> DataLoaderIT.load("--source=EBCDIC",
                             "--sample-users", "--data-dir=" + DATA, "--unload=" + out));
-            Thread.sleep(1500);
-            assertThat(unload).isNotDone();
+            // wait until the unload is queued on that first lock, so it has requested no other
+            long deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(60);
+            boolean waiting = false;
+            while (!waiting && !unload.isDone() && System.nanoTime() < deadline) {
+                try (Statement poll = accounts.createStatement();
+                     java.sql.ResultSet rs = poll.executeQuery("SELECT count(*) FROM pg_locks WHERE NOT granted"
+                             + " AND relation = (SELECT c.oid FROM pg_class c JOIN pg_namespace n"
+                             + " ON n.oid = c.relnamespace WHERE n.nspname = 'transaction'"
+                             + " AND c.relname = 'transactions')")) {
+                    rs.next();
+                    waiting = rs.getInt(1) > 0;
+                }
+                accounts.rollback();
+                Thread.sleep(50);
+            }
+            assertThat(waiting).as("unload waits on transaction.transactions").isTrue();
             try (Statement later = accounts.createStatement()) {
                 // ... then account tables: the waiting unload must not hold them
                 later.execute("SET lock_timeout = '5s'");
