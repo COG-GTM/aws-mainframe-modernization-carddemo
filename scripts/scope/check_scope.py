@@ -41,7 +41,11 @@ def section_one(text):
     m = re.search(r"^## 1\. Scope(?:[ \t]+#+)?[ \t]*$(.*?)(?=^## |\Z)", text, re.M | re.S)
     if not m:
         return ""
-    return re.sub(r"^(```|~~~).*?^\1[^\n]*$", "", m.group(1), flags=re.M | re.S)
+    body = m.group(1)
+    for ch in "`~":
+        c = re.escape(ch)
+        body = re.sub(rf"^({c}{{3,}})[^\n]*\n.*?^\1{c}*[ \t]*$", "", body, flags=re.M | re.S)
+    return body
 
 
 def is_separator(line, width):

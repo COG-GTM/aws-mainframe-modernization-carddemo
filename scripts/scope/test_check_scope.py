@@ -91,6 +91,11 @@ class CheckScope(unittest.TestCase):
     def test_scope_notes_heading_is_not_section_one(self):
         self.assertEqual(cs.check(INV, "## 1. Scope notes\n\ntext\n\n" + GOOD)[0], [])
 
+    def test_shorter_fence_inside_longer_fence_does_not_close_it(self):
+        job_table = GOOD[GOOD.index("| Job |"):GOOD.index("| Proc |")]
+        errors, _ = cs.check(INV, GOOD.replace(job_table, "````\n```\n" + job_table + "````\n"))
+        self.assertTrue(errors)
+
     def test_tables_in_code_fences_do_not_count(self):
         job_table = "| Job | Disposition |\n|---|---|\n| POSTTRAN | Port |\n"
         errors, _ = cs.check(INV, GOOD.replace(job_table, "```\n" + job_table + "```\n"))
