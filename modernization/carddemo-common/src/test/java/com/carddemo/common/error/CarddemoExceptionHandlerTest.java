@@ -2,6 +2,8 @@ package com.carddemo.common.error;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -10,6 +12,8 @@ import jakarta.validation.constraints.NotBlank;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import java.sql.SQLException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.MediaType;
@@ -47,6 +51,18 @@ class CarddemoExceptionHandlerTest {
         @GetMapping("/duprec")
         void duprec() {
             throw new DuplicateKeyException("users_pkey");
+        }
+
+        @GetMapping("/jpa-duprec")
+        void jpaDuprec() {
+            throw new DataIntegrityViolationException("could not execute statement",
+                    new SQLException("duplicate key value violates unique constraint \"users_pkey\"", "23505"));
+        }
+
+        @GetMapping("/jpa-check")
+        void jpaCheck() {
+            throw new DataIntegrityViolationException("could not execute statement",
+                    new SQLException("new row violates check constraint", "23514"));
         }
 
         @GetMapping("/notauth")
@@ -104,6 +120,31 @@ class CarddemoExceptionHandlerTest {
     @Test
     void COUSR01C_WRITE_USER_SEC_FILE_duplicateKeyIs409Duprec() throws Exception {
         mvc.perform(get("/duprec")).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("DUPREC"));
+    }
+
+    @Test
+    void COUSR01C_WRITE_USER_SEC_FILE_jpaUniqueViolationIs409Duprec() throws Exception {
+        mvc.perform(get("/jpa-duprec")).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("DUPREC"));
+    }
+
+    @Test
+    void otherIntegrityViolationIs500Abend() throws Exception {
+        mvc.perform(get("/jpa-check")).andExpect(status().isInternalServerError()).andExpect(jsonPath("$.code").value("ABEND"));
+    }
+
+    @Test
+    void wrongMethodKeepsTheAllowHeader() throws Exception {
+        mvc.perform(put("/notfnd"))
+                .andExpect(status().isMethodNotAllowed())
+                .andExpect(header().string("Allow", "GET"))
+                .andExpect(jsonPath("$.code").value("VALIDATION"));
+    }
+
+    @Test
+    void unsupportedMediaTypeKeepsTheAcceptHeader() throws Exception {
+        mvc.perform(post("/signon").contentType(MediaType.TEXT_PLAIN).content("x"))
+                .andExpect(status().isUnsupportedMediaType())
+                .andExpect(header().exists("Accept"));
     }
 
     @Test

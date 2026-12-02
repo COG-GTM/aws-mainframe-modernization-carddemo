@@ -7,6 +7,8 @@ import java.util.concurrent.ThreadLocalRandom;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
+import java.sql.SQLException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpHeaders;
@@ -50,10 +52,18 @@ public class CarddemoExceptionHandler extends ResponseEntityExceptionHandler {
         return respond(HttpStatus.CONFLICT, CicsResp.CHANGED.name(), CHANGED_MESSAGE, null, null, List.of(), ex);
     }
 
-    @ExceptionHandler(DuplicateKeyException.class)
+    /**
+     * JDBC translation raises {@link DuplicateKeyException}; JPA/Hibernate translation raises a plain
+     * {@link DataIntegrityViolationException}, so a unique violation is also recognised by SQLSTATE 23505.
+     * Any other integrity violation is an abend, as an unexpected RESP would be.
+     */
+    @ExceptionHandler(DataIntegrityViolationException.class)
     @CobolSource(program = "COUSR01C", paragraph = "WRITE-USER-SEC-FILE", note = "DFHRESP(DUPREC) / DFHRESP(DUPKEY)")
-    public ResponseEntity<ErrorEnvelope> duplicate(DuplicateKeyException ex) {
-        return respond(HttpStatus.CONFLICT, CicsResp.DUPREC.name(), "Record already exists", null, null, List.of(), ex);
+    public ResponseEntity<ErrorEnvelope> integrityViolation(DataIntegrityViolationException ex) {
+        if (ex instanceof DuplicateKeyException || isUniqueViolation(ex)) {
+            return respond(HttpStatus.CONFLICT, CicsResp.DUPREC.name(), "Record already exists", null, null, List.of(), ex);
+        }
+        return abend(ex);
     }
 
     /** Spring MVC's own errors (unknown path, unreadable body, wrong method) keep their status. */
@@ -64,7 +74,7 @@ public class CarddemoExceptionHandler extends ResponseEntityExceptionHandler {
                 : status.is4xxClientError() ? CicsResp.VALIDATION.name() : CicsResp.IOERR.name();
         String message = body instanceof ProblemDetail problem && problem.getDetail() != null
                 ? problem.getDetail() : HttpStatus.valueOf(status.value()).getReasonPhrase();
-        return widen(respond(status, code, message, null, null, List.of(), ex));
+        return widen(respond(status, headers, code, message, null, null, List.of(), ex));
     }
 
     @ExceptionHandler(Exception.class)
@@ -73,13 +83,30 @@ public class CarddemoExceptionHandler extends ResponseEntityExceptionHandler {
                 List.of(), ex);
     }
 
+    private static boolean isUniqueViolation(Throwable ex) {
+        for (Throwable t = ex; t != null; t = t.getCause()) {
+            if (t instanceof SQLException sql && "23505".equals(sql.getSQLState())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private ResponseEntity<ErrorEnvelope> respond(HttpStatusCode status, String code, String message, String program,
                                                   String paragraph, List<FieldError> fieldErrors, Exception ex) {
+        return respond(status, HttpHeaders.EMPTY, code, message, program, paragraph, fieldErrors, ex);
+    }
+
+    /** {@code headers} keeps what Spring MVC set on its own errors, e.g. {@code Allow} on 405, {@code Accept} on 415. */
+    private ResponseEntity<ErrorEnvelope> respond(HttpStatusCode status, HttpHeaders headers, String code, String message,
+                                                  String program, String paragraph, List<FieldError> fieldErrors,
+                                                  Exception ex) {
         String traceId = traceId();
         if (status.is5xxServerError()) {
             log.error("{} {} program={} paragraph={} traceId={}", status.value(), code, program, paragraph, traceId, ex);
         }
         return ResponseEntity.status(status)
+                .headers(headers)
                 .body(new ErrorEnvelope(status.value(), code, message, program, paragraph, fieldErrors, traceId));
     }
 
