@@ -285,7 +285,7 @@ public final class GoldenSetCheck {
         for (Result r : results) {
             out.printf("%-8s %-40s %5d records  bytes %s%s%s%n", r.ok() ? "OK" : "MISMATCH", r.output().dataset(),
                     r.records(), r.byteIdentical() ? "identical" : "differ",
-                    r.output().recfm().equals("VB") ? " except record descriptors (GnuCOBOL length vs RDW length+4; record data identical)" : "",
+                    r.output().recfm().equals("VB") && r.byteIdentical() ? " except record descriptors (GnuCOBOL length vs RDW length+4; record data identical)" : "",
                     r.masked().isEmpty() ? "" : "  masked (reviewed): " + r.masked());
             r.differences().forEach(d -> out.println("    " + r.output().dataset() + " " + d));
         }

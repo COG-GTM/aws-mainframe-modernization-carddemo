@@ -62,7 +62,8 @@ class GoldenSetCheckTest {
 
         write("actual/VBRCFILE", concat(new byte[] {0, 16, 0, 0}, "00000000001N".getBytes(StandardCharsets.ISO_8859_1)));
         assertThat(check(spec)).isEqualTo(DataLoaderCli.MISMATCH);
-        assertThat(report).contains("field VBRC-REC1.VB1-ACCT-ACTIVE-STATUS (bytes 12-12) text differs");
+        assertThat(report).contains("field VBRC-REC1.VB1-ACCT-ACTIVE-STATUS (bytes 12-12) text differs")
+                .contains("bytes differ").doesNotContain("record data identical");
     }
 
     @Test
