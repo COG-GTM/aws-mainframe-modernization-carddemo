@@ -19,7 +19,7 @@ async function stubSignon(page: Page) {
     } else {
       await route.fulfill({
         status: 401,
-        contentType: 'application/problem+json',
+        contentType: 'application/json',
         body: JSON.stringify({ status: 401, code: 'SIGNON_FAILED', message: 'Wrong Password. Try again ...', fieldErrors: [{ field: 'password', message: 'Wrong Password. Try again ...' }] }),
       });
     }

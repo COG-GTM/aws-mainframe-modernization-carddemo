@@ -31,7 +31,7 @@
           "400": {
             "description": "VALIDATION: user id or password blank",
             "content": {
-              "application/problem+json": {
+              "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelope" }
               }
             }
@@ -39,7 +39,7 @@
           "401": {
             "description": "SIGNON_FAILED: wrong password or user not found",
             "content": {
-              "application/problem+json": {
+              "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelope" }
               }
             }
@@ -47,7 +47,7 @@
           "500": {
             "description": "IOERR: unable to verify the user",
             "content": {
-              "application/problem+json": {
+              "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelope" }
               }
             }
