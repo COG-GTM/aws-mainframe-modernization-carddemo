@@ -87,8 +87,9 @@ public class ServiceTokenClient {
                 throw e;
             }
             Instant now = clock.instant();
-            // finished batch job executions leave their tokens behind: drop every stale entry, not only this key's
-            cache.values().removeIf(c -> !now.isBefore(c.refreshAt()));
+            // finished batch job executions leave their tokens behind: drop every expired entry, not only this key's;
+            // tokens still valid stay as a fallback should their own refresh fail
+            cache.values().removeIf(c -> !now.isBefore(c.expiresAt()));
             cache.put(key, cached);
         }
         return cached.token();
