@@ -95,5 +95,7 @@ class CopybookParserTest {
         assertThat(Picture.parse("-ZZZ,ZZZ,ZZZ.ZZ").category()).isEqualTo(Picture.Category.NUMERIC_EDITED);
         assertThat(Picture.parse("-ZZZ,ZZZ,ZZZ.ZZ").displayLength()).isEqualTo(15);
         assertThatThrownBy(() -> Picture.parse("S9(3)P")).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> CopybookParser.parse("       01  R.\n           05  N  PIC S9(4) COMP-5.\n"))
+                .hasMessageContaining("COMP-5");
     }
 }

@@ -12,7 +12,8 @@ import java.util.Set;
 /**
  * Reads the data description entries of a copybook (fixed format: sequence area, indicator column 7, area A/B up
  * to column 72; tab-indented lines are read to their end) into {@link RecordLayout}s, one per 01/77 level. Understands PIC, USAGE (DISPLAY, COMP, COMP-4,
- * COMP-5, BINARY, COMP-3, PACKED-DECIMAL), REDEFINES and OCCURS [DEPENDING ON]; VALUE and 88 levels are skipped.
+ * BINARY, COMP-3, PACKED-DECIMAL), REDEFINES and OCCURS [DEPENDING ON]; VALUE and 88 levels are skipped. COMP-5
+ * (native binary, not limited by the picture) is rejected; CardDemo does not use it.
  */
 @NoCobolSource(reason = "Copybook reader (the compiler's DATA DIVISION parsing), no COBOL program counterpart")
 public final class CopybookParser {
@@ -96,8 +97,7 @@ public final class CopybookParser {
                         i++;
                     }
                 }
-                case "COMP", "COMPUTATIONAL", "COMP-4", "COMPUTATIONAL-4", "COMP-5", "COMPUTATIONAL-5", "BINARY" ->
-                        usage = Usage.BINARY;
+                case "COMP", "COMPUTATIONAL", "COMP-4", "COMPUTATIONAL-4", "BINARY" -> usage = Usage.BINARY;
                 case "COMP-3", "COMPUTATIONAL-3", "PACKED-DECIMAL" -> usage = Usage.PACKED;
                 case "DISPLAY" -> usage = Usage.DISPLAY;
                 case "REDEFINES" -> redefines = upper(tokens.get(i++));
@@ -108,7 +108,7 @@ public final class CopybookParser {
                         i += 2;
                     }
                 }
-                case "SIGN", "SYNC", "SYNCHRONIZED" ->
+                case "SIGN", "SYNC", "SYNCHRONIZED", "COMP-5", "COMPUTATIONAL-5" ->
                         throw new IllegalArgumentException(t + " clause not supported (" + name + ")");
                 default -> {
                     // VALUE literals, TIMES, DEPENDING ON x, INDEXED BY x, JUSTIFIED, BLANK WHEN ZERO: no storage effect
