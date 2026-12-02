@@ -1,8 +1,19 @@
 # CBCUS01C business rules
 
+Batch utility: reads every record of the CUSTFILE KSDS (`SELECT CUSTFILE-FILE`, L29, record key `FD-CUST-ID` L32, layout `CVCUS01Y` L45) in key order and DISPLAYs it to SYSOUT. Read-only; no arithmetic beyond APPL-RESULT status codes.
+
 ## Business rules
 
-_Not written yet._
+| Paragraph | Rule | Source |
+|---|---|---|
+| (entry) | DISPLAY `START OF EXECUTION OF PROGRAM CBCUS01C`, open, loop until END-OF-FILE = `Y` displaying each `CUSTOMER-RECORD`, close, DISPLAY `END OF EXECUTION OF PROGRAM CBCUS01C`, GOBACK (RC 0; RETURN-CODE never set). | L71-87 |
+| 0000-CUSTFILE-OPEN | `OPEN INPUT CUSTFILE-FILE`; status `00` = OK, anything else DISPLAY `ERROR OPENING CUSTFILE` then abend. | L118-134 |
+| 1000-CUSTFILE-GET-NEXT | Sequential `READ CUSTFILE-FILE INTO CUSTOMER-RECORD`. Status `00` OK; `10` = APPL-RESULT 16 (APPL-EOF, L63) sets END-OF-FILE; anything else DISPLAY `ERROR READING CUSTOMER FILE` then abend. | L92-116 |
+| 9000-CUSTFILE-CLOSE | `CLOSE`; non-`00` DISPLAY `ERROR CLOSING CUSTOMER FILE` then abend. | L136-152 |
+| Z-DISPLAY-IO-STATUS | DISPLAY `FILE STATUS IS: NNNN` with the 4-digit status; a non-numeric status (VSAM `9x`) shows byte 2 as a binary number. | L161-174 |
+| Z-ABEND-PROGRAM | DISPLAY `ABENDING PROGRAM`, `CALL 'CEE3ABD'` with ABCODE 999, TIMING 0. | L154-158 |
+
+- **Source quirk:** each record is DISPLAYed twice, once in 1000-CUSTFILE-GET-NEXT (L96) and again in the main loop (L78). Golden output must keep both lines.
 
 <!-- BEGIN GENERATED SOURCE FACTS: do not edit below this line -->
 

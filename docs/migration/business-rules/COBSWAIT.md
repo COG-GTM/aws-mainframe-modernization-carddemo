@@ -1,8 +1,14 @@
 # COBSWAIT business rules
 
+Batch wait utility used by `app/jcl/WAITSTEP.jcl`. No files, no messages.
+
 ## Business rules
 
-_Not written yet._
+| Paragraph | Rule | Source |
+|---|---|---|
+| (entry) | `ACCEPT PARM-VALUE FROM SYSIN` (`PIC X(8)`, L28), MOVE to MVSWAIT-TIME `PIC 9(8) COMP` (L27), `CALL 'MVSWAIT'` with it, STOP RUN (RC 0). | L36-40 |
+
+- **Assumption:** MVSWAIT is an external assembler routine (not in this repository) that waits for the given time in hundredths of a second; the port should implement it as a sleep step and treat the SYSIN value as 8 digits.
 
 <!-- BEGIN GENERATED SOURCE FACTS: do not edit below this line -->
 

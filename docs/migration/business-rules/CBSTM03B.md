@@ -1,8 +1,26 @@
 # CBSTM03B business rules
 
+File-access subroutine for the statement program CBSTM03A: `CALL 'CBSTM03B' USING LK-M03B-AREA`. One entry point that
+opens, reads or closes one of four VSAM files, chosen by DD name, and returns the two-byte file status.
+
 ## Business rules
 
-_Not written yet._
+| Paragraph | Rule | Source |
+|---|---|---|
+| 0000-START | Linkage: DD `X(8)`, operation `X(1)` (`O` open, `C` close, `R` read next, `K` read by key; `W`, `Z` defined but unused), RC `X(2)`, key `X(25)`, key length `S9(4)`, data `X(1000)`. | L100-112 |
+| 0000-START | Dispatch on DD: `TRNXFILE`, `XREFFILE`, `CUSTFILE`, `ACCTFILE`; any other DD returns without setting RC. | L116-128 |
+| 9999-GOBACK | GOBACK. | L130-131 |
+| 1000-TRNXFILE-PROC | TRNXFILE: KSDS sequential, key card `X(16)` + tran id `X(16)` (L31-35, L60-62). `O` OPEN INPUT, `R` sequential READ into the data area, `C` CLOSE. | L133-149 |
+| 1900-EXIT | RC = TRNXFILE status. | L151-152 |
+| 2000-XREFFILE-PROC | XREFFILE: KSDS sequential by card number (L37-41). `O`, `R`, `C` as above. | L157-173 |
+| 2900-EXIT | RC = XREFFILE status. | L175-176 |
+| 3000-CUSTFILE-PROC | CUSTFILE: KSDS random by `FD-CUST-ID X(09)` (L43-47). `K`: key = LK-M03B-KEY(1:key length), random READ. | L181-198 |
+| 3900-EXIT | RC = CUSTFILE status. | L200-201 |
+| 4000-ACCTFILE-PROC | ACCTFILE: KSDS random by `FD-ACCT-ID 9(11)` (L49-53). `K`: random READ by key. | L206-223 |
+| 4900-EXIT | RC = ACCTFILE status. | L225-226 |
+
+- No error handling here: the caller (CBSTM03A) tests LK-M03B-RC. Read-only; no locking, no arithmetic.
+- An unsupported operation for a file (e.g. `K` on TRNXFILE) does nothing but still returns the file's last status.
 
 <!-- BEGIN GENERATED SOURCE FACTS: do not edit below this line -->
 

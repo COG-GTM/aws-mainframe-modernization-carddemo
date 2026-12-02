@@ -1,8 +1,17 @@
 # CBACT02C business rules
 
+Batch utility: reads every record of the CARDFILE KSDS (`SELECT CARDFILE-FILE`, L29, record key `FD-CARD-NUM` L32, layout `CVACT02Y` L45) in key order and DISPLAYs it to SYSOUT. Read-only; no arithmetic beyond APPL-RESULT status codes.
+
 ## Business rules
 
-_Not written yet._
+| Paragraph | Rule | Source |
+|---|---|---|
+| (entry) | DISPLAY `START OF EXECUTION OF PROGRAM CBACT02C`, open, loop until END-OF-FILE = `Y` displaying each `CARD-RECORD`, close, DISPLAY `END OF EXECUTION OF PROGRAM CBACT02C`, GOBACK (RC 0; RETURN-CODE never set). | L71-87 |
+| 0000-CARDFILE-OPEN | `OPEN INPUT CARDFILE-FILE`; status `00` = OK, anything else DISPLAY `ERROR OPENING CARDFILE` then abend. | L118-134 |
+| 1000-CARDFILE-GET-NEXT | Sequential `READ CARDFILE-FILE INTO CARD-RECORD`. Status `00` OK; `10` = APPL-RESULT 16 (APPL-EOF, L63) sets END-OF-FILE; anything else DISPLAY `ERROR READING CARDFILE` then abend. | L92-116 |
+| 9000-CARDFILE-CLOSE | `CLOSE`; non-`00` DISPLAY `ERROR CLOSING CARDFILE` then abend. | L136-152 |
+| 9910-DISPLAY-IO-STATUS | DISPLAY `FILE STATUS IS: NNNN` with the 4-digit status; a non-numeric status (VSAM `9x`) shows byte 2 as a binary number. | L161-174 |
+| 9999-ABEND-PROGRAM | DISPLAY `ABENDING PROGRAM`, `CALL 'CEE3ABD'` with ABCODE 999, TIMING 0. | L154-158 |
 
 <!-- BEGIN GENERATED SOURCE FACTS: do not edit below this line -->
 

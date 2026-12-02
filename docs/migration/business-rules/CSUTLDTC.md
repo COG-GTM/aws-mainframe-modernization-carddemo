@@ -1,8 +1,19 @@
 # CSUTLDTC business rules
 
+Date-validation subprogram: `CALL 'CSUTLDTC' USING date, format, result` from COTRN02C (L393, L413 there), CORPT00C and the
+shared copybook `app/cpy/CSUTLDPY.cpy:293`. Wraps the Language Environment service CEEDAYS.
+
 ## Business rules
 
-_Not written yet._
+| Paragraph | Rule | Source |
+|---|---|---|
+| (entry) | Linkage: LS-DATE `X(10)`, LS-DATE-FORMAT `X(10)`, LS-RESULT `X(80)`. Clears the message, runs A000-MAIN, moves the 80-byte message to LS-RESULT and the CEEDAYS severity to RETURN-CODE, EXIT PROGRAM. | L84-100 |
+| A000-MAIN | Builds two variable-length strings (length 10) from date and mask, `CALL "CEEDAYS"` (date, mask, Lilian day `S9(9) BINARY`, feedback code). Lilian output is not returned. | L103-120 |
+| A000-MAIN | Message = severity `9(4)`, `Mesg Code:`, message number `9(4)`, 15-char result, `TstDate:`, date, `Mask used:`, mask (layout L42-57). | L122-124 |
+| A000-MAIN | Result text by feedback token (L62-70): all-zero token `Date is valid`; `Insufficient`; `Datevalue error`; `Invalid Era    `; `Unsupp. Range  `; `Invalid month  `; `Bad Pic String `; `Nonnumeric data`; `YearInEra is 0 `; any other `Date is invalid`. | L128-148 |
+
+- Callers decide validity from the first 4 characters (severity) of LS-RESULT / RETURN-CODE: `0000` = valid. The 88-level for a valid date is named FC-INVALID-DATE (L62) but tests the all-zero (success) token.
+- **Assumption:** CEEDAYS with mask `YYYY-MM-DD` rejects impossible dates (e.g. 2023-02-30) with a non-zero severity; the Java port should use strict `ResolverStyle.STRICT` parsing over the Lilian range (1582-10-15 to 9999-12-31) and return the same 80-byte text.
 
 <!-- BEGIN GENERATED SOURCE FACTS: do not edit below this line -->
 
