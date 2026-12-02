@@ -279,6 +279,8 @@ as `message`; all field errors found up to that point are in `fieldErrors`.
   every later password write sets it to `false`. Sign-on upper-cases the input before verifying only when the flag is
   `true`. The user id is still upper-cased. COUSR02C re-hashes only when the submitted password does not verify against
   the stored hash in the row's mode, so a name edit with a lower-case variant of a migrated password keeps the hash (L33).
+  The hash cannot prefill the password field as COUSR02C `PROCESS-ENTER-KEY` did, so the lookup never returns it and a
+  blank password on `PUT` keeps the current hash (logged as R4).
   The deviation is logged in [residual-risks.md](residual-risks.md).
 - **Sign-on** issues an RS256 JWT: `sub` = user id, `typ` = `A`|`U`, `tv` = token version, 30-minute expiry, no refresh
   (sign on again). auth-service publishes the public key at `/.well-known/jwks.json`; the other services verify with
@@ -312,7 +314,7 @@ Flows (from `app/scheduler/CardDemo.controlm` and `CardDemo.ca7`):
 | `monthlyInterestCalculation` | CLOSEFIL → INTCALC → COMBTRAN → WAITSTEP → OPENFIL | cron, monthly |
 | `statements` (CA-7) | CLOSEFIL → CREASTMT → WAITSTEP → OPENFIL (TXT2PDF1 deferred) | after `monthlyInterestCalculation` |
 | `referenceRefresh` (CA-7) | CLOSEFIL → TRANTYPE → TRANCATG → TCATBALF → WAITSTEP → OPENFIL (the SCHID 030, 031 and 032 loads, run in one window) | cron, with `dailyPosting` |
-| `extracts` (CA-7) | CLOSEFIL → READACCT → READCARD → READCUST → READXREF → WAITSTEP → OPENFIL | cron, with `dailyPosting` |
+| `extracts` (CA-7) | CLOSEFIL → READACCT → READCARD → READCUST → READXREF → WAITSTEP → OPENFIL | after `referenceRefresh` completes (CA-7: the SCHID 032 WAITSTEP after TCATBALF triggers the CLOSEFIL before READACCT); not started if it fails |
 | `categoryBalanceReport` (CA-7 SCHID 031) | CLOSEFIL → PRTCATBL → WAITSTEP → OPENFIL | after `statements` (its OPENFIL triggers the next CLOSEFIL) |
 | `goldenChain` (verification) | POSTTRAN → TRANBKP → INTCALC → COMBTRAN → TRANREPT → CREASTMT | CLI only |
 
@@ -333,7 +335,7 @@ requests with different date windows on the same day both run.
 | POSTTRAN | Job `POSTTRAN` (CBTRN02C) |
 | INTCALC | Job `INTCALC` (CBACT04C) |
 | COMBTRAN | Job `COMBTRAN` (SORT BKUP(0)+SYSTRAN → `TRANSACT.COMBINED(+1)`, then REPRO into TRANSACT through transaction-service bulk insert: existing keys are kept and reported as duplicates, nothing is deleted) |
-| TRANBKP | Job `TRANBKP` (unload TRANSACT in key order to `TRANSACT.BKUP(+1)`, then reset TRANSACT to empty, as STEP05/STEP10 delete and redefine the cluster; COMBTRAN later loads BKUP(0) + SYSTRAN into it). Unload and reset are one transaction-service call in one database transaction that first takes `LOCK TABLE transaction.transactions IN SHARE ROW EXCLUSIVE MODE`, so a posting commits either before the unload (and is backed up) or after the reset, never in between |
+| TRANBKP | Job `TRANBKP` (unload TRANSACT in key order to `TRANSACT.BKUP(+1)`, then reset TRANSACT to empty, as STEP05/STEP10 delete and redefine the cluster; COMBTRAN later loads BKUP(0) + SYSTRAN into it). Unload and reset are one transaction-service call in one database transaction that first takes `LOCK TABLE transaction.transactions IN SHARE ROW EXCLUSIVE MODE`, so a posting commits either before the unload (and is backed up) or after the reset, never in between. Under the lock the call fails the step (retried later) while any bill-payment outbox row is pending, so no payment the relay may still compensate is backed up. The same transaction records (job instance, BKUP generation) in `transaction.backup_reset` after the generation file is fsynced and cataloged; a restarted TRANBKP that finds its instance there completes without unloading again, so a restart never writes an empty generation over the real one |
 | TRANREPT | Job `TRANREPT` (unload TRANSACT to `TRANSACT.BKUP(+1)` as STEP05R does, so it becomes the BKUP(0) that COMBTRAN reads; SORT with date window; CBTRN03C). The CORPT00C launch runs the same job |
 | CREASTMT | Job `CREASTMT` (CBSTM03A/CBSTM03B; TRXFL work dataset) |
 | PRTCATBL | Job `PRTCATBL` (unload TCATBALF to `TCATBALF.BKUP(+1)`, SORT report) |
