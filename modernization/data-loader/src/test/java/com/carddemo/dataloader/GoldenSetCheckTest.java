@@ -103,6 +103,7 @@ class GoldenSetCheckTest {
         String row = "OUT\tOUTFILE\tFB\t107\t" + CBACT01C + "\tOUT-ACCT-REC";
 
         assertThat(check(spec(row + "\n" + row))).isEqualTo(DataLoaderCli.LOAD_FAILED);
+        assertThat(check(spec("# nothing"))).isEqualTo(DataLoaderCli.LOAD_FAILED);
     }
 
     @Test

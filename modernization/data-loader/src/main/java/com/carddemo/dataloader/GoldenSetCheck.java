@@ -89,6 +89,9 @@ public final class GoldenSetCheck {
             outputs.add(new Output(c[0], c[1], c[2], Integer.parseInt(c[3]), root.resolve(c[4]),
                     List.of(c[5].split(","))));
         }
+        if (outputs.isEmpty()) {
+            throw new IllegalArgumentException(spec + " lists no output dataset");
+        }
         return outputs;
     }
 
