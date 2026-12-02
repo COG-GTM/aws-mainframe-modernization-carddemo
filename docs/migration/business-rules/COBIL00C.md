@@ -1,8 +1,40 @@
 # COBIL00C business rules
 
+Online bill payment (transaction `CB00`, program `COBIL00C`, L37-38; mapset `COBIL00` map `COBIL0A`). Pays the **full current
+balance** of an account: writes a payment transaction to TRANSACT (`TRANSACT`, L40) and REWRITEs ACCTDAT (`ACCTDAT `, L41).
+Card number comes from the account-id alternate index CXACAIX (`CXACAIX `, L42).
+
 ## Business rules
 
-_Not written yet._
+| Paragraph | Rule | Message | Source |
+|---|---|---|---|
+| MAIN-PARA | No commarea: XCTL to `COSGN00C`. First entry: if an account was passed in CDEMO-CB00-TRN-SELECTED it is looked up at once. | - | L107-122 |
+| MAIN-PARA | ENTER processes; PF3 returns to CDEMO-FROM-PROGRAM (default `COMEN01C`); PF4 clears; other keys: | `Invalid key pressed. Please see below...` (app/cpy/CSMSG01Y.cpy:20-21) | L124-142 |
+| MAIN-PARA | `RETURN TRANSID('CB00')` with the commarea. | - | L146-150 |
+| PROCESS-ENTER-KEY | Account id blank: | `Acct ID can NOT be empty...` | L158-164 |
+| PROCESS-ENTER-KEY | Entered id is used as ACCT-ID and XREF-ACCT-ID (no numeric check). Confirm `Y`/`y`: pay; `N`/`n`: clear screen; blank: look up and show balance only; anything else: | `Invalid value. Valid values are (Y/N)...` | L169-191 |
+| PROCESS-ENTER-KEY | Shows the current balance (via WS-CURR-BAL). Balance <= 0: | `You have nothing to pay...` | L192-206 |
+| PROCESS-ENTER-KEY | Pay (confirm Y): read CXACAIX for the card; browse TRANSACT from HIGH-VALUES backwards to the last id; new id = last id + 1 in `9(16)` WS-TRAN-ID-NUM. | - | L210-219 |
+| PROCESS-ENTER-KEY | New TRAN-RECORD: type `02`, category 2, source `POS TERM`, description `BILL PAYMENT - ONLINE`, amount = ACCT-CURR-BAL, card = XREF card, merchant id 999999999, name `BILL PAYMENT`, city and zip `N/A`, original and processed timestamp = now. WRITE. | - | L218-233 |
+| PROCESS-ENTER-KEY | `COMPUTE ACCT-CURR-BAL = ACCT-CURR-BAL - TRAN-AMT` (`S9(10)V99` minus `S9(09)V99`, `app/cpy/CVACT01Y.cpy:7`, `app/cpy/CVTRA05Y.cpy:10`), then REWRITE. Balance becomes 0.00. | - | L234-235 |
+| PROCESS-ENTER-KEY | Not confirmed (blank): | `Confirm to make a bill payment...` | L236-242 |
+| GET-CURRENT-TIMESTAMP | ASKTIME / FORMATTIME into WS-TIMESTAMP `YYYY-MM-DD HH:MM:SS.000000`. | - | L249-271 |
+| READ-ACCTDAT-FILE | `EXEC CICS READ DATASET('ACCTDAT') RIDFLD(ACCT-ID) UPDATE` (key `9(11)`), even on the look-up-only path. NOTFND / other: | `Account ID NOT found...` / `Unable to lookup Account...` | L343-375 |
+| UPDATE-ACCTDAT-FILE | `EXEC CICS REWRITE DATASET('ACCTDAT')`. NOTFND / other: | `Account ID NOT found...` / `Unable to Update Account...` | L377-406 |
+| READ-CXACAIX-FILE | `EXEC CICS READ DATASET('CXACAIX') RIDFLD(XREF-ACCT-ID)` (no UPDATE). NOTFND / other: | `Account ID NOT found...` / `Unable to lookup XREF AIX file...` | L408-439 |
+| STARTBR-TRANSACT-FILE | STARTBR at TRAN-ID. NOTFND / other: | `Transaction ID NOT found...` / `Unable to lookup Transaction...` | L441-470 |
+| READPREV-TRANSACT-FILE | READPREV; ENDFILE (empty file) is accepted silently. Other: | `Unable to lookup Transaction...` | L472-499 |
+| ENDBR-TRANSACT-FILE | ENDBR. | - | L501-508 |
+| WRITE-TRANSACT-FILE | `EXEC CICS WRITE DATASET('TRANSACT') RIDFLD(TRAN-ID)`. NORMAL: fields cleared, green `Payment successful. ` + ` Your Transaction ID is ` + id + `.`. | ` Your Transaction ID is ` | L510-532 |
+| WRITE-TRANSACT-FILE | DUPKEY/DUPREC / other: | `Tran ID already exist...` / `Unable to Add Bill pay Transaction...` | L533-547 |
+| CLEAR-CURRENT-SCREEN | Clear and resend. | - | L552-555 |
+| INITIALIZE-ALL-FIELDS | Account id, balance, confirm and message to spaces. | - | L560-566 |
+
+## Residual risks (keep for parity)
+
+- **Truncation:** TRAN-AMT is `S9(09)V99`; a balance of 1,000,000,000.00 or more loses its high-order digit in the MOVE (L224), and the COMPUTE (L234) then leaves that amount on the account. No ON SIZE ERROR.
+- TRANSACT WRITE happens before the account REWRITE (L233-235); if the REWRITE fails, the payment transaction stays written (no SYNCPOINT ROLLBACK).
+- **Assumption:** with an empty TRANSACT file, READPREV ENDFILE leaves TRAN-ID = HIGH-VALUES and the MOVE to `9(16)` (L216) yields non-numeric data; the port should start at 1.
 
 <!-- BEGIN GENERATED SOURCE FACTS: do not edit below this line -->
 
