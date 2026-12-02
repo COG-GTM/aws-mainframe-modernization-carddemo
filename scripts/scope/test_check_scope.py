@@ -18,6 +18,8 @@ INV = {
 }
 
 GOOD = """
+## 1. Scope
+
 | Program | Kind | Disposition |
 |---|---|---|
 | CBTRN02C | batch | Port |
@@ -71,7 +73,23 @@ class CheckScope(unittest.TestCase):
         text = GOOD.replace("| POSTTRAN | Port |", "| POSTTRAN | Port |\n| POSTTRAN | Drop |\n| NOSUCHJOB | Drop |")
         errors, _ = cs.check(INV, text)
         self.assertIn("POSTTRAN is listed 2 times in the Job table", errors)
-        self.assertIn("Job table lists NOSUCHJOB, which is not in the inventory", errors)
+        self.assertIn("Job table lists NOSUCHJOB, which is not an inventory job", errors)
+
+    def test_program_listed_as_job_fails(self):
+        errors, _ = cs.check(INV, GOOD.replace("| POSTTRAN | Port |", "| POSTTRAN | Port |\n| CBTRN02C | Port |"))
+        self.assertIn("Job table lists CBTRN02C, which is not an inventory job", errors)
+
+    def test_tables_outside_section_one_do_not_count(self):
+        program_table = "| Program | Kind | Disposition |\n|---|---|---|\n| CBTRN02C | batch | Port |\n| COSGN00C | online | Port |\n"
+        text = GOOD.replace(program_table, "") + "\n## 4. Sign-off\n\n" + program_table
+        errors, _ = cs.check(INV, text)
+        self.assertIn("program CBTRN02C from the inventory is missing from the Program table", errors)
+
+    def test_aligned_separator_counts_and_malformed_separator_does_not(self):
+        aligned = GOOD.replace("| Job | Disposition |\n|---|---|", "| Job | Disposition |\n|:---|:---:|")
+        self.assertEqual(cs.check(INV, aligned)[0], [])
+        broken = GOOD.replace("| Job | Disposition |\n|---|---|", "| Job | Disposition |\n|---|")
+        self.assertIn("job POSTTRAN from the inventory is missing from the Job table", cs.check(INV, broken)[0])
 
     def test_repository_scope_md_covers_inventory(self):
         with open(cs.INVENTORY) as f:

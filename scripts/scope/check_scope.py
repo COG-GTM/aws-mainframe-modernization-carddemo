@@ -31,12 +31,28 @@ def cells(line):
     return [c.strip() for c in line.strip().strip("|").split("|")]
 
 
+SEPARATOR_CELL = re.compile(r"^:?-+:?$")
+TABLE_FOR = {"program": "Program", "mapset": "Mapset", "job": "Job", "proc": "Proc",
+             "vsam": "Cluster", "assembler": "Routine"}
+
+
+def section_one(text):
+    """The body of "## 1. Scope", up to the next level-2 heading."""
+    m = re.search(r"^## 1\. Scope\s*$(.*?)(?=^## |\Z)", text, re.M | re.S)
+    return m.group(1) if m else ""
+
+
+def is_separator(line, width):
+    row = cells(line)
+    return line.startswith("|") and len(row) == width and all(SEPARATOR_CELL.match(c) for c in row)
+
+
 def scope_rows(text):
-    """Yield (table_kind, name, disposition) for each row of a table with a Disposition column."""
-    lines = text.splitlines()
+    """Yield (table_kind, name, disposition) for each row of a section 1 table with a Disposition column."""
+    lines = section_one(text).splitlines()
     i = 0
     while i < len(lines):
-        if lines[i].startswith("|") and i + 1 < len(lines) and re.match(r"^\|\s*-", lines[i + 1]):
+        if lines[i].startswith("|") and i + 1 < len(lines) and is_separator(lines[i + 1], len(cells(lines[i]))):
             header = cells(lines[i])
             i += 2
             if "Disposition" not in header:
@@ -52,11 +68,11 @@ def scope_rows(text):
 
 def check(inv, text):
     expected = inventory_items(inv)
-    every = set().union(*expected.values())
+    names_for = {TABLE_FOR[cat]: names for cat, names in expected.items()}
     seen, errors = {}, []
     for kind, name, disp in scope_rows(text):
-        if name not in every:
-            errors.append(f"{kind} table lists {name}, which is not in the inventory")
+        if name not in names_for.get(kind, set()):
+            errors.append(f"{kind} table lists {name}, which is not an inventory {kind.lower()}")
             continue
         if disp not in DISPOSITIONS:
             errors.append(f"{name}: disposition {disp!r} is not one of {sorted(DISPOSITIONS)}")
@@ -67,12 +83,10 @@ def check(inv, text):
         listed.setdefault(name, []).append(kind)
         if n > 1:
             errors.append(f"{name} is listed {n} times in the {kind} table")
-    table_for = {"program": "Program", "mapset": "Mapset", "job": "Job", "proc": "Proc",
-                 "vsam": "Cluster", "assembler": "Routine"}
     for cat, names in expected.items():
         for name in sorted(names):
-            if table_for[cat] not in listed.get(name, []):
-                errors.append(f"{cat} {name} from the inventory is missing from the {table_for[cat]} table")
+            if TABLE_FOR[cat] not in listed.get(name, []):
+                errors.append(f"{cat} {name} from the inventory is missing from the {TABLE_FOR[cat]} table")
     counts = {cat: len(names) for cat, names in expected.items()}
     return errors, counts
 
