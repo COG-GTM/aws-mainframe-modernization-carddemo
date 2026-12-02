@@ -122,7 +122,11 @@ public class NightlyCycleJobConfiguration {
     static void validate(JclJobs jcl, JdbcTemplate jdbc, JobParameters parameters)
             throws InvalidJobParametersException {
         try {
-            LocalDate.parse(String.valueOf(parameters.getString(CYCLE_DATE)));
+            String cycleDate = String.valueOf(parameters.getString(CYCLE_DATE));
+            if (!cycleDate.matches("\\d{4}-\\d{2}-\\d{2}")) {
+                throw new DateTimeParseException("not yyyy-mm-dd", cycleDate, 0);
+            }
+            LocalDate.parse(cycleDate);
         } catch (DateTimeParseException e) {
             throw new InvalidJobParametersException(CYCLE_DATE + " must be the business date, yyyy-mm-dd: "
                     + parameters.getString(CYCLE_DATE));
