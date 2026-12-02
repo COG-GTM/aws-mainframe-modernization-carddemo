@@ -1,8 +1,36 @@
 # CBEXPORT business rules
 
+Batch export: reads the five master files in key order and writes one multi-record export file (layout
+`app/cpy/CVEXPORT.cpy`) consumed by CBIMPORT. All inputs are KSDS opened INPUT with sequential access (L35-64).
+
 ## Business rules
 
-_Not written yet._
+| Paragraph | Rule | Source |
+|---|---|---|
+| 0000-MAIN-PROCESSING | Initialize, export customers, accounts, xrefs, transactions, cards (in that order), finalize, GOBACK (RC 0). | L149-158 |
+| 1000-INITIALIZE | DISPLAY `CBEXPORT: Starting Customer Data Export`, build timestamp, open files, DISPLAY export date and time. | L161-169 |
+| 1050-GENERATE-TIMESTAMP | `ACCEPT ... FROM DATE YYYYMMDD` / `FROM TIME`; date `YYYY-MM-DD`, time `HH:MM:SS`, timestamp = date + space + time + `.00`. | L172-196 |
+| 1100-OPEN-FILES | Open CUSTFILE, ACCTFILE, XREFFILE, TRANSACT, CARDFILE input and EXPORT output; failure `ERROR: Cannot open <file>, Status: `, abend. | L198-241 |
+| 2000-EXPORT-CUSTOMERS | Read-ahead loop over CUSTFILE (key CUST-ID); DISPLAY `CBEXPORT: Customers exported: ` count. | L243-256 |
+| 2100-READ-CUSTOMER-RECORD | READ; not OK and not EOF: `ERROR: Reading CUSTOMER-INPUT, Status: `, abend. | L258-267 |
+| 2200-CREATE-CUSTOMER-EXP-REC | INITIALIZE export record; type `C`, export timestamp, sequence counter + 1, branch `0001`, region `NORTH`; every customer field copied (address lines and phones into arrays). WRITE; failure `ERROR: Writing export record, Status: `, abend. Customer and total counts + 1. | L269-310 |
+| 3000-EXPORT-ACCOUNTS | Same loop over ACCTFILE (key ACCT-ID). | L312-325 |
+| 3100-READ-ACCOUNT-RECORD | READ error `ERROR: Reading ACCOUNT-INPUT, Status: `, abend. | L327-336 |
+| 3200-CREATE-ACCOUNT-EXP-REC | Type `A`, same header fields, account fields copied, WRITE, counts. | L338-373 |
+| 4000-EXPORT-XREFS | Loop over XREFFILE (key XREF-CARD-NUM). | L376-389 |
+| 4100-READ-XREF-RECORD | READ error `ERROR: Reading XREF-INPUT, Status: `, abend. | L391-400 |
+| 4200-CREATE-XREF-EXPORT-RECORD | Type `X`, xref fields, WRITE, counts. | L402-428 |
+| 5000-EXPORT-TRANSACTIONS | Loop over TRANSACT (key TRAN-ID). | L431-444 |
+| 5100-READ-TRANSACTION-RECORD | READ error `ERROR: Reading TRANSACTION-INPUT, Status: `, abend. | L446-455 |
+| 5200-CREATE-TRAN-EXP-REC | Type `T`, transaction fields, WRITE, counts. | L457-493 |
+| 5500-EXPORT-CARDS | Loop over CARDFILE. | L496-509 |
+| 5600-READ-CARD-RECORD | READ error `ERROR: Reading CARD-INPUT, Status: `, abend. | L511-520 |
+| 5700-CREATE-CARD-EXPORT-RECORD | Type `D`, card fields, WRITE, counts. | L522-551 |
+| 6000-FINALIZE | CLOSE all six files; DISPLAY `CBEXPORT: Export completed` and per-type and total counts. | L554-574 |
+| 9999-ABEND-PROGRAM | DISPLAY `CBEXPORT: ABENDING PROGRAM`, `CALL 'CEE3ABD'` with no parameters. | L576-579 |
+
+- Branch `0001` and region `NORTH` are constants on every record; the sequence counter runs across all record types.
+- **Assumption:** the export timestamp is the job start time; a golden-set diff must mask the timestamp fields.
 
 <!-- BEGIN GENERATED SOURCE FACTS: do not edit below this line -->
 
