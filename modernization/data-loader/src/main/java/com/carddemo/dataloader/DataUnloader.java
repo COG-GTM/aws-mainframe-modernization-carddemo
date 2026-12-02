@@ -1,5 +1,6 @@
 package com.carddemo.dataloader;
 
+import com.carddemo.common.cobol.record.CobolDataException;
 import com.carddemo.common.cobol.record.FixedLengthFile;
 import com.carddemo.common.cobol.record.LineSequentialFile;
 import com.carddemo.common.cobol.record.RecordCodec;
@@ -12,10 +13,13 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.ByteBuffer;
 import java.nio.channels.SeekableByteChannel;
+import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.OpenOption;
 import java.nio.file.Path;
+import java.nio.file.SecureDirectoryStream;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.FileAttribute;
@@ -178,12 +182,31 @@ public final class DataUnloader {
             FileAttribute<?>[] ownerOnly = posix ? new FileAttribute<?>[] {
                     PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------"))}
                     : new FileAttribute<?>[0];
+            try (DirectoryStream<Path> parent = Files.newDirectoryStream(dir.getParent())) {
+                if (parent instanceof SecureDirectoryStream<Path> secure) {
+                    // openat/renameat relative to the opened --unload directory: no path is resolved twice
+                    try (SecureDirectoryStream<Path> format = secure.newDirectoryStream(dir.getFileName(),
+                            LinkOption.NOFOLLOW_LINKS)) {
+                        Path name = tmp.getFileName();
+                        try {
+                            try (SeekableByteChannel out = format.newByteChannel(name, options, ownerOnly)) {
+                                writeAll(out, bytes);
+                            }
+                            format.move(name, format, path.getFileName());
+                        } finally {
+                            try {
+                                format.deleteFile(name);
+                            } catch (NoSuchFileException e) {
+                                // renamed into place
+                            }
+                        }
+                    }
+                    return;
+                }
+            }
             try {
                 try (SeekableByteChannel out = Files.newByteChannel(tmp, options, ownerOnly)) {
-                    ByteBuffer buffer = ByteBuffer.wrap(bytes);
-                    while (buffer.hasRemaining()) {
-                        out.write(buffer);
-                    }
+                    writeAll(out, bytes);
                 }
                 Files.move(tmp, path, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
             } finally {
@@ -191,6 +214,13 @@ public final class DataUnloader {
             }
         } catch (IOException e) {
             throw new UncheckedIOException(e);
+        }
+    }
+
+    private static void writeAll(SeekableByteChannel out, byte[] bytes) throws IOException {
+        ByteBuffer buffer = ByteBuffer.wrap(bytes);
+        while (buffer.hasRemaining()) {
+            out.write(buffer);
         }
     }
 
@@ -250,7 +280,7 @@ public final class DataUnloader {
                 keys.add(key);
                 try {
                     records.add(image.encode(row, key, forms));
-                } catch (IllegalArgumentException e) {
+                } catch (IllegalArgumentException | CobolDataException e) {
                     // the codec's message quotes the value (PII): name the row, not the data
                     throw new LoadException(dataset.name() + " row " + keys.size() + " in key order: a stored value"
                             + " or source form does not fit its field in code page " + codec.codePage(), e);

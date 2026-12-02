@@ -138,11 +138,17 @@ public final class DataLoaderCli {
                         + " files it is compared with");
                 return USAGE;
             }
+            // read before anything is written: a swapped --unload path cannot fake the comparison
+            java.util.Map<Path, byte[]> sources = new java.util.HashMap<>();
+            try (java.util.stream.Stream<Path> files = Files.list(sourceDir)) {
+                for (Path f : files.filter(Files::isRegularFile).toList()) {
+                    sources.put(f.getFileName(), Files.readAllBytes(f));
+                }
+            }
             List<RoundTripCheck.Result> results = new java.util.ArrayList<>();
             java.util.Map<String, com.carddemo.common.cobol.record.RecordLayout> layouts = new java.util.TreeMap<>();
             for (DataUnloader.Unloaded u : new DataUnloader(options, connections).run()) {
-                Path source = options.dataDir().resolve(u.file());
-                byte[] sourceBytes = Files.isRegularFile(source) ? Files.readAllBytes(source) : null;
+                byte[] sourceBytes = sources.get(Path.of(u.file()).getFileName());
                 results.add(RoundTripCheck.compare(u.dataset(), DataLoader.codec(u.dataset(), options.dataDir(),
                         options.format(), layouts), options.format(), u.file(), sourceBytes, u.bytes()));
             }
