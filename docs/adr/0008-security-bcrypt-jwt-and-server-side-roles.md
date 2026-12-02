@@ -8,8 +8,11 @@ USRSEC stores `SEC-USR-PWD PIC X(08)` in clear text; COSGN00C compares it after 
 `SEC-USR-TYPE` A/U. The old branch shipped open endpoints, a default token secret and non-revocable tokens (L35–L38).
 
 ## Decision
-- Hash with BCrypt (cost 12) of the upper-cased password at load and on change; plaintext is never stored, logged or
-  committed. Re-hash only when the password field changes (L33).
+- Hash with BCrypt (cost 12); plaintext is never stored, logged or committed. Migrated USRSEC passwords are hashed
+  upper-cased with `password_case_folded = true`, so existing sign-ons behave as in COSGN00C `PROCESS-ENTER-KEY`.
+  Passwords set or changed after migration are hashed as typed with the flag `false`, and sign-on upper-cases input
+  only for flagged rows (decision d-password-case). Re-hash only when the submitted password does not verify against
+  the stored hash in the row's mode (L33).
 - Sign-on (`POST /api/v1/auth/signon`) issues an RS256 JWT: `sub`, `typ` (A/U), `tv` (token version), 30-minute expiry.
   Public key at `/.well-known/jwks.json`; services verify with Spring Security's resource server.
 - Roles: `ROLE_ADMIN` ⊃ `ROLE_USER`, enforced with `@PreAuthorize` on the server. Admin operations re-read the
@@ -21,4 +24,5 @@ USRSEC stores `SEC-USR-PWD PIC X(08)` in clear text; COSGN00C compares it after 
 
 ## Consequences
 Sign-on messages stay as in COSGN00C (user-not-found and wrong-password differ); that user-enumeration exposure is
-logged as a residual risk for a keep/fix decision.
+logged as a residual risk for a keep/fix decision. Case-sensitive new passwords are a deliberate deviation, logged in
+[residual-risks.md](../migration/residual-risks.md).
