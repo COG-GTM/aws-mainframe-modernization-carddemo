@@ -28,6 +28,11 @@ CITE_RX = re.compile(r"(?<![\w/.-])L(\d+)(?:-(\d+))?\b")
 FILE_CITE_RX = re.compile(r"\b(app/[\w./-]+?):(\d+)(?:-(\d+))?\b")
 
 
+def read(path):
+    with open(path, encoding="utf-8") as f:
+        return f.read()
+
+
 def stub(name):
     return (f"# {name} business rules\n\n{CURATED_HEADING}\n\n"
             "_Not written yet._\n\n")
@@ -149,7 +154,7 @@ def build(check):
         prog = sf.Program(name, path)
         facts = sf.extract(prog)
         target = os.path.join(OUT, f"{name}.md")
-        existing = open(target, encoding="utf-8").read() if os.path.exists(target) else None
+        existing = read(target) if os.path.exists(target) else None
         curated = split(existing) if existing else stub(name)
         new = compose(curated, sf.render(facts))
         writes[target] = (existing, new)
@@ -161,7 +166,7 @@ def build(check):
                      "io": len(facts["io"]), "ar": len(facts["arithmetic"]),
                      "st": "curated" if not cerrs else "incomplete"})
     idx = os.path.join(OUT, "README.md")
-    writes[idx] = (open(idx, encoding="utf-8").read() if os.path.exists(idx) else None, index(rows))
+    writes[idx] = (read(idx) if os.path.exists(idx) else None, index(rows))
     if check:
         for t, (old, new) in writes.items():
             if old != new:

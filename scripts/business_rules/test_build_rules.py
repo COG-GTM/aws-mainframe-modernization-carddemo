@@ -1,0 +1,93 @@
+"""Unit tests for the business-rules generator and checker (plan step s1.3)."""
+import os
+import sys
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import build_rules as br  # noqa: E402
+import source_facts as sf  # noqa: E402
+
+
+def prog(name):
+    path = dict(sf.programs())[name]
+    return sf.Program(name, path)
+
+
+class Scope(unittest.TestCase):
+    def test_all_31_programs_have_a_rules_file(self):
+        names = [n for n, _ in sf.programs()]
+        self.assertEqual(len(names), 31)
+        for n in names:
+            self.assertTrue(os.path.isfile(os.path.join(br.OUT, f"{n}.md")), n)
+
+    def test_baseline_is_current_and_valid(self):
+        self.assertEqual(br.build(check=True), [])
+
+
+class SourceFacts(unittest.TestCase):
+    def test_paragraphs_have_source_ranges(self):
+        p = prog("COUSR03C")
+        names = [n for n, _, _ in p.paragraphs]
+        self.assertIn("DELETE-USER-SEC-FILE", names)
+        self.assertIn("READ-USER-SEC-FILE", names)
+        for _, s, e in p.paragraphs:
+            self.assertTrue(1 <= s <= e <= p.n)
+
+    def test_read_update_and_rewrite_are_extracted(self):
+        md = sf.render(sf.extract(prog("COACTUPC")))
+        self.assertIn("UPDATE", md)
+        self.assertIn("REWRITE", md)
+
+    def test_literals_include_copybook_messages(self):
+        lits = br.literals(prog("COUSR01C"))
+        self.assertIn("First Name can NOT be empty...", lits)
+        self.assertTrue(any("Invalid key pressed" in s for s in lits))  # CSMSG01Y
+
+    def test_bms_map_is_parsed(self):
+        md = sf.render(sf.extract(prog("COSGN00C")))
+        self.assertIn("USERID", md)
+        self.assertIn("PASSWD", md)
+
+
+class Checker(unittest.TestCase):
+    def setUp(self):
+        self.p = prog("COUSR03C")
+        doc = br.read(os.path.join(br.OUT, "COUSR03C.md"))
+        self.curated = br.split(doc)
+
+    def test_curated_doc_passes(self):
+        self.assertEqual(br.check_curated(self.p, self.curated), [])
+
+    def test_stub_is_rejected(self):
+        self.assertEqual(br.check_curated(self.p, br.stub("COUSR03C")),
+                         ["COUSR03C: curated business rules missing"])
+
+    def test_missing_paragraph_is_reported(self):
+        bad = self.curated.replace("DELETE-USER-SEC-FILE", "X")
+        self.assertIn("COUSR03C: paragraph DELETE-USER-SEC-FILE not covered",
+                      br.check_curated(self.p, bad))
+
+    def test_out_of_range_citation_is_reported(self):
+        errs = br.check_curated(self.p, self.curated + "\nSee L99999.\n")
+        self.assertTrue(any("citation L99999 outside" in e for e in errs), errs)
+
+    def test_bad_file_citation_is_reported(self):
+        errs = br.check_curated(self.p, self.curated + "\nSee app/cpy/CSMSG01Y.cpy:9999.\n")
+        self.assertTrue(any("outside" in e for e in errs), errs)
+
+    def test_invented_message_is_reported(self):
+        bad = self.curated + ("\n| Paragraph | Rule | Message | Source |\n|---|---|---|---|\n"
+                              "| MAIN-PARA | x | `This text is not in the source` | "
+                              f"L{dict((n, s) for n, s, _ in self.p.paragraphs)['MAIN-PARA']} |\n")
+        errs = br.check_curated(self.p, bad)
+        self.assertIn("COUSR03C: message `This text is not in the source` is not a literal in the source", errs)
+
+    def test_row_citing_outside_its_paragraph_is_reported(self):
+        bad = self.curated + "\n| Paragraph | Rule | Source |\n|---|---|---|\n| MAIN-PARA | x | L1 |\n"
+        errs = br.check_curated(self.p, bad)
+        self.assertTrue(any("row MAIN-PARA cites no line inside MAIN-PARA" in e for e in errs), errs)
+
+
+if __name__ == "__main__":
+    unittest.main()
