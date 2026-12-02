@@ -267,7 +267,8 @@ public final class DataLoader {
         for (int i = 0; i < records.size(); i++) {
             try {
                 DecodedRecord decoded = codec.decode(records.get(i), DecodeMode.LENIENT);
-                keys.add((i + 1) + "|" + String.valueOf(decoded.get("DALYTRAN-ID")).stripTrailing());
+                String id = FieldRules.text(decoded.getString("DALYTRAN-ID"), "DALYTRAN-ID");
+                keys.add((i + 1) + "|" + (id == null ? "" : id));
                 Object amt = decoded.get("DALYTRAN-AMT") instanceof RawBytes ? null : FieldRules.money(decoded, "DALYTRAN-AMT");
                 if (amt != null) {
                     totals.merge("dalytran_amt", (BigDecimal) amt, BigDecimal::add);
