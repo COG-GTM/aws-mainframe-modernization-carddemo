@@ -55,6 +55,20 @@ class CobolTraceabilityRulesTest {
     }
 
     @Test
+    void processorMethodNamingOnlyTheProgramFails() {
+        assertThatThrownBy(() -> CobolTraceabilityRules.publicMethodsAreTraced(List.of("java.util.function.Function"))
+                .check(of(Fixtures.ProgramOnlyProcessor.class)))
+                .hasMessageContaining("@CobolSource(CBTRN02C) needs a paragraph");
+    }
+
+    @Test
+    void processorMethodNamingAParagraphPasses() {
+        assertThatCode(() -> CobolTraceabilityRules.publicMethodsAreTraced(List.of("java.util.function.Function"))
+                .check(of(Fixtures.ParagraphProcessor.class)))
+                .doesNotThrowAnyException();
+    }
+
+    @Test
     void untracedProcessorFactoryMethodFails() {
         assertThatThrownBy(() -> CobolTraceabilityRules.processorFactoryMethodsAreTraced(List.of("java.util.function.Function"))
                 .check(of(Fixtures.UntracedProcessorFactory.class)))

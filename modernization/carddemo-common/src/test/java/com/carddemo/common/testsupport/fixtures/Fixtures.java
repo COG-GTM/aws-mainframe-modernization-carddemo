@@ -46,6 +46,24 @@ public final class Fixtures {
         }
     }
 
+    @CobolSource(program = "CBTRN02C")
+    public static final class ProgramOnlyProcessor implements java.util.function.Function<String, String> {
+        @Override
+        @CobolSource(program = "CBTRN02C")
+        public String apply(String record) {
+            return record;
+        }
+    }
+
+    @CobolSource(program = "CBTRN02C")
+    public static final class ParagraphProcessor implements java.util.function.Function<String, String> {
+        @Override
+        @CobolSource(program = "CBTRN02C", paragraph = "1500-VALIDATE-TRAN")
+        public String apply(String record) {
+            return record;
+        }
+    }
+
     @NoCobolSource(reason = "configuration")
     public static final class UntracedProcessorFactory {
         java.util.function.Function<String, String> postTransaction() {

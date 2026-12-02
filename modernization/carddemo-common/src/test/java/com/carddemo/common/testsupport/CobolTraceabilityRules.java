@@ -73,8 +73,7 @@ public final class CobolTraceabilityRules {
     static ArchRule publicMethodsAreTraced(List<String> processorTypes) {
         return methods().that().arePublic()
                 .and().areDeclaredInClassesThat(serviceOrProcessor(processorTypes))
-                .should().beAnnotatedWith(CobolSource.class)
-                .orShould().beAnnotatedWith(CobolSources.class)
+                .should(nameTheirParagraph())
                 .allowEmptyShould(true)
                 .because("ADR-0009: every public service/processor method has a method-level @CobolSource");
     }
@@ -88,10 +87,29 @@ public final class CobolTraceabilityRules {
         return methods().that().areDeclaredInClassesThat().resideInAPackage("com.carddemo..")
                 .and(DescribedPredicate.describe("return one of " + processorTypes,
                         m -> processorTypes.stream().anyMatch(m.getRawReturnType()::isAssignableTo)))
-                .should().beAnnotatedWith(CobolSource.class)
-                .orShould().beAnnotatedWith(CobolSources.class)
+                .should(nameTheirParagraph())
                 .allowEmptyShould(true)
                 .because("ADR-0009: processor logic defined as a bean method still names its paragraph");
+    }
+
+    /** Method-level {@code @CobolSource} with a paragraph; only a JCL member (which has none) may omit it. */
+    private static ArchCondition<JavaMethod> nameTheirParagraph() {
+        return new ArchCondition<>("have a method-level @CobolSource naming a paragraph") {
+            @Override
+            public void check(JavaMethod method, ConditionEvents events) {
+                CobolSource[] sources = method.reflect().getAnnotationsByType(CobolSource.class);
+                if (sources.length == 0) {
+                    events.add(SimpleConditionEvent.violated(method, method.getFullName() + " has no @CobolSource"));
+                }
+                CobolInventory inventory = CobolInventory.load();
+                for (CobolSource source : sources) {
+                    if (source.paragraph().isEmpty() && !inventory.isJob(source.program())) {
+                        events.add(SimpleConditionEvent.violated(method, method.getFullName() + ": @CobolSource("
+                                + source.program() + ") needs a paragraph"));
+                    }
+                }
+            }
+        };
     }
 
     private static DescribedPredicate<JavaClass> serviceOrProcessor(List<String> processorTypes) {
