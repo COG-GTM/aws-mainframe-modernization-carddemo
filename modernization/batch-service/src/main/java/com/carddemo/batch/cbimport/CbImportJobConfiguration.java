@@ -139,9 +139,10 @@ public class CbImportJobConfiguration {
                 int lrecl = LRECLS.get(target.getKey());
                 List<byte[]> records = RecordFormat.FB.read(run.data.get(target.getKey()).toByteArray(), lrecl);
                 TableAppender.Result result = load.append(target.getValue(), records);
-                for (String key : result.duplicateKeys()) {
-                    log.warn("CBIMPORT {}: duplicate key {} not loaded into {}", target.getKey(), key,
-                            target.getValue().qualified());
+                if (!result.duplicateKeys().isEmpty()) {
+                    // keys are card numbers for CARDOUT/XREFOUT: count only, the operator has EXPFILE
+                    log.warn("CBIMPORT {}: {} duplicate keys not loaded into {}", target.getKey(),
+                            result.duplicateKeys().size(), target.getValue().qualified());
                 }
                 duplicates += result.duplicateKeys().size();
             }
