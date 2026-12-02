@@ -25,10 +25,11 @@ expect() { # label expected-status actual-status
   if [[ "$2" == "$3" ]]; then echo "ok   $1 -> $3"; else echo "FAIL $1 -> $3 (expected $2)"; fail=1; fi
 }
 
-# Credentials and tokens reach curl as a config on stdin, never in its arguments (visible to other host users).
+# Credentials and tokens reach curl as a config on stdin, never in its arguments (visible to other host users),
+# and never through an http_proxy/ALL_PROXY set in the operator's shell.
 with() { # curl-config-line curl-args...
   local config="$1"; shift
-  printf '%s\n' "$config" | curl -K - "$@"
+  printf '%s\n' "$config" | curl --noproxy '*' -K - "$@"
 }
 quoted() { local s="${1//\\/\\\\}"; printf '"%s"' "${s//\"/\\\"}"; } # curl config string: escape \ and "
 bearer() { printf 'header = %s' "$(quoted "Authorization: Bearer $1")"; }
