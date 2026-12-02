@@ -306,8 +306,10 @@ public class NightlyCycleJobConfiguration {
             dds.put("TRANTYPE", dd(step, "TRANTYPE"));
             dds.put("TRANCATG", dd(step, "TRANCATG"));
             dds.put("DATEPARM", dir.resolve("DATEPARM").toString());
-            return new BatchCommandLine(job.getName(), null,
-                    params(step, TranReptJobConfiguration.START_DATE, TranReptJobConfiguration.END_DATE), dds, null);
+            Map<String, String> params = params(step);
+            params.put(TranReptJobConfiguration.START_DATE, reportStart(step));
+            params.put(TranReptJobConfiguration.END_DATE, reportEnd(step));
+            return new BatchCommandLine(job.getName(), null, params, dds, null);
         }
 
         /** WAITSTEP.jcl {@code //SYSIN DD *}: the in-stream card, {@code WAIT} or the JCL's 00003600. */
@@ -336,10 +338,7 @@ public class NightlyCycleJobConfiguration {
             Path dir = dir(step);
             unload(Datasets.TRANSACTIONS, 350, dir.resolve("TRANSACT.txt"));
             unload(Datasets.ACCOUNTS, 300, dir.resolve("ACCTDATA.CREASTMT.txt"));
-            String start = orDefault(param(step, TranReptJobConfiguration.START_DATE),
-                    TranReptJobConfiguration.DEFAULT_START);
-            String end = orDefault(param(step, TranReptJobConfiguration.END_DATE), TranReptJobConfiguration.DEFAULT_END);
-            JobFiles.write(dir.resolve("DATEPARM"), card(start + " " + end));
+            JobFiles.write(dir.resolve("DATEPARM"), card(reportStart(step) + " " + reportEnd(step)));
             ReturnCode.set(contribution, ReturnCode.NORMAL);
             return RepeatStatus.FINISHED;
         }
@@ -356,6 +355,16 @@ public class NightlyCycleJobConfiguration {
             }
             JobFiles.write(file, out.toByteArray());
             log.info("NIGHTLY: {} unloaded to {} ({} records)", table.qualified(), file, records.size());
+        }
+
+        /** TRANREPT's window: {@code START-DATE}/{@code END-DATE}, else the cycle's month to date. */
+        private static String reportStart(StepExecution step) {
+            return orDefault(param(step, TranReptJobConfiguration.START_DATE),
+                    LocalDate.parse(param(step, CYCLE_DATE)).withDayOfMonth(1).toString());
+        }
+
+        private static String reportEnd(StepExecution step) {
+            return orDefault(param(step, TranReptJobConfiguration.END_DATE), param(step, CYCLE_DATE));
         }
 
         private static String orDefault(String value, String fallback) {

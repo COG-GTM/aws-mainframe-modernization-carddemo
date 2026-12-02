@@ -3,7 +3,6 @@ package com.carddemo.batch.schedule;
 import com.carddemo.batch.framework.BatchCommandLine;
 import com.carddemo.batch.framework.BatchJobRunner;
 import com.carddemo.batch.framework.BatchRunResult;
-import com.carddemo.batch.tranrept.TranReptJobConfiguration;
 import com.carddemo.common.traceability.CobolSource;
 import java.nio.file.Path;
 import java.time.Clock;
@@ -68,8 +67,6 @@ public class NightlyCycleScheduler {
         Map<String, String> params = new LinkedHashMap<>();
         params.put(NightlyCycleJobConfiguration.CYCLE_DATE, date.toString());
         params.put(NightlyCycleJobConfiguration.DALYTRAN_INSTANCE, staged.get(0).toString());
-        params.put(TranReptJobConfiguration.START_DATE, date.withDayOfMonth(1).toString());
-        params.put(TranReptJobConfiguration.END_DATE, date.toString());
         Map<String, String> dds = new LinkedHashMap<>();
         NightlyCycleJobConfiguration.INPUT_DDS.forEach(dd -> dds.put(dd, inputs.resolve(INPUT_FILES.get(dd)).toString()));
         return runner.run(new BatchCommandLine(NightlyCycleJobConfiguration.JOB, null, params, dds, null));

@@ -339,7 +339,9 @@ Flows (from `app/scheduler/CardDemo.controlm` and `CardDemo.ca7`):
 
 `NIGHTLY` chains the existing jobs, each as its own job instance (`ChainedJobStep`), and stands in for the daily,
 weekly and monthly rows above when they run as one nightly cycle. Its identity is `CYCLE-DATE` (INTCALC's PARM-DATE
-is `yyyymmdd00` of it) and `DALYTRAN-INSTANCE`, passed to POSTTRAN explicitly (the cron trigger names the latest
+is `yyyymmdd00` of it), `DALYTRAN-INSTANCE` and any other `--param` given (a rerun repeats them all; a refused new
+cycle names the failed one's), with POSTTRAN given `DALYTRAN-INSTANCE` explicitly and TRANREPT the cycle's month to date
+unless `START-DATE`/`END-DATE` are passed (the cron trigger names the latest
 staging not yet posted). A job that abends or ends above RC 4 fails the cycle with the CICS files still closed;
 launching the same parameters again reruns the cycle from that job through the job's own restart (INTCALC from STEP15
 and its TCATBALF snapshot, TRANBKP from its STEP05 delete). A job that ended above RC 4 without abending is complete,
