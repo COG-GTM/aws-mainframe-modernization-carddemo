@@ -54,4 +54,11 @@ class DataLoaderCliTest {
                 "CUSTOMER-RECORD", "CUST-SSN", 391, "non-numeric unsigned zoned decimal ''12345678'", null));
         assertThat(message).contains("CUST-SSN at offset 391").doesNotContain("12345678");
     }
+
+    @Test
+    void maskWithholdsFailingRowsAndControlCharacters() {
+        assertThat(ReconciliationReport.mask("violates check constraint\n  Detail: Failing row contains (1, SECRET)."))
+                .isEqualTo("violates check constraint   Detail: (failing row withheld)");
+        assertThat(ReconciliationReport.mask("key A\r\nforged")).isEqualTo("key A  forged");
+    }
 }

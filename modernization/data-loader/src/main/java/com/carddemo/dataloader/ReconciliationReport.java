@@ -55,8 +55,15 @@ public final class ReconciliationReport {
 
     private static final Pattern ACCOUNT_OR_CARD_NUMBER = Pattern.compile("(?<!\\d)\\d{7,15}(\\d{4})(?!\\d)");
 
-    /** Architecture section 7: logs mask 11-19 digit runs (card and account numbers), keeping the last 4 digits. */
+    private static final Pattern FAILING_ROW = Pattern.compile("(?s)Failing row contains .*");
+    private static final Pattern CONTROL = Pattern.compile("\\p{Cntrl}");
+
+    /**
+     * Architecture section 7: logs mask 11-19 digit runs (card and account numbers), keeping the last 4 digits.
+     * PostgreSQL's failing-row detail is withheld, and control characters become spaces so data cannot forge lines.
+     */
     static String mask(String text) {
-        return ACCOUNT_OR_CARD_NUMBER.matcher(text).replaceAll(m -> "*".repeat(m.group().length() - 4) + m.group(1));
+        String safe = CONTROL.matcher(FAILING_ROW.matcher(text).replaceAll("(failing row withheld)")).replaceAll(" ");
+        return ACCOUNT_OR_CARD_NUMBER.matcher(safe).replaceAll(m -> "*".repeat(m.group().length() - 4) + m.group(1));
     }
 }
