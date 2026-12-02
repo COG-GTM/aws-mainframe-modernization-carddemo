@@ -111,7 +111,7 @@ public class TranBkpJobConfiguration {
     }
 
     private static void remember(org.springframework.batch.core.step.StepExecution step, Path backup) {
-        step.getJobExecution().getExecutionContext().putString(BACKUP_WRITTEN, backup.toString());
+        step.getJobExecution().getExecutionContext().putString(BACKUP_WRITTEN, backup.toAbsolutePath().normalize().toString());
     }
 
     private static String base(String reference) {
