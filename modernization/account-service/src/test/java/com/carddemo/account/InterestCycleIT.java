@@ -5,12 +5,16 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.carddemo.account.domain.Account;
 import com.carddemo.account.domain.AccountRepository;
 import com.carddemo.common.testsupport.CarddemoPostgres;
+import com.carddemo.common.testsupport.ServiceTokenFixture;
 import java.math.BigDecimal;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -22,6 +26,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 /** CBACT04C 1050-UPDATE-ACCOUNT through {@code POST /internal/v1/interest-cycles}, one cycle per account and month. */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@ExtendWith(OutputCaptureExtension.class)
 class InterestCycleIT {
 
     @DynamicPropertySource
@@ -110,11 +115,55 @@ class InterestCycleIT {
         assertThat(accounts.findById(1L).orElseThrow().getCurrBal()).isEqualByComparingTo("194.00");
     }
 
+    @Test
+    void onlyARunningBatchJobMayApplyInterest() {
+        String audience = "account-service";
+        for (String token : new String[] {null, ServiceTokenFixture.expired(audience, "BATCH"),
+                ServiceTokenFixture.valid("card-service", "BATCH"), ServiceTokenFixture.foreignKey(audience, "BATCH"),
+                ServiceTokenFixture.forgedBatch(audience), ServiceTokenFixture.unnamedBatchJob(audience),
+                ServiceTokenFixture.endUser(audience)}) {
+            Reply r = post(token, 1L, "2022071800", "2.42");
+            assertThat(r.status()).isEqualTo(401);
+            assertThat(r.body().path("code").asString()).isEqualTo("NOTAUTH");
+        }
+        for (String caller : List.of("batch-service", "card-service", "transaction-service", "auth-service")) {
+            assertThat(post(ServiceTokenFixture.valid(audience, caller), 1L, "2022071800", "2.42").status())
+                    .as("wrong identity " + caller).isEqualTo(403);
+        }
+        assertThat(jdbc.queryForObject("select count(*) from interest_cycles", Long.class)).isZero();
+        assertThat(accounts.findById(1L).orElseThrow().getCurrBal()).isEqualByComparingTo("194.00");
+    }
+
+    @Test
+    void eachInternalCallIsLoggedWithItsJob(CapturedOutput output) {
+        post(1L, "2022071800", "0");
+        assertThat(output).contains("Internal call POST /internal/v1/interest-cycles from batch-service as BATCH job="
+                + ServiceTokenFixture.JOB + " jobExecutionId=1");
+    }
+
+    @Test
+    void openApiSpecDeclaresTheServiceToken() {
+        JsonNode spec = RestClient.create("http://localhost:" + port).get().uri("/v3/api-docs")
+                .exchange((request, response) -> JsonMapper.builder().build().readTree(response.getBody()));
+        assertThat(spec.at("/paths/~1internal~1v1~1interest-cycles/post/security/0").has("serviceToken")).isTrue();
+        assertThat(spec.at("/components/securitySchemes/serviceToken/scheme").asString()).isEqualTo("bearer");
+    }
+
     private Reply post(long acctId, String parmDate, String totalInterest) {
+        return post(ServiceTokenFixture.valid("account-service", "BATCH"), acctId, parmDate, totalInterest);
+    }
+
+    private Reply post(String token, long acctId, String parmDate, String totalInterest) {
         String body = "{\"acctId\":" + acctId + ",\"parmDate\":\"" + parmDate + "\",\"totalInterest\":" + totalInterest
                 + "}";
         return RestClient.create("http://localhost:" + port).post().uri("/internal/v1/interest-cycles")
-                .contentType(MediaType.APPLICATION_JSON).body(body).exchange((request, response) -> new Reply(
+                .contentType(MediaType.APPLICATION_JSON)
+                .headers(h -> {
+                    if (token != null) {
+                        h.setBearerAuth(token);
+                    }
+                })
+                .body(body).exchange((request, response) -> new Reply(
                         response.getStatusCode().value(), JsonMapper.builder().build().readTree(response.getBody())));
     }
 }

@@ -2,6 +2,8 @@ package com.carddemo.transaction.posting;
 
 import com.carddemo.common.error.CicsResp;
 import com.carddemo.common.error.CicsRespException;
+import com.carddemo.common.security.InternalApi;
+import com.carddemo.common.security.ServiceTokens;
 import com.carddemo.common.traceability.CobolSource;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
@@ -24,6 +26,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/internal/v1/postings")
 @CobolSource(program = "CBTRN02C", paragraph = "2000-POST-TRANSACTION")
+@InternalApi(callers = ServiceTokens.BATCH)
 public class TransactionPostingController {
 
     private final TransactionPostingService service;

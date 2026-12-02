@@ -83,10 +83,19 @@ jobs:
         working-directory: modernization
     steps:
       - uses: actions/checkout@v4
+      - name: Service-to-service secrets through env (ADR-0008 / architecture §10)
+        run: |
+          for svc in ACCOUNT CARD TRANSACTION BATCH; do
+            value="$(openssl rand -hex 24)"
+            echo "::add-mask::$value"
+            echo "${svc}_CLIENT_SECRET=$value" >> "$GITHUB_ENV"
+          done
       - name: docker compose up (clean checkout, no .env)
         run: docker compose up -d --build --wait --wait-timeout 900
       - name: Every service healthy
         run: scripts/compose-health.sh
+      - name: Internal APIs need a service token
+        run: scripts/internal-auth-smoke.sh
       - name: Logs on failure
         if: failure()
         run: docker compose logs --no-color

@@ -1,5 +1,7 @@
 package com.carddemo.account.posting;
 
+import com.carddemo.common.security.InternalApi;
+import com.carddemo.common.security.ServiceTokens;
 import com.carddemo.common.traceability.CobolSource;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
@@ -20,6 +22,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/internal/v1/postings")
 @CobolSource(program = "CBTRN02C", paragraph = "2800-UPDATE-ACCOUNT-REC")
+@InternalApi(callers = ServiceTokens.BATCH)
 public class AccountPostingController {
 
     private final AccountPostingService service;

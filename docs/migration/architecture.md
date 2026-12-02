@@ -295,6 +295,22 @@ as `message`; all field errors found up to that point are in `fieldErrors`.
   endpoints within 30 seconds, not at expiry.
 - **Service-to-service.** `/internal/v1/**` needs a service JWT from auth-service's client-credentials endpoint
   (secrets from env). Only batch-service job executions get the `BATCH` identity (L37).
+  `POST /oauth2/token` (HTTP Basic client id/secret, `grant_type=client_credentials`, `audience=<service>`) issues an
+  RS256 JWT with JOSE `typ` `svc+jwt`, `iss` `carddemo-auth-service`, `sub` = client id, `aud` = target service, `idn`
+  = identity and at most five minutes of life, signed with the same key published at `/.well-known/jwks.json`.
+  batch-service asks for `identity=BATCH` with `job_name` and `job_execution_id` only while a Spring Batch job runs,
+  and caches that token no longer than the execution; the token carries them as `job` and `jobExecutionId`, and the
+  receiving service logs them with each internal call. auth-service does not check that the job is live (residual risk
+  R8). Any other client,
+  or batch-service without a job, gets its own client id as identity. Client secrets (`carddemo.auth.clients.<svc>.secret`
+  and `carddemo.internal-auth.client-secret`) and the signing key come from env or the secrets directory; Compose
+  generates them when unset. The one `carddemo-common` filter rejects a missing, malformed, expired, foreign-key,
+  wrong-audience or end-user token on `/internal/v1/**` with 401 `NOTAUTH` in the `ErrorEnvelope`, and any service
+  token on other paths; `@InternalApi(callers = ...)` on the handler then allows or refuses (403) the identity. Callers
+  use `InternalApiClients`, which fetches, caches and refreshes the token and retries once on 401. The
+  `internalEndpointsDeclareCallers` traceability rule fails the build for an `/internal/v1` handler without
+  `@InternalApi`, every service's `InternalApiAuthIT` (`g-internal-auth`) probes each mapped internal endpoint, and
+  the architecture check fails if a web proxy config routes `/internal`, `/oauth2` or `/.well-known`.
 - **Batch launch.** `/api/v1/batch/**` needs A; CORPT00C's report request needs U and can only start TRANREPT (L38).
 
 ## 11. Batch

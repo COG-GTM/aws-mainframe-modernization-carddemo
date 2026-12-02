@@ -1,10 +1,12 @@
 package com.carddemo.batch.posttran;
 
+import com.carddemo.common.security.InternalApiClients;
 import com.carddemo.common.traceability.CobolSource;
 import java.math.BigDecimal;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -18,26 +20,55 @@ import tools.jackson.databind.JsonNode;
 /**
  * {@link PostingServices} over the internal APIs: account-service {@code /internal/v1/card-accounts} and
  * {@code /internal/v1/postings}, transaction-service {@code /internal/v1/postings}. A 409 from either posting API
- * (the TRAN-ID was posted with other content) becomes a {@link PostingConflictException}.
+ * (the TRAN-ID was posted with other content) becomes a {@link PostingConflictException}. Calls carry a cached service
+ * JWT with the {@code BATCH} identity of the running job execution (ADR-0008 / architecture §10).
  */
 @Component
 @CobolSource(program = "CBTRN02C", paragraph = "2000-POST-TRANSACTION")
 public class HttpPostingServices implements PostingServices {
 
-    private final RestClient accounts;
-    private final RestClient transactions;
+    private final ObjectProvider<InternalApiClients> clients;
+    private final String accountServiceUrl;
+    private final String transactionServiceUrl;
+    private RestClient accounts;
+    private RestClient transactions;
 
-    public HttpPostingServices(
+    public HttpPostingServices(ObjectProvider<InternalApiClients> clients,
             @Value("${carddemo.batch.account-service-url:http://localhost:8082}") String accountServiceUrl,
             @Value("${carddemo.batch.transaction-service-url:http://localhost:8084}") String transactionServiceUrl) {
-        this.accounts = RestClient.create(accountServiceUrl);
-        this.transactions = RestClient.create(transactionServiceUrl);
+        this.clients = clients;
+        this.accountServiceUrl = accountServiceUrl;
+        this.transactionServiceUrl = transactionServiceUrl;
+    }
+
+    /** Resolved on first use, so jobs that never post run without client credentials. */
+    private synchronized RestClient accounts() {
+        if (accounts == null) {
+            accounts = internal().forService(accountServiceUrl, "account-service");
+        }
+        return accounts;
+    }
+
+    private synchronized RestClient transactions() {
+        if (transactions == null) {
+            transactions = internal().forService(transactionServiceUrl, "transaction-service");
+        }
+        return transactions;
+    }
+
+    private InternalApiClients internal() {
+        InternalApiClients internal = clients.getIfAvailable();
+        if (internal == null) {
+            throw new IllegalStateException(
+                    "carddemo.internal-auth.client-secret is required to call /internal/v1 for POSTTRAN");
+        }
+        return internal;
     }
 
     @Override
     @CobolSource(program = "CBTRN02C", paragraph = "1500-A-LOOKUP-XREF")
     public Optional<CardAccount> cardAccount(String cardNum) {
-        JsonNode body = get(accounts, "/internal/v1/card-accounts/{id}", cardNum);
+        JsonNode body = get(accounts(), "/internal/v1/card-accounts/{id}", cardNum);
         if (body == null) {
             return Optional.empty();
         }
@@ -52,7 +83,7 @@ public class HttpPostingServices implements PostingServices {
     @Override
     @CobolSource(program = "CBTRN02C", paragraph = "2000-POST-TRANSACTION")
     public Optional<Long> postedAccount(String tranId) {
-        JsonNode body = get(transactions, "/internal/v1/postings/{id}", tranId);
+        JsonNode body = get(transactions(), "/internal/v1/postings/{id}", tranId);
         return body == null ? Optional.empty() : Optional.of(Long.parseLong(body.path("acctId").asString()));
     }
 
@@ -74,7 +105,7 @@ public class HttpPostingServices implements PostingServices {
         body.put("cardNum", p.cardNum());
         body.put("origTs", p.origTs());
         body.put("procTs", p.procTs());
-        post(transactions, body, p.tranId());
+        post(transactions(), body, p.tranId());
     }
 
     @Override
@@ -84,7 +115,7 @@ public class HttpPostingServices implements PostingServices {
         body.put("tranId", tranId);
         body.put("acctId", acctId);
         body.put("amt", amt);
-        post(accounts, body, tranId);
+        post(accounts(), body, tranId);
     }
 
     private static JsonNode get(RestClient client, String uri, String id) {

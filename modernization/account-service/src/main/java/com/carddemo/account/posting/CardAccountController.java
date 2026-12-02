@@ -6,6 +6,8 @@ import com.carddemo.account.domain.CardXref;
 import com.carddemo.account.domain.CardXrefRepository;
 import com.carddemo.common.error.CicsResp;
 import com.carddemo.common.error.CicsRespException;
+import com.carddemo.common.security.InternalApi;
+import com.carddemo.common.security.ServiceTokens;
 import com.carddemo.common.traceability.CobolSource;
 import java.math.BigDecimal;
 import org.springframework.transaction.annotation.Transactional;
@@ -24,6 +26,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/internal/v1/card-accounts")
 @CobolSource(program = "CBTRN02C", paragraph = "1500-VALIDATE-TRAN")
+@InternalApi(callers = ServiceTokens.BATCH)
 public class CardAccountController {
 
     private final CardXrefRepository xrefs;

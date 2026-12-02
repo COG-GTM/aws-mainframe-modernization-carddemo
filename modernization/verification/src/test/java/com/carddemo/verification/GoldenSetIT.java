@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.carddemo.common.testsupport.CarddemoPaths;
 import com.carddemo.common.testsupport.CarddemoPostgres;
+import com.carddemo.common.testsupport.ServiceTokenFixture;
 import java.io.IOException;
 import java.net.ServerSocket;
 import java.net.URI;
@@ -670,8 +671,20 @@ class GoldenSetIT {
         List<Process> started = new ArrayList<>();
         GnuCobol.Run javaRun;
         try {
+            Map<String, String> serviceEnv = new HashMap<>();
+            if (!job.services().isEmpty()) {
+                // /internal/v1 needs a service JWT (ADR-0008 / architecture §10): auth-service with a generated key and
+                // batch-service client secret, both passed through env as Compose and CI do.
+                String batchSecret = ServiceTokenFixture.clientSecret();
+                String auth = startService("auth", root.resolve("auth-service.log"), started, Map.of(
+                        "CARDDEMO_AUTH_SIGNINGKEY", ServiceTokenFixture.signingKeyPem(),
+                        "CARDDEMO_AUTH_CLIENTS_BATCH_SECRET", batchSecret));
+                serviceEnv.put("CARDDEMO_INTERNALAUTH_JWKSURI", auth + "/.well-known/jwks.json");
+                batchEnv.put("CARDDEMO_INTERNALAUTH_TOKENURI", auth + "/oauth2/token");
+                batchEnv.put("CARDDEMO_INTERNALAUTH_CLIENTSECRET", batchSecret);
+            }
             for (String service : job.services()) {
-                String url = startService(service, root.resolve(service + "-service.log"), started);
+                String url = startService(service, root.resolve(service + "-service.log"), started, serviceEnv);
                 batchEnv.put("CARDDEMO_BATCH_" + service.toUpperCase(Locale.ROOT) + "_SERVICE_URL", url);
             }
             if (restart) {
@@ -866,36 +879,6 @@ class GoldenSetIT {
         }
     }
 
-    /** Starts {@code <service>-service.jar} on a free port with its own DB role; returns its base URL once healthy. */
-    private static String startService(String service, Path log, List<Process> started) throws Exception {
-        int port = freePort();
-        ProcessBuilder builder = new ProcessBuilder(JAVA, "-jar", jar(service + "-service").toString(),
-                "--server.port=" + port);
-        builder.environment().put("SPRING_DATASOURCE_URL", ENV.get("CARDDEMO_DB_URL"));
-        builder.environment().put("SPRING_DATASOURCE_USERNAME", CarddemoPostgres.username(service));
-        builder.environment().put("SPRING_DATASOURCE_PASSWORD", CarddemoPostgres.password(service));
-        builder.redirectErrorStream(true).redirectOutput(log.toFile());
-        Process process = builder.start();
-        started.add(process);
-        String url = "http://localhost:" + port;
-        HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(2)).build();
-        long deadline = System.nanoTime() + Duration.ofSeconds(120).toNanos();
-        while (System.nanoTime() < deadline) {
-            assertThat(process.isAlive()).as(service + "-service exited:\n" + tail(Files.readString(log))).isTrue();
-            try {
-                HttpResponse<String> health = http.send(HttpRequest.newBuilder(URI.create(url + "/actuator/health"))
-                        .timeout(Duration.ofSeconds(2)).build(), HttpResponse.BodyHandlers.ofString());
-                if (health.statusCode() == 200) {
-                    return url;
-                }
-            } catch (IOException e) {
-                // not listening yet
-            }
-            Thread.sleep(500);
-        }
-        throw new AssertionError(service + "-service not healthy after 120 s:\n" + tail(Files.readString(log)));
-    }
-
     /**
      * POSTTRAN (CBTRN02C) under GnuCOBOL on the sample DALYTRAN (RECFM=F, 350): its ACCTDATA and TCATBALF replace the
      * copies in {@code ascii}. CBTRN02C ends RC 4 when it rejected transactions, as the samples make it do.
@@ -949,6 +932,41 @@ class GoldenSetIT {
                     .map(line -> framed.getOrDefault(line, line)).toList();
             Files.write(unloaded, lines, StandardCharsets.ISO_8859_1);
         }
+    }
+
+    /** Starts {@code <service>-service.jar} on a free port with its own DB role; returns its base URL once healthy. */
+    private static String startService(String service, Path log, List<Process> started, Map<String, String> env)
+            throws Exception {
+        int port;
+        try (ServerSocket socket = new ServerSocket(0)) {
+            port = socket.getLocalPort();
+        }
+        ProcessBuilder builder = new ProcessBuilder(JAVA, "-jar", jar(service + "-service").toString(),
+                "--server.port=" + port);
+        builder.environment().put("SPRING_DATASOURCE_URL", ENV.get("CARDDEMO_DB_URL"));
+        builder.environment().put("SPRING_DATASOURCE_USERNAME", CarddemoPostgres.username(service));
+        builder.environment().put("SPRING_DATASOURCE_PASSWORD", CarddemoPostgres.password(service));
+        builder.environment().putAll(env);
+        builder.redirectErrorStream(true).redirectOutput(log.toFile());
+        Process process = builder.start();
+        started.add(process);
+        String url = "http://localhost:" + port;
+        HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(2)).build();
+        long deadline = System.nanoTime() + Duration.ofSeconds(120).toNanos();
+        while (System.nanoTime() < deadline) {
+            assertThat(process.isAlive()).as(service + "-service exited:\n" + tail(Files.readString(log))).isTrue();
+            try {
+                HttpResponse<String> health = http.send(HttpRequest.newBuilder(URI.create(url + "/actuator/health"))
+                        .timeout(Duration.ofSeconds(2)).build(), HttpResponse.BodyHandlers.ofString());
+                if (health.statusCode() == 200) {
+                    return url;
+                }
+            } catch (IOException e) {
+                // not listening yet
+            }
+            Thread.sleep(500);
+        }
+        throw new AssertionError(service + "-service not healthy after 120 s:\n" + tail(Files.readString(log)));
     }
 
     private static String asciiName(Ksds k) {

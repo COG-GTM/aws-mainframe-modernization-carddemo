@@ -20,7 +20,7 @@ import com.tngtech.archunit.lang.SimpleConditionEvent;
 import java.util.List;
 import org.springframework.stereotype.Service;
 
-/** ADR-0009 rules, run by every module's {@code TraceabilityTest}. */
+/** ADR-0009 rules, and the ADR-0008 internal-endpoint guard, run by every module's {@code TraceabilityTest}. */
 public final class CobolTraceabilityRules {
 
     private CobolTraceabilityRules() {
@@ -36,7 +36,7 @@ public final class CobolTraceabilityRules {
 
     public static List<ArchRule> rules() {
         return List.of(everyClassIsTraced(), cobolNamesExistInInventory(), publicServiceMethodsAreTraced(),
-                processorFactoryMethodsAreTraced());
+                processorFactoryMethodsAreTraced(), InternalApiRules.internalEndpointsDeclareCallers());
     }
 
     /** Every class carries {@code @CobolSource} or {@code @NoCobolSource(reason)}. */
