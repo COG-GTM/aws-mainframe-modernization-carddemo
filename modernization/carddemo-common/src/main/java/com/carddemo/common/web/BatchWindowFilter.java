@@ -15,6 +15,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Supplier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -37,13 +38,15 @@ public class BatchWindowFilter extends OncePerRequestFilter {
     private final BatchWindowProperties properties;
     private final Supplier<Set<String>> closedFiles;
     private final Clock clock;
-    private volatile Set<String> cached = Set.of();
+    private final ReentrantLock refreshing = new ReentrantLock();
+    private volatile Set<String> cached;
     private volatile Instant fetchedAt = Instant.MIN;
 
     public BatchWindowFilter(BatchWindowProperties properties, Supplier<Set<String>> closedFiles, Clock clock) {
         this.properties = properties;
         this.closedFiles = closedFiles;
         this.clock = clock;
+        this.cached = Set.copyOf(properties.files());
     }
 
     @Override
@@ -85,21 +88,35 @@ public class BatchWindowFilter extends OncePerRequestFilter {
         return java.util.HexFormat.of().formatHex(id);
     }
 
-    /** One refresh at a time: requests arriving meanwhile wait for it instead of each calling batch-service. */
-    synchronized Set<String> closedFiles() {
-        Instant now = clock.instant();
-        if (fetchedAt.plus(properties.cacheTtl()).isAfter(now)) {
+    /**
+     * One refresh at a time. Requests arriving meanwhile do not wait for it (they would hold servlet threads while
+     * the poll fetches a token): they get the last list, or every file closed before the first poll completes.
+     */
+    Set<String> closedFiles() {
+        if (fresh(clock.instant()) || !refreshing.tryLock()) {
             return cached;
         }
         try {
-            cached = Set.copyOf(closedFiles.get());
-        } catch (RuntimeException e) {
-            cached = Set.copyOf(properties.files());
-            log.warn("batch window: cannot read closed files from {} ({}); treating {} as closed", properties.url(),
-                    e.getMessage(), cached);
+            Instant now = clock.instant();
+            if (fresh(now)) {
+                return cached;
+            }
+            try {
+                cached = Set.copyOf(closedFiles.get());
+            } catch (RuntimeException e) {
+                cached = Set.copyOf(properties.files());
+                log.warn("batch window: cannot read closed files from {} ({}); treating {} as closed",
+                        properties.url(), e.getMessage(), cached);
+            }
+            fetchedAt = now;
+            return cached;
+        } finally {
+            refreshing.unlock();
         }
-        fetchedAt = now;
-        return cached;
+    }
+
+    private boolean fresh(Instant now) {
+        return fetchedAt.plus(properties.cacheTtl()).isAfter(now);
     }
 
     /** Fetches {@code GET /internal/v1/batch-window/closed-files} from batch-service with this service's token. */

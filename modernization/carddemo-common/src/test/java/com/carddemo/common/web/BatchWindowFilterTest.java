@@ -8,6 +8,8 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
@@ -74,6 +76,31 @@ class BatchWindowFilterTest {
         assertThat(response.getContentAsString()).contains("File ACCTDAT, CXACAIX is closed for the batch window");
         closed.set(Set.of());
         assertThat(call(filter, "/api/v1/accounts/1").getStatus()).as("next poll succeeds").isEqualTo(200);
+    }
+
+    @Test
+    void requestsDuringARefreshDoNotWaitForIt() throws Exception {
+        CountDownLatch polling = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        BatchWindowFilter filter = new BatchWindowFilter(properties, () -> {
+            polling.countDown();
+            try {
+                release.await();
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+            return Set.of();
+        }, Clock.fixed(Instant.parse("2022-07-18T00:00:00Z"), ZoneOffset.UTC));
+        Thread poller = new Thread(() -> filter.closedFiles());
+        poller.start();
+        try {
+            assertThat(polling.await(5, TimeUnit.SECONDS)).isTrue();
+            assertThat(call(filter, "/api/v1/accounts/1").getStatus()).as("closed until the first poll").isEqualTo(503);
+        } finally {
+            release.countDown();
+            poller.join(5000);
+        }
+        assertThat(call(filter, "/api/v1/accounts/1").getStatus()).isEqualTo(200);
     }
 
     @Test
