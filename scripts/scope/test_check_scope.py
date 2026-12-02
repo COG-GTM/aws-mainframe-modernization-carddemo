@@ -1,0 +1,86 @@
+"""Unit tests for the scope.md coverage check (plan step s1.4)."""
+import json
+import os
+import sys
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import check_scope as cs  # noqa: E402
+
+INV = {
+    "programs": [{"name": "CBTRN02C"}, {"name": "COSGN00C"}],
+    "maps": [{"name": "COSGN00"}],
+    "jobs": [{"name": "POSTTRAN"}],
+    "procs": [{"name": "REPROC"}],
+    "datasets": {"vsam": [{"dsn": "AWS.M2.CARDDEMO.ACCTDATA.VSAM.KSDS"}]},
+    "assembler": [{"name": "MVSWAIT"}],
+}
+
+GOOD = """
+| Program | Kind | Disposition |
+|---|---|---|
+| CBTRN02C | batch | Port |
+| COSGN00C | online | Port |
+
+| Mapset | Program | Disposition |
+|---|---|---|
+| COSGN00 | COSGN00C | Port |
+
+| Job | Disposition |
+|---|---|
+| POSTTRAN | Port |
+
+| Proc | Disposition |
+|---|---|
+| REPROC | Replace |
+
+| Cluster | Disposition |
+|---|---|
+| AWS.M2.CARDDEMO.ACCTDATA.VSAM.KSDS | Port |
+
+| Routine | Disposition |
+|---|---|
+| MVSWAIT | Replace |
+
+| Item | Why |
+|---|---|
+| CDV1 | not a disposition table, ignored |
+"""
+
+
+class CheckScope(unittest.TestCase):
+    def test_complete_scope_passes(self):
+        errors, counts = cs.check(INV, GOOD)
+        self.assertEqual(errors, [])
+        self.assertEqual(counts["program"], 2)
+
+    def test_missing_program_fails(self):
+        errors, _ = cs.check(INV, GOOD.replace("| COSGN00C | online | Port |\n", ""))
+        self.assertIn("program COSGN00C from the inventory is missing from the Program table", errors)
+
+    def test_mapset_row_does_not_cover_program(self):  # COSGN00C appears in the Mapset row's Program column only
+        text = GOOD.replace("| COSGN00C | online | Port |\n", "")
+        self.assertTrue(any("COSGN00C" in e for e in cs.check(INV, text)[0]))
+
+    def test_bad_disposition_fails(self):
+        errors, _ = cs.check(INV, GOOD.replace("| POSTTRAN | Port |", "| POSTTRAN | Maybe |"))
+        self.assertTrue(any("POSTTRAN: disposition 'Maybe'" in e for e in errors))
+
+    def test_duplicate_and_unknown_rows_fail(self):
+        text = GOOD.replace("| POSTTRAN | Port |", "| POSTTRAN | Port |\n| POSTTRAN | Drop |\n| NOSUCHJOB | Drop |")
+        errors, _ = cs.check(INV, text)
+        self.assertIn("POSTTRAN is listed 2 times in the Job table", errors)
+        self.assertIn("Job table lists NOSUCHJOB, which is not in the inventory", errors)
+
+    def test_repository_scope_md_covers_inventory(self):
+        with open(cs.INVENTORY) as f:
+            inv = json.load(f)
+        with open(cs.SCOPE) as f:
+            errors, counts = cs.check(inv, f.read())
+        self.assertEqual(errors, [])
+        self.assertEqual((counts["program"], counts["mapset"], counts["job"]), (31, 17, 38))
+
+
+if __name__ == "__main__":
+    unittest.main()

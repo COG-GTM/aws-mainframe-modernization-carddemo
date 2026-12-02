@@ -1,0 +1,20 @@
+name: scope
+
+on:
+  pull_request:
+    branches: [main, "migrations/**"]
+  push:
+    branches: [main, "migrations/**"]
+
+jobs:
+  scope:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: scope.md covers every inventory item
+        run: python3 scripts/scope/check_scope.py
+      - name: Unit tests
+        run: python3 -m unittest discover -s scripts/scope -p "test_*.py" -v

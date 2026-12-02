@@ -1,0 +1,95 @@
+#!/usr/bin/env python3
+"""Check docs/migration/scope.md against the s1.1 inventory (plan step s1.4).
+
+Every program, BMS mapset, JCL job, proc, VSAM cluster and Assembler routine in
+docs/migration/inventory.json must appear exactly once in the first column of a
+scope.md table that has a Disposition column, with Disposition Port, Replace or Drop.
+"""
+import json
+import os
+import re
+import sys
+
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+INVENTORY = os.path.join(ROOT, "docs", "migration", "inventory.json")
+SCOPE = os.path.join(ROOT, "docs", "migration", "scope.md")
+DISPOSITIONS = {"Port", "Replace", "Drop"}
+
+
+def inventory_items(inv):
+    return {
+        "program": {p["name"] for p in inv["programs"]},
+        "mapset": {m["name"] for m in inv["maps"]},
+        "job": {j["name"] for j in inv["jobs"]},
+        "proc": {p["name"] for p in inv["procs"]},
+        "vsam": {v["dsn"] for v in inv["datasets"]["vsam"]},
+        "assembler": {a["name"] for a in inv["assembler"]},
+    }
+
+
+def cells(line):
+    return [c.strip() for c in line.strip().strip("|").split("|")]
+
+
+def scope_rows(text):
+    """Yield (table_kind, name, disposition) for each row of a table with a Disposition column."""
+    lines = text.splitlines()
+    i = 0
+    while i < len(lines):
+        if lines[i].startswith("|") and i + 1 < len(lines) and re.match(r"^\|\s*-", lines[i + 1]):
+            header = cells(lines[i])
+            i += 2
+            if "Disposition" not in header:
+                continue
+            kind, col = header[0], header.index("Disposition")
+            while i < len(lines) and lines[i].startswith("|"):
+                row = cells(lines[i])
+                yield kind, row[0], row[col] if col < len(row) else ""
+                i += 1
+        else:
+            i += 1
+
+
+def check(inv, text):
+    expected = inventory_items(inv)
+    every = set().union(*expected.values())
+    seen, errors = {}, []
+    for kind, name, disp in scope_rows(text):
+        if name not in every:
+            errors.append(f"{kind} table lists {name}, which is not in the inventory")
+            continue
+        if disp not in DISPOSITIONS:
+            errors.append(f"{name}: disposition {disp!r} is not one of {sorted(DISPOSITIONS)}")
+        seen.setdefault((kind, name), 0)
+        seen[(kind, name)] += 1
+    listed = {}
+    for (kind, name), n in seen.items():
+        listed.setdefault(name, []).append(kind)
+        if n > 1:
+            errors.append(f"{name} is listed {n} times in the {kind} table")
+    table_for = {"program": "Program", "mapset": "Mapset", "job": "Job", "proc": "Proc",
+                 "vsam": "Cluster", "assembler": "Routine"}
+    for cat, names in expected.items():
+        for name in sorted(names):
+            if table_for[cat] not in listed.get(name, []):
+                errors.append(f"{cat} {name} from the inventory is missing from the {table_for[cat]} table")
+    counts = {cat: len(names) for cat, names in expected.items()}
+    return errors, counts
+
+
+def main():
+    with open(INVENTORY) as f:
+        inv = json.load(f)
+    with open(SCOPE) as f:
+        text = f.read()
+    errors, counts = check(inv, text)
+    for e in errors:
+        print(f"ERROR: {e}")
+    if errors:
+        return 1
+    print("scope.md covers the inventory: " + ", ".join(f"{n} {c}" for c, n in counts.items()))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
