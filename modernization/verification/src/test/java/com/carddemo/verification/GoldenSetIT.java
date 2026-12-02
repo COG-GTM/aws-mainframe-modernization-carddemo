@@ -254,10 +254,8 @@ class GoldenSetIT {
      */
     @Test
     void cbimportMatchesCbimportUnderGnuCobol() throws Exception {
+        goldenSet(CBEXPORT);
         Path export = TARGET.resolve("CBEXPORT/reference/EXPFILE");
-        if (!Files.exists(export)) {
-            goldenSet(CBEXPORT);
-        }
         byte[] records = Files.readAllBytes(export);
         assertThat(records.length % 500).isZero();
         byte[] unknown = java.util.Arrays.copyOfRange(records, records.length - 500, records.length);
