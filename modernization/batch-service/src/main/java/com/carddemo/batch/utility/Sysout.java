@@ -34,7 +34,7 @@ public final class Sysout {
     public void display(byte[] bytes) {
         lines.writeBytes(bytes);
         lines.write('\n');
-        log.info("{} SYSOUT: {}", program, new String(bytes, StandardCharsets.ISO_8859_1).stripTrailing());
+        log.debug("{} SYSOUT: {}", program, new String(bytes, StandardCharsets.ISO_8859_1).stripTrailing());
     }
 
     public byte[] bytes() {
@@ -45,7 +45,17 @@ public final class Sysout {
     public void close(StepExecution step) {
         String reference = step.getJobParameters().getString(BatchCommandLine.DD_PREFIX + DD);
         if (reference != null) {
-            JobFiles.write(Path.of(reference), bytes());
+            Path sysout = Path.of(reference).toAbsolutePath().normalize();
+            step.getJobParameters().parameters().forEach(parameter -> {
+                String name = parameter.name();
+                if (name.startsWith(BatchCommandLine.DD_PREFIX) && !name.equals(BatchCommandLine.DD_PREFIX + DD)
+                        && parameter.value() instanceof String other && !other.contains("(")
+                        && Path.of(other).toAbsolutePath().normalize().equals(sysout)) {
+                    throw new IllegalStateException("SYSOUT and " + name.substring(BatchCommandLine.DD_PREFIX.length())
+                            + " name the same dataset " + sysout);
+                }
+            });
+            JobFiles.write(sysout, bytes());
         }
     }
 }
