@@ -55,11 +55,8 @@ public final class CopybookItem {
         for (CopybookItem child : children) {
             child.layout();
             if (child.redefines != null) {
-                CopybookItem target = sibling(child.redefines);
-                if (child.length * child.occurs > target.length * target.occurs) {
-                    throw new IllegalArgumentException(child.name + " is longer than " + target.name);
-                }
-                child.offset = target.offset;
+                // A longer REDEFINES (COMEN02Y's OCCURS 12 over 11 entries) extends the group, as the compiler allows.
+                child.offset = sibling(child.redefines).offset;
             } else {
                 child.offset = cursor;
                 cursor += child.length * child.occurs;

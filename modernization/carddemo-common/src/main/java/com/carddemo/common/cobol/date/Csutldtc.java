@@ -108,7 +108,7 @@ public final class Csutldtc {
     /**
      * After CEEDAYS, A000-MAIN does {@code MOVE WS-DATE-TO-TEST TO WS-DATE}: the 12-byte group (binary
      * Vstring-length 10, i.e. bytes X'000A', then the date) truncated to X(10). The echo after {@code TstDate:} is
-     * therefore those two bytes (as {@code \u0000\n}, their ASCII/GnuCOBOL reading) plus the first 8 date bytes.
+     * therefore those two bytes (as the characters NUL and LF, their ASCII/GnuCOBOL reading) plus the first 8 date bytes.
      */
     private static String message(Feedback feedback, String lsDate, String format) {
         String date = "\u0000\n" + lsDate.substring(0, 8);
