@@ -22,6 +22,7 @@ import java.sql.DriverManager;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -154,6 +155,29 @@ class DataLoaderIT {
             }
             assertThat(users).isEqualTo(clearText.size());
         }
+    }
+
+    @Test
+    void eachStagingOfDalytranIsANewInstanceWithItsLoadTimeAndCodePage() throws Exception {
+        assertThat(load("--source=EBCDIC", "--replace", "--data-dir=" + DATA).exitCode()).isZero();
+        assertThat(load("--source=ASCII", "--dataset=DALYTRAN.PS", "--data-dir=" + DATA).exitCode()).as("day 2")
+                .isZero();
+
+        List<String> stagings = new ArrayList<>();
+        try (Connection c = connect("batch"); Statement s = c.createStatement();
+             ResultSet rs = s.executeQuery("SELECT r.code_page, count(i.record_seq), bool_and(r.loaded_at IS NOT NULL),"
+                     + " bool_and(r.posted_at IS NULL) FROM batch.dalytran_staging r JOIN batch.dalytran_input i"
+                     + " USING (job_instance_id) GROUP BY r.job_instance_id, r.code_page ORDER BY r.job_instance_id")) {
+            while (rs.next()) {
+                stagings.add(rs.getString(1) + " " + rs.getInt(2) + " " + rs.getBoolean(3) + " " + rs.getBoolean(4));
+            }
+        }
+        assertThat(stagings).containsExactly("EBCDIC 300 true true", "ASCII 300 true true");
+        assertThat(rowCounts().get("account.accounts")).as("--dataset loads nothing else").isEqualTo(50);
+
+        assertThat(load("--source=EBCDIC", "--replace", "--data-dir=" + DATA).exitCode()).isZero();
+        assertThat(stagedCount()).as("--replace clears every staging").isEqualTo(300);
+        assertThat(load("--source=ASCII", "--dataset=NOPE", "--data-dir=" + DATA).exitCode()).isEqualTo(16);
     }
 
     @Test
@@ -330,7 +354,7 @@ class DataLoaderIT {
     private static int stagedCount() throws SQLException {
         try (Connection c = connect("batch"); Statement s = c.createStatement();
              ResultSet rs = s.executeQuery("SELECT count(*) FROM batch.dalytran_input i JOIN batch.batch_job_instance j"
-                     + " USING (job_instance_id) WHERE j.job_name = 'POSTTRAN' AND j.job_key = 'data-loader:DALYTRAN.PS'")) {
+                     + " USING (job_instance_id) WHERE j.job_name = 'POSTTRAN' AND j.job_key LIKE 'data-loader:DALYTRAN:%'")) {
             rs.next();
             return rs.getInt(1);
         }

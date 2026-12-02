@@ -8,9 +8,12 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.DriverManager;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.function.Function;
+import java.util.stream.Collectors;
 
 /**
  * {@code java -jar data-loader.jar [--source=EBCDIC|ASCII] [--replace] [--sample-users] ...}: the IDCAMS REPRO load
@@ -43,6 +46,7 @@ public final class DataLoaderCli {
                                       otherwise <SERVICE>_DB_PASSWORD, e.g. ACCOUNT_DB_PASSWORD
               --replace               clear every target table children-first, then load
               --sample-users          also load USRSEC into auth.users (local only: well-known demo passwords)
+              --dataset=NAME[,NAME]   load only these datasets, e.g. DALYTRAN.PS to stage another business day
               --unload=DIR            unload instead (s3.4): write each loaded dataset back to DIR/<EBCDIC|ASCII>/<file>
                                       in --source's layout and compare it byte for byte with the source (g-roundtrip)
               --unload-outputs        with --unload: write the batch output datasets (TRANSACT, ACCTDATA, TCATBALF) instead, canonically
@@ -71,6 +75,7 @@ public final class DataLoaderCli {
         Path golden = null;
         Path reference = null;
         Path actual = null;
+        Set<String> datasets = new LinkedHashSet<>();
         try {
             for (String arg : args) {
                 String value = arg.contains("=") ? arg.substring(arg.indexOf('=') + 1) : null;
@@ -95,6 +100,8 @@ public final class DataLoaderCli {
                     case "--golden" -> golden = Path.of(value);
                     case "--reference" -> reference = Path.of(value);
                     case "--actual" -> actual = Path.of(value);
+                    case "--dataset" -> List.of(value.split(","))
+                            .forEach(n -> datasets.add(n.startsWith(Datasets.E) ? n : Datasets.E + n));
                     case "--help", "-h" -> {
                         out.print(USAGE_TEXT);
                         return OK;
@@ -120,6 +127,15 @@ public final class DataLoaderCli {
             if (unloadDir != null && replace) {
                 throw new IllegalArgumentException("--replace does not apply to --unload");
             }
+            Set<String> known = Datasets.ALL.stream().map(Dataset::name).collect(Collectors.toSet());
+            for (String dataset : datasets) {
+                if (!known.contains(dataset)) {
+                    throw new IllegalArgumentException("unknown dataset " + dataset);
+                }
+            }
+            if (!datasets.isEmpty() && (unloadDir != null || golden != null)) {
+                throw new IllegalArgumentException("--dataset only applies to a load");
+            }
             if (dataDir == null && golden == null) {
                 dataDir = findDataDir(Path.of("").toAbsolutePath());
             }
@@ -142,7 +158,7 @@ public final class DataLoaderCli {
         if (unloadDir != null) {
             return unload(new DataUnloader.Options(dataDir, format, sampleUsers, unloadDir), connections, out, err);
         }
-        DataLoader.Options options = new DataLoader.Options(dataDir, format, replace, sampleUsers);
+        DataLoader.Options options = new DataLoader.Options(dataDir, format, replace, sampleUsers, datasets);
         try {
             List<DatasetReport> reports = new DataLoader(options, connections).run();
             ReconciliationReport.print(reports, format, out);

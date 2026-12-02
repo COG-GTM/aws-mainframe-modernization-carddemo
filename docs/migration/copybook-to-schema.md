@@ -282,6 +282,7 @@ Primary key `(job_instance_id, record_seq)`, FK to the rejected `dalytran_input`
 | `job_instance_id` | `BIGINT` | NOT NULL | Job instance of the rejected input row |
 | `record_seq` | `INTEGER` | NOT NULL | Position of the rejected input record |
 
+
 ## 3. Not migrated here
 
 - TRXFL (COSTM01) and EXPORT.DATA (CVEXPORT) are batch work datasets kept as files/bytes (architecture.md §5.1).
@@ -297,6 +298,7 @@ Primary key `(job_instance_id, record_seq)`, FK to the rejected `dalytran_input`
 |---|---|
 | `account.account_postings` | POSTTRAN account deltas, one per posted TRAN-ID: the idempotency rows of account-service `POST /internal/v1/postings` (s4.3, below) |
 | `transaction.posting_outbox` | POSTTRAN postings, one per TRAN-ID: idempotency rows and TransactionPosted outbox of transaction-service `POST /internal/v1/postings` (s4.3, below) |
+| `batch.dalytran_staging` | One row per data-loader staging of DALYTRAN.PS: staging job instance, `loaded_at`, the `code_page` DALYREJS takes, and the POSTTRAN instance that claimed it with `posted_at` once it completed (s4.3, `V7__batch_dalytran_staging_runs.sql`); emptied by `data-loader --replace` |
 | `batch.gdg_base` | GDG base definitions from DEFGDGB/DEFGDGD/DALYREJS `DEFINE GENERATIONDATAGROUP` (s4.1) |
 | `batch.dataset_generation` | GDG generation catalog (s4.1) |
 | `batch.dataset_generation_use` | GDG (0)/(-n) references resolved per job instance (s4.1) |

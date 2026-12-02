@@ -48,7 +48,7 @@ failed reconciliation read, in which case rerun with `--replace`), 16 usage erro
 | TRANTYPE, TRANCATG, DISCGRP, TCATBALF | `transaction.*` | |
 | DALYTRAN.PS.INIT | `transaction.transactions` | TRANFILE's seed: LOW-VALUES in every field but FILLER (L32), so the table starts empty. |
 | USRSEC | `auth.users` | Password upper-cased and BCrypt-hashed (cost 12), `password_case_folded = true`; clear text is never stored. |
-| DALYTRAN.PS | `batch.dalytran_input` | POSTTRAN input: raw 350 bytes plus typed columns, under the job instance `POSTTRAN` / `data-loader:DALYTRAN.PS` that POSTTRAN reads. Non-numeric numeric fields stage as NULL. |
+| DALYTRAN.PS | `batch.dalytran_input` | POSTTRAN input: raw 350 bytes plus typed columns, each staging under its own job instance (`POSTTRAN` / `data-loader:DALYTRAN:<id>`), recorded in `batch.dalytran_staging` with its load time and code page. `--dataset=DALYTRAN.PS` without `--replace` stages another business day next to the earlier ones; POSTTRAN posts the latest one it has not completed (or `--param=DALYTRAN-INSTANCE=<id>`); `--replace` clears every staging. Non-numeric numeric fields stage as NULL. |
 | EXPORT.DATA.PS | `batch.work_dataset_record` | CBEXPORT output kept as raw records in work dataset `EXPORT.DATA`; `EXP-CARD-CVV-CD` is zeroed. |
 
 ## Load and reconciliation

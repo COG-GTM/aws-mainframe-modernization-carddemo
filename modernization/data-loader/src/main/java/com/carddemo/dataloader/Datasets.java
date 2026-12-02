@@ -35,7 +35,7 @@ import java.util.Map;
 @CobolSource(program = "CBEXPORT")
 public final class Datasets {
 
-    private static final String E = "AWS.M2.CARDDEMO.";
+    static final String E = "AWS.M2.CARDDEMO.";
 
     public static final Table ACCOUNTS = new Table("account", "accounts", List.of(
             key("acct_id", "ACCT-ID", NUMBER),

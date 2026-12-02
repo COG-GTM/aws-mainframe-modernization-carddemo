@@ -87,9 +87,10 @@ public final class DataLoader {
     static final String VIEW_FIELD = "EXPORT-REC-TYPE";
     private static final java.util.regex.Pattern QUOTED = java.util.regex.Pattern.compile("(?s)'.*'");
     static final String STAGING_TABLE = "batch.dalytran_input";
-    /** The job instance the staged DALYTRAN rows belong to; POSTTRAN (s4.3) reads them by this name and key. */
+    /** Each staging of DALYTRAN is a job instance of this name with key prefix + id; POSTTRAN (s4.3) reads them. */
     static final String STAGING_JOB_NAME = "POSTTRAN";
-    static final String STAGING_JOB_KEY = "data-loader:DALYTRAN.PS";
+    static final String STAGING_JOB_KEY = "data-loader:DALYTRAN:";
+    static final String STAGING_RUNS_TABLE = "batch.dalytran_staging";
     private static final List<String> STAGING_TEXT = List.of("DALYTRAN-ID", "DALYTRAN-TYPE-CD", "DALYTRAN-SOURCE",
             "DALYTRAN-DESC", "DALYTRAN-MERCHANT-NAME", "DALYTRAN-MERCHANT-CITY", "DALYTRAN-MERCHANT-ZIP",
             "DALYTRAN-CARD-NUM");
@@ -110,7 +111,12 @@ public final class DataLoader {
      * @param sampleUsers load USRSEC (local-only: the sample users have well-known passwords)
      */
     @NoCobolSource(reason = "loader options")
-    public record Options(Path dataDir, SourceFormat format, boolean replace, boolean sampleUsers) {
+    /** {@code datasets}: names to load ({@code --dataset}); empty loads every dataset with a file. */
+    public record Options(Path dataDir, SourceFormat format, boolean replace, boolean sampleUsers,
+                          Set<String> datasets) {
+        public Options(Path dataDir, SourceFormat format, boolean replace, boolean sampleUsers) {
+            this(dataDir, format, replace, sampleUsers, Set.of());
+        }
     }
 
     /** One decoded dataset ready to write. */
@@ -120,6 +126,8 @@ public final class DataLoader {
     }
 
     private final Options options;
+    /** The staging job instance this run created (DALYTRAN.PS), read back by the reconciliation. */
+    private long stagingInstance;
     private final Connections connections;
     private final PasswordHasher hasher;
     private final Map<String, RecordLayout> layouts = new TreeMap<>();
@@ -163,6 +171,7 @@ public final class DataLoader {
         return Datasets.ALL.stream()
                 .filter(d -> d.file(options.format()) != null)
                 .filter(d -> d.table() != Datasets.USERS || options.sampleUsers())
+                .filter(d -> options.datasets().isEmpty() || options.datasets().contains(d.name()))
                 .toList();
     }
 
@@ -356,8 +365,8 @@ public final class DataLoader {
                 throw rejected(dataset, i + 1, e);
             }
         }
-        String note = "raw " + options.format() + " records + typed columns, job instance " + STAGING_JOB_NAME + "/"
-                + STAGING_JOB_KEY + " (POSTTRAN input, s4.3)";
+        String note = "raw " + options.format() + " records + typed columns, new job instance " + STAGING_JOB_NAME + "/"
+                + STAGING_JOB_KEY + "<id> (POSTTRAN input, s4.3)";
         return new Prepared(dataset, file, records, rows, new Summary(records.size(), keys, totals, digest(records)), note,
                 List.of());
     }
@@ -604,47 +613,50 @@ public final class DataLoader {
         }
     }
 
-    /** Deleting the staged input also deletes its {@code batch.dalytran_rejects} rows (FK ON DELETE CASCADE). */
+    /**
+     * {@code --replace} clears every staging of DALYTRAN, its {@code batch.dalytran_rejects} rows included (FK ON DELETE
+     * CASCADE); without it the load stages a new instance next to the earlier ones (the next business day).
+     */
     private void clearOrCheckStaging(Connection connection) throws SQLException {
-        long job = stagingJob(connection);
         if (options.replace()) {
-            try (PreparedStatement delete = connection.prepareStatement(
-                    "DELETE FROM " + STAGING_TABLE + " WHERE job_instance_id = ?")) {
-                delete.setLong(1, job);
-                delete.executeUpdate();
+            try (PreparedStatement input = connection.prepareStatement("DELETE FROM " + STAGING_TABLE);
+                 PreparedStatement runs = connection.prepareStatement("DELETE FROM " + STAGING_RUNS_TABLE)) {
+                input.executeUpdate();
+                runs.executeUpdate();
             }
-        } else if (count(connection, "SELECT count(*) FROM " + STAGING_TABLE + " WHERE job_instance_id = "
-                + job, null) > 0) {
-            throw notEmpty(STAGING_TABLE + " job instance " + job);
         }
     }
 
-    /** Finds or creates the POSTTRAN job instance that owns the staged DALYTRAN rows. */
-    static long stagingJob(Connection connection) throws SQLException {
-        String find = "SELECT job_instance_id FROM batch.batch_job_instance WHERE job_name = ? AND job_key = ?";
-        try (PreparedStatement select = connection.prepareStatement(find)) {
-            select.setString(1, STAGING_JOB_NAME);
-            select.setString(2, STAGING_JOB_KEY);
-            try (ResultSet rs = select.executeQuery()) {
-                if (rs.next()) {
-                    return rs.getLong(1);
-                }
-            }
+    /**
+     * A new POSTTRAN job instance for this staging of DALYTRAN.PS, recorded in {@code batch.dalytran_staging} with its
+     * load time and code page, so each business day is staged next to the earlier ones.
+     */
+    static long newStagingJob(Connection connection, SourceFormat format) throws SQLException {
+        long job;
+        try (PreparedStatement next = connection.prepareStatement("SELECT nextval('batch.batch_job_instance_seq')");
+             ResultSet rs = next.executeQuery()) {
+            rs.next();
+            job = rs.getLong(1);
         }
         try (PreparedStatement insert = connection.prepareStatement("INSERT INTO batch.batch_job_instance "
-                + "(job_instance_id, version, job_name, job_key) VALUES (nextval('batch.batch_job_instance_seq'), 0, ?, ?) "
-                + "RETURNING job_instance_id")) {
-            insert.setString(1, STAGING_JOB_NAME);
-            insert.setString(2, STAGING_JOB_KEY);
-            try (ResultSet rs = insert.executeQuery()) {
-                rs.next();
-                return rs.getLong(1);
-            }
+                + "(job_instance_id, version, job_name, job_key) VALUES (?, 0, ?, ?)")) {
+            insert.setLong(1, job);
+            insert.setString(2, STAGING_JOB_NAME);
+            insert.setString(3, STAGING_JOB_KEY + job);
+            insert.executeUpdate();
         }
+        try (PreparedStatement insert = connection.prepareStatement(
+                "INSERT INTO " + STAGING_RUNS_TABLE + " (job_instance_id, code_page) VALUES (?, ?)")) {
+            insert.setLong(1, job);
+            insert.setString(2, format.name());
+            insert.executeUpdate();
+        }
+        return job;
     }
 
-    private static void insertStaging(Connection connection, Prepared p) throws SQLException {
-        long job = stagingJob(connection);
+    private void insertStaging(Connection connection, Prepared p) throws SQLException {
+        long job = newStagingJob(connection, options.format());
+        stagingInstance = job;
         try (PreparedStatement insert = connection.prepareStatement("INSERT INTO " + STAGING_TABLE
                 + " (job_instance_id, record_seq, raw_record, dalytran_id, type_cd, cat_cd, source, description, amt,"
                 + " merchant_id, merchant_name, merchant_city, merchant_zip, card_num, orig_ts, proc_ts)"
@@ -732,7 +744,7 @@ public final class DataLoader {
         if (dataset.kind() == Kind.STAGING) {
             try (Connection connection = connections.open("batch")) {
                 return new DatasetReport(dataset.name(), p.file(), STAGING_TABLE, dataset.kind(), p.source(),
-                        readStaging(connection), 0, p.note());
+                        readStaging(connection, stagingInstance), 0, p.note());
             }
         }
         Table table = dataset.table();
@@ -797,8 +809,7 @@ public final class DataLoader {
     }
 
     /** Reads the staged rows back with SQL: count, (record_seq, DALYTRAN-ID) keys, sum(amt) and the raw bytes. */
-    private static Summary readStaging(Connection connection) throws SQLException {
-        long job = stagingJob(connection);
+    private static Summary readStaging(Connection connection, long job) throws SQLException {
         Set<String> keys = new LinkedHashSet<>();
         List<byte[]> records = new ArrayList<>();
         BigDecimal amt = BigDecimal.ZERO.setScale(2);

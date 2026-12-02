@@ -63,7 +63,7 @@ class DalytranStagingSchemaIT {
     @Test
     void flywayAppliesBatchMigrationsInOrder() {
         assertThat(jdbc.queryForList("SELECT version FROM flyway_schema_history WHERE success ORDER BY installed_rank",
-                String.class)).containsExactly("1", "2", "4", "5", "6");
+                String.class)).containsExactly("1", "2", "4", "5", "6", "7");
     }
 
     @Test

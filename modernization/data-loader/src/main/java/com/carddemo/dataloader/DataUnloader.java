@@ -391,13 +391,11 @@ public final class DataUnloader {
         return records;
     }
 
-    /** DALYTRAN as staged for the POSTTRAN job instance, in input order; none staged writes an empty file. */
+    /** DALYTRAN as last staged, in input order; none staged writes an empty file. */
     @CobolSource(program = "CBTRN02C", paragraph = "1000-DALYTRAN-GET-NEXT")
     private static List<byte[]> stagingRecords(Connection connection, List<String> keys) throws SQLException {
-        try (PreparedStatement find = connection.prepareStatement(
-                "SELECT job_instance_id FROM batch.batch_job_instance WHERE job_name = ? AND job_key = ?")) {
-            find.setString(1, DataLoader.STAGING_JOB_NAME);
-            find.setString(2, DataLoader.STAGING_JOB_KEY);
+        try (PreparedStatement find = connection.prepareStatement("SELECT job_instance_id FROM "
+                + DataLoader.STAGING_RUNS_TABLE + " ORDER BY loaded_at DESC, job_instance_id DESC LIMIT 1")) {
             try (ResultSet rs = find.executeQuery()) {
                 if (!rs.next()) {
                     return List.of();
