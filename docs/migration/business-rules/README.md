@@ -22,7 +22,7 @@ Citation format: `Lnnn` or `Lnnn-mmm` is a line range of the program's own sourc
 | [CBSTM03A](CBSTM03A.md) | batch | `app/cbl/CBSTM03A.CBL` | 924 | 26 | 33 | 99 | 7 | incomplete |
 | [CBSTM03B](CBSTM03B.md) | batch | `app/cbl/CBSTM03B.CBL` | 230 | 14 | 0 | 12 | 0 | incomplete |
 | [CBTRN01C](CBTRN01C.md) | batch | `app/cbl/CBTRN01C.cbl` | 494 | 18 | 28 | 15 | 6 | incomplete |
-| [CBTRN02C](CBTRN02C.md) | batch | `app/cbl/CBTRN02C.cbl` | 731 | 27 | 31 | 21 | 8 | incomplete |
+| [CBTRN02C](CBTRN02C.md) | batch | `app/cbl/CBTRN02C.cbl` | 731 | 27 | 31 | 21 | 8 | curated |
 | [CBTRN03C](CBTRN03C.md) | batch | `app/cbl/CBTRN03C.cbl` | 649 | 27 | 27 | 18 | 18 | incomplete |
 | [COACTUPC](COACTUPC.md) | online (CICS) | `app/cbl/COACTUPC.cbl` | 4236 | 85 | 78 | 7 | 5 | incomplete |
 | [COACTVWC](COACTVWC.md) | online (CICS) | `app/cbl/COACTVWC.cbl` | 941 | 35 | 31 | 3 | 0 | incomplete |

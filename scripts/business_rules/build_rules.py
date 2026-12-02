@@ -81,6 +81,8 @@ def check_curated(prog, curated):
     if CURATED_HEADING not in curated or "_Not written yet._" in curated:
         return [f"{prog.name}: curated business rules missing"]
     paras = {p: (s, e) for p, s, e in prog.paragraphs}
+    if prog.paragraphs and prog.paragraphs[0][0].startswith("("):
+        paras["(entry)"] = paras[prog.paragraphs[0][0]]
     for p in paras:
         if p.endswith("EXIT") or p.startswith("("):
             continue
@@ -103,7 +105,8 @@ def check_curated(prog, curated):
     for head, cells in tables(curated):
         low = [h.lower() for h in head]
         if low and low[0] == "paragraph" and cells and cells[0]:
-            names = [n for n in re.findall(r"[A-Z0-9][\w-]*", cells[0].replace("`", "")) if n in paras]
+            first = cells[0].replace("`", "")
+            names = [n for n in re.findall(r"\(entry\)|[A-Z0-9][\w-]*", first) if n in paras]
             if not names:
                 errs.append(f"{prog.name}: table row names no paragraph of the program: {cells[0]}")
                 continue

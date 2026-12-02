@@ -1,8 +1,67 @@
 # CBTRN02C business rules
 
+Daily transaction posting (job `POSTTRAN`, `app/jcl/POSTTRAN.jcl`). Reads every DALYTRAN record, validates it
+against the card cross-reference and the account, posts accepted records to TCATBAL, ACCTFILE and TRANSACT, and
+writes rejected records to DALYREJS.
+
 ## Business rules
 
-_Not written yet._
+### Flow
+
+| Paragraph | Rule | Source |
+|---|---|---|
+| (entry) 0000-DALYTRAN-OPEN, 0100-TRANFILE-OPEN, 0200-XREFFILE-OPEN, 0300-DALYREJS-OPEN, 0400-ACCTFILE-OPEN, 0500-TCATBALF-OPEN | Opens DALYTRAN INPUT, TRANSACT OUTPUT, XREF INPUT, DALYREJS OUTPUT, ACCTFILE I-O, TCATBAL I-O. Any status other than `00` displays `ERROR OPENING ...`, the file status, and abends. TRANSACT is opened OUTPUT, so the run writes a new TRANSACT file. | L195-200, L236-343 |
+| 1000-DALYTRAN-GET-NEXT | Sequential read. Status `00` = record (the whole record is DISPLAYed to SYSOUT, L349); `10` = end of file; anything else displays `ERROR READING DALYTRAN FILE` and abends. | L345-369 |
+| (entry) | Main loop: per record add 1 to WS-TRANSACTION-COUNT, reset the reason to 0 / spaces, validate, then post (reason 0) or add 1 to WS-REJECT-COUNT and write a reject. Records are processed in file order, one at a time. | L202-219 |
+| (entry) | End: closes all six files, displays `TRANSACTIONS PROCESSED :` and `TRANSACTIONS REJECTED  :` with the 9-digit counts, sets **RETURN-CODE 4 when at least one record was rejected**, otherwise RC stays 0. | L221-234 |
+
+### Validation (reject codes)
+
+| Paragraph | Check | Code | Message | Source |
+|---|---|---|---|---|
+| 1500-VALIDATE-TRAN | Runs the xref lookup; the account lookup runs only if the xref lookup passed. | - | - | L370-378 |
+| 1500-A-LOOKUP-XREF | Random READ of XREF by `DALYTRAN-CARD-NUM` (key FD-XREF-CARD-NUM). INVALID KEY rejects. | 100 | `INVALID CARD NUMBER FOUND` | L382-391 |
+| 1500-B-LOOKUP-ACCT | Random READ of ACCTFILE by `XREF-ACCT-ID`. INVALID KEY rejects. | 101 | `ACCOUNT RECORD NOT FOUND` | L394-399 |
+| 1500-B-LOOKUP-ACCT | Over-limit: `WS-TEMP-BAL = ACCT-CURR-CYC-CREDIT - ACCT-CURR-CYC-DEBIT + DALYTRAN-AMT` (WS-TEMP-BAL `S9(09)V99`, L187; operands `S9(10)V99`). Rejected unless `ACCT-CREDIT-LIMIT >= WS-TEMP-BAL`. The test uses the cycle credit/debit totals, not ACCT-CURR-BAL. | 102 | `OVERLIMIT TRANSACTION` | L403-413 |
+| 1500-B-LOOKUP-ACCT | Expiry: rejected unless `ACCT-EXPIRAION-DATE >= DALYTRAN-ORIG-TS (1:10)`, an alphanumeric compare of `X(10)` `YYYY-MM-DD` strings. | 103 | `TRANSACTION RECEIVED AFTER ACCT EXPIRATION` | L414-420 |
+
+- Both checks in 1500-B-LOOKUP-ACCT always run; if both fail, code 103 and its text overwrite 102 (L410-419). Only one reason is written per record.
+- **Assumption:** WS-TEMP-BAL has 9 integer digits while its operands have 10, so a result of 1e9 or more loses its high-order digit before the compare (no ON SIZE ERROR, L403). This is the COBOL truncation rule; no sample record reaches it.
+
+### Posting
+
+| Paragraph | Rule | Source |
+|---|---|---|
+| 2000-POST-TRANSACTION | Builds TRAN-RECORD field by field from DALYTRAN (id, type, category, source, description, amount, merchant id/name/city/zip, card, original timestamp). TRAN-PROC-TS = current timestamp. Then updates TCATBAL, then the account, then writes TRANSACT, in that order. | L424-444 |
+| Z-GET-DB2-FORMAT-TIMESTAMP | TRAN-PROC-TS is `FUNCTION CURRENT-DATE` reformatted as `YYYY-MM-DD-HH.MM.SS.hh0000` (26 chars, hundredths then `0000`). | L692-705 |
+| 2700-UPDATE-TCATBAL | Key = XREF-ACCT-ID + DALYTRAN-TYPE-CD + DALYTRAN-CAT-CD. Random READ; INVALID KEY (status `23`) displays `TCATBAL record not found for key : ` and the key and sets create mode. Status other than `00`/`23` abends with `ERROR READING TRANSACTION BALANCE FILE`. | L467-501 |
+| 2700-A-CREATE-TCATBAL-REC | New record: INITIALIZE (balance 0), set the key, `ADD DALYTRAN-AMT TO TRAN-CAT-BAL` (`S9(09)V99`), WRITE. Status not `00` abends. | L503-524 |
+| 2700-B-UPDATE-TCATBAL-REC | Existing record: `ADD DALYTRAN-AMT TO TRAN-CAT-BAL`, REWRITE. Status not `00` abends. No READ ... UPDATE is needed: the file is opened I-O with random access (batch has no record locking). | L526-542 |
+| 2800-UPDATE-ACCOUNT-REC | `ADD DALYTRAN-AMT TO ACCT-CURR-BAL`; if amount `>= 0` add it to ACCT-CURR-CYC-CREDIT, otherwise to ACCT-CURR-CYC-DEBIT (so debits accumulate as negative numbers). REWRITE from ACCOUNT-RECORD. | L545-559 |
+| 2800-UPDATE-ACCOUNT-REC | REWRITE INVALID KEY only sets reason 109 / `ACCOUNT RECORD NOT FOUND`; the record is **not** counted as a reject, no reject is written and processing continues to 2900 (the reason is reset for the next record at L208). | L554-559 |
+| 2900-WRITE-TRANSACTION-FILE | WRITE TRAN-RECORD to TRANSACT (key TRAN-ID). Any status other than `00` (including a duplicate key) displays `ERROR WRITING TO TRANSACTION FILE` and abends. | L562-579 |
+
+### Rejects
+
+| Paragraph | Rule | Source |
+|---|---|---|
+| 2500-WRITE-REJECT-REC | Reject record = the original 350-byte DALYTRAN record + an 80-byte trailer: reason `9(04)` (zero-padded, e.g. `0102`) and description `X(76)`. Write failure abends with `ERROR WRITING TO REJECTS FILE`. | L446-465, L177-182 |
+
+### Arithmetic
+
+- All money is DISPLAY `S9(n)V99`; there is no ROUNDED and no ON SIZE ERROR in the program. ADD into TRAN-CAT-BAL (`S9(09)V99`, `app/cpy/CVTRA01Y.cpy:9`) and into the account fields (`S9(10)V99`, `app/cpy/CVACT01Y.cpy:7-14`) keep two decimals exactly; an overflow drops high-order digits silently.
+- Counters WS-TRANSACTION-COUNT / WS-REJECT-COUNT are `9(09)` (L206, L214).
+
+### Abend and return code
+
+| Paragraph | Rule | Source |
+|---|---|---|
+| 9999-ABEND-PROGRAM | Displays `ABENDING PROGRAM`, then `CALL 'CEE3ABD' USING ABCODE TIMING` with ABCODE 999, TIMING 0: an immediate user abend U999, no further records processed and no files closed. | L707-711 |
+| 9910-DISPLAY-IO-STATUS | Displays `FILE STATUS IS: NNNN` with the status; a non-numeric status or one starting `9` is shown as `9` + the binary second byte (VSAM extended status). | L714-727 |
+| 9000-DALYTRAN-CLOSE, 9100-TRANFILE-CLOSE, 9200-XREFFILE-CLOSE, 9300-DALYREJS-CLOSE, 9400-ACCTFILE-CLOSE, 9500-TCATBALF-CLOSE | CLOSE each file; status other than `00` displays `ERROR CLOSING ...` and abends. | L582-690 |
+
+- RC 0 = all posted; RC 4 = at least one reject (POSTTRAN continues); U999 abend = I/O error. The reject count, not the abend, drives RC 4.
+- **Assumption:** because posting is record by record with no commit point, an abend mid-file leaves the earlier records posted in TCATBAL/ACCTFILE (a rerun on z/OS restores the VSAM files first). The port must decide restart behaviour explicitly (see prior-work-lessons L21, L23).
 
 <!-- BEGIN GENERATED SOURCE FACTS: do not edit below this line -->
 
