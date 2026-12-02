@@ -31,7 +31,7 @@ Card number comes from the account-id alternate index CXACAIX (`CXACAIX `, L42).
 | ENDBR-TRANSACT-FILE | ENDBR. | - | L501-508 |
 | WRITE-TRANSACT-FILE | `EXEC CICS WRITE DATASET('TRANSACT') RIDFLD(TRAN-ID)`. NORMAL: fields cleared, green `Payment successful. ` + ` Your Transaction ID is ` + id + `.`. | ` Your Transaction ID is ` | L510-532 |
 | WRITE-TRANSACT-FILE | DUPKEY/DUPREC / other: | `Tran ID already exist...` / `Unable to Add Bill pay Transaction...` | L533-547 |
-| WRITE-TRANSACT-FILE | **Source defect:** after a failed WRITE the paragraph only sends the error screen (SEND-BILLPAY-SCREEN has no RETURN, L289-301) and returns. PROCESS-ENTER-KEY then still computes ACCT-CURR-BAL = 0.00 and runs UPDATE-ACCTDAT-FILE (L234-235). If that REWRITE succeeds, the stored balance is 0.00 with no transaction written; if it fails, the REWRITE error is sent as well. Keep this for parity. | - | L533-547 |
+| WRITE-TRANSACT-FILE | **Source defect:** after a failed WRITE the paragraph only sends the error screen (SEND-BILLPAY-SCREEN has no RETURN, L289-301) and returns. PROCESS-ENTER-KEY then still computes ACCT-CURR-BAL = 0.00 and runs UPDATE-ACCTDAT-FILE (L234-235). If that REWRITE succeeds, the stored balance is 0.00 with no transaction written; if it fails, the REWRITE error is sent as well. This is the source behaviour; the port departs from it (see the s5.4 port decision below). | - | L533-547 |
 | CLEAR-CURRENT-SCREEN | Clear and resend. | - | L552-555 |
 | INITIALIZE-ALL-FIELDS | Account id, balance, confirm and message to spaces. | - | L560-566 |
 
@@ -40,7 +40,7 @@ Card number comes from the account-id alternate index CXACAIX (`CXACAIX `, L42).
 ## Residual risks (keep for parity)
 
 - **Truncation:** TRAN-AMT is `S9(09)V99`; a balance of 1,000,000,000.00 or more loses its high-order digit in the MOVE (L224), and the COMPUTE (L234) then leaves that amount on the account. No ON SIZE ERROR.
-- TRANSACT WRITE happens before the account REWRITE (L233-235); if the REWRITE fails, the payment transaction stays written (no SYNCPOINT ROLLBACK).
+- TRANSACT WRITE happens before the account REWRITE (L233-235); if the REWRITE fails, the payment transaction stays written (no SYNCPOINT ROLLBACK). Source behaviour only: under the s5.4 single DB transaction the port rolls the payment back too.
 - READPREV ENDFILE moves ZEROS to TRAN-ID (L487-488), which gives id 1 (L216-217). STARTBR NOTFND sends `Transaction ID NOT found...`, but SEND-BILLPAY-SCREEN has no RETURN, so processing continues (L441-467).
 - **Assumption:** on an empty cluster, STARTBR at HIGH-VALUES may return NOTFND. READPREV and ENDBR still run after that (L214-215), and ENDBR has no RESP (L501-508), so the failed browse may abend the task before an id is allocated. Confirm on CICS, or seed TRANSACT, before relying on id 1.
 

@@ -121,7 +121,7 @@ Edit paragraphs:
 | 9600-WRITE-PROCESSING | `READ FILE(CUSTDAT) UPDATE` by CDEMO-CUST-ID; not NORMAL: | `Could not lock customer record for update` | L3919-3939 |
 | 9700-CHECK-CHANGE-IN-REC | Both records compared with the fetched values (group id lower-cased, customer text upper-cased, DOB `YYYY-MM-DD` slices vs the `YYYYMMDD` copy). Any difference: values refreshed, no rewrite; locks held until the task ends. | `Record changed by some one else. Please review` | L4109-4192, L3947-3950 |
 | 9600-WRITE-PROCESSING | ACCT-UPDATE-RECORD built from the new values; dates `YYYY-MM-DD` by STRING. `REWRITE FILE(ACCTDAT)`; not NORMAL: message, exit (nothing written). | `Update of record failed` | L3956-4083 |
-| 9600-WRITE-PROCESSING | CUST-UPDATE-RECORD: phones rebuilt as `(AAA)BBB-CCCC`, DOB `YYYY-MM-DD`. `REWRITE FILE(CUSTDAT)`; not NORMAL: message and `EXEC CICS SYNCPOINT ROLLBACK`, which also backs out the account rewrite. | `Update of record failed` | L4007-4103 |
+| 9600-WRITE-PROCESSING | CUST-UPDATE-RECORD: phones rebuilt as `(AAA)BBB-CCCC`, DOB `YYYY-MM-DD`. `REWRITE FILE(CUSTDAT)`; not NORMAL: message and `EXEC CICS SYNCPOINT ROLLBACK`. ACCTDAT and CUSTDAT are defined `RECOVERY(NONE)` (`app/csd/CARDDEMO.CSD:1-9`, `app/csd/CARDDEMO.CSD:50-59`), so the rollback does not undo the account REWRITE: the account change stays. | `Update of record failed` | L4007-4103 |
 
 - **Source defect (prior-work-lessons L31):** ACCT-UPDATE-RECORD (L418-433) has no ACCT-ADDR-ZIP, unlike `app/cpy/CVACT01Y.cpy:15-16`, so the new group id is written into the zip bytes and the real group-id bytes become spaces. Reported, not reproduced.
 - Two-record unit of work: both rewrites commit together at task end (prior-work-lessons L17).
