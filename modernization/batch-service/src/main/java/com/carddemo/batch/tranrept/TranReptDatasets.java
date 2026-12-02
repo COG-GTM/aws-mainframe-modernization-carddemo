@@ -73,16 +73,6 @@ public final class TranReptDatasets {
         }
     }
 
-    /** {@code IEFBR14} with {@code DISP=(MOD,DELETE)}: the previous output is gone before the steps that rebuild it. */
-    public void delete(StepExecution step, String dd, String defaultReference) {
-        Path path = resolver.resolve(step, dd, defaultReference);
-        try {
-            Files.deleteIfExists(path);
-        } catch (IOException e) {
-            throw new UncheckedIOException("delete " + path, e);
-        }
-    }
-
     /** REPROC ({@code IDCAMS REPRO}) run as a chunk step: an empty input ends RC 4, like {@code Idcams.repro}. */
     public static StepExecutionListener reproReturnCode() {
         return new StepExecutionListener() {
