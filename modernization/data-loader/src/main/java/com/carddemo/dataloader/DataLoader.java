@@ -743,7 +743,7 @@ public final class DataLoader {
     }
 
     private String copybook(String name) {
-        Path cpy = options.dataDir().resolveSibling("cpy");
+        Path cpy = options.dataDir().toAbsolutePath().normalize().resolveSibling("cpy");
         for (String candidate : List.of(name + ".cpy", name + ".CPY")) {
             Path path = cpy.resolve(candidate);
             if (Files.isRegularFile(path)) {
