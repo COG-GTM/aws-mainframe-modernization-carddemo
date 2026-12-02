@@ -310,6 +310,7 @@ Rules T, N, M and D load blank, zero and LOW-VALUES fields as NULL or 0, and FIL
 `SPACES`, `LOW-VALUES`, `ZEROS`, `=<text>` / `X<hex>` for any other content, per dataset (`record_key = '*'`, the
 commonest form) with per-record overrides, plus the ASCII line length and terminator and TRANFILE's placeholder count.
 The unloader ([`DataUnloader`](../../modernization/data-loader/README.md#unload-and-g-roundtrip)) writes the columns
-through RecordCodec, then these forms. A field whose stored value cannot give its bytes back and has no form (a
-non-zero number in another sign or zone form) stops the load. The only fields that do not round-trip are listed in
+through RecordCodec, then these forms. Other bytes that decode to the stored value (e.g. a non-zero zoned amount
+without an overpunch) are kept as a form; a field whose bytes would not load back as the stored value stops the
+load. The only fields that do not round-trip are listed in
 [`reviewed-byte-exceptions.tsv`](../../modernization/data-loader/src/main/resources/com/carddemo/dataloader/reviewed-byte-exceptions.tsv).
