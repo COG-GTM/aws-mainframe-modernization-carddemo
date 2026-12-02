@@ -26,7 +26,10 @@ class CopybookParserTest {
                 Map.entry("COADM02Y/CARDDEMO-ADMIN-MENU-OPTIONS", 2 + 9 * 45));
         lengths.forEach((name, length) -> {
             String[] parts = name.split("/");
-            assertThat(Copybooks.record(parts[0], parts[1]).length()).as(name).isEqualTo(length);
+            RecordLayout layout = Copybooks.record(parts[0], parts[1]);
+            assertThat(layout.length()).as(name).isEqualTo(length);
+            assertThat(layout.fields().stream().mapToInt(FieldLayout::length).sum()).as(name + " base view covers every byte")
+                    .isEqualTo(length);
         });
     }
 

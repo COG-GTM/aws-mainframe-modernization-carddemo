@@ -1,5 +1,6 @@
 package com.carddemo.common.cobol.record;
 
+import com.carddemo.common.cobol.Picture;
 import com.carddemo.common.traceability.NoCobolSource;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -106,6 +107,18 @@ public final class RecordLayout {
                 String sub = child.occurs() == 1 ? subscripts : append(subscripts, i + 1);
                 int childBase = groupBase + i * child.length();
                 flatten(child, childBase, sub, view, out);
+            }
+            String target = child.redefines() == null ? child.name() : child.redefines();
+            int extent = item.children().stream()
+                    .filter(c -> c.name().equals(target) || target.equals(c.redefines()))
+                    .mapToInt(c -> c.length() * c.occurs()).max().orElse(0);
+            int used = child.length() * child.occurs();
+            if (used < extent) {
+                // Bytes a longer REDEFINES member covers but the active one does not: kept as text so they round-trip.
+                int offset = groupBase + child.offset() + used;
+                String key = "FILLER@" + offset;
+                out.put(key, new FieldLayout(key, "FILLER", offset, extent - used,
+                        Picture.parse("X(" + (extent - used) + ")"), Usage.DISPLAY));
             }
         }
     }
