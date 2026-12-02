@@ -37,6 +37,7 @@ class DalytranStagingSchemaIT {
 
     @AfterEach
     void clear() {
+        jdbc.update("DELETE FROM dalytran_rejects WHERE job_instance_id = ?", JOB);
         jdbc.update("DELETE FROM dalytran_input WHERE job_instance_id = ?", JOB);
         jdbc.update("DELETE FROM batch_job_instance WHERE job_instance_id = ?", JOB);
     }
@@ -79,6 +80,21 @@ class DalytranStagingSchemaIT {
                 + " FROM dalytran_rejects WHERE job_instance_id = ? AND record_seq = 7", String.class, JOB);
         assertThat(rejectRecord).hasSize(430).startsWith(records("dailytran.txt").get(6))
                 .endsWith("0100INVALID CARD NUMBER FOUND" + " ".repeat(51));
+    }
+
+    @Test
+    void undecodableNumericsStageAsNullAndCanStillBeRejected() {
+        String bad = records("dailytran.txt").get(0);
+        bad = bad.substring(0, 18) + "AB12" + bad.substring(22, 132) + "XXXXXXXXXXX" + "NOTNUMBER" + bad.substring(152);
+        jdbc.update("INSERT INTO dalytran_input (job_instance_id, record_seq, raw_record, dalytran_id, cat_cd, amt,"
+                + " merchant_id, card_num, orig_ts, proc_ts) VALUES (?, 9999, ?, ?, NULL, NULL, NULL, ?, ?, ?)",
+                JOB, bad.getBytes(StandardCharsets.US_ASCII), text(bad, 0, 16), text(bad, 262, 16),
+                bad.substring(278, 304), bad.substring(304, 330));
+        jdbc.update("INSERT INTO dalytran_rejects (job_instance_id, record_seq, reject_tran_data, fail_reason,"
+                + " fail_reason_desc) SELECT job_instance_id, record_seq, raw_record, 100, 'INVALID CARD NUMBER FOUND'"
+                + " FROM dalytran_input WHERE job_instance_id = ? AND record_seq = 9999", JOB);
+        assertThat(jdbc.queryForObject("SELECT convert_from(reject_tran_data, 'SQL_ASCII') FROM dalytran_rejects"
+                + " WHERE job_instance_id = ? AND record_seq = 9999", String.class, JOB)).isEqualTo(bad);
     }
 
     @Test
