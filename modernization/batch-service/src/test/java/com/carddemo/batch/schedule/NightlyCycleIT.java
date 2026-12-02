@@ -412,7 +412,7 @@ class NightlyCycleIT {
         // the scheduler holds the next cycle until this one is rerun
         BatchRunResult next = cycle(stage());
         assertThat(next.execution()).isNull();
-        assertThat(next.notRunReason()).contains("failed: rerun it before a new cycle");
+        assertThat(next.notRunReason()).contains("ended FAILED: rerun it (or abandon it) before a new cycle");
 
         services.failOnInterestCall = 0;
         BatchRunResult rerun = cycle(staging);
@@ -477,6 +477,29 @@ class NightlyCycleIT {
         assertThat(repository.getLastJobExecution(repository.getJobInstance(resubmitted)).getJobParameters()
                 .getString(ChainedJobStep.ATTEMPT)).isEqualTo("2");
         assertThat(outcome(cycle)).isEqualTo(expected);
+    }
+
+    @Test
+    void aWrongOrAlreadyPostedStagingIsRefusedBeforeAnyFileIsClosed() throws IOException {
+        BatchRunResult unknown = cycle(999_999_999L);
+
+        assertThat(unknown.execution()).isNull();
+        assertThat(unknown.notRunReason()).contains("is not a data-loader DALYTRAN staging instance");
+        assertThat(window.closedFiles()).isEmpty();
+
+        long staging = stage();
+        assertThat(cycle(staging).returnCode()).isLessThanOrEqualTo(ReturnCode.WARNING);
+        services.reset();
+        Map<String, String> params = new LinkedHashMap<>();
+        params.put(NightlyCycleJobConfiguration.CYCLE_DATE, "2022-07-19");
+        params.put(NightlyCycleJobConfiguration.DALYTRAN_INSTANCE, Long.toString(staging));
+        Map<String, String> dds = new LinkedHashMap<>();
+        NightlyCycleScheduler.INPUT_FILES.forEach((dd, file) -> dds.put(dd, inputs.resolve(file).toString()));
+        BatchRunResult posted = runner.run(new BatchCommandLine("NIGHTLY", null, params, dds, null));
+
+        assertThat(posted.execution()).isNull();
+        assertThat(posted.notRunReason()).contains("was already claimed by POSTTRAN");
+        assertThat(window.closedFiles()).isEmpty();
     }
 
     @Test

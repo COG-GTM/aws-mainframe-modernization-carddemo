@@ -5,6 +5,7 @@ import com.carddemo.batch.batchwindow.BatchWindowJobConfiguration;
 import com.carddemo.batch.framework.BatchCommandLine;
 import com.carddemo.batch.framework.BatchCycleLock;
 import com.carddemo.batch.framework.ChainedJobStep;
+import com.carddemo.batch.framework.GdgCatalog;
 import com.carddemo.batch.framework.JclJobs;
 import com.carddemo.batch.framework.RecordFormat;
 import com.carddemo.batch.framework.ReturnCode;
@@ -42,6 +43,7 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.annotation.EnableScheduling;
 
 /**
@@ -92,22 +94,23 @@ public class NightlyCycleJobConfiguration {
     }
 
     @Bean
-    Job nightlyJob(JclJobs jcl, JobOperator jobOperator, BatchWindow window, SystemOfRecord tables,
+    Job nightlyJob(JclJobs jcl, JobOperator jobOperator, BatchWindow window, SystemOfRecord tables, GdgCatalog catalog,
+                   JdbcTemplate jdbc,
                    @Value("${carddemo.batch.datasets-root}") Path datasetsRoot,
                    @Qualifier("tranBkpJob") Job tranbkp, @Qualifier("discGrpJob") Job discgrp,
                    @Qualifier("postTranJob") Job posttran, @Qualifier("intCalcJob") Job intcalc,
                    @Qualifier("combTranJob") Job combtran, @Qualifier("creastmtJob") Job creastmt,
                    @Qualifier("tranreptJob") Job tranrept, @Qualifier("waitStepJob") Job waitstep) {
-        Cycle cycle = new Cycle(datasetsRoot, tables);
+        Cycle cycle = new Cycle(datasetsRoot, tables, jcl.jobRepository(), catalog);
         return jcl.job(JOB)
-                .validator(parameters -> validate(jcl, parameters))
+                .validator(parameters -> validate(jcl, jdbc, parameters))
                 .start(BatchWindowJobConfiguration.closeFiles(jcl, window))
                 .next(new ChainedJobStep(jcl, jobOperator, tranbkp, s -> cycle.command(s, tranbkp)))
                 .next(new ChainedJobStep(jcl, jobOperator, discgrp, s -> cycle.discgrp(s, discgrp)))
                 .next(new ChainedJobStep(jcl, jobOperator, posttran, s -> cycle.posttran(s, posttran)))
                 .next(jcl.tasklet("INTCALCI", (contribution, context) -> cycle.intcalcInputs(contribution)).build())
                 .next(new ChainedJobStep(jcl, jobOperator, intcalc, s -> cycle.intcalc(s, intcalc)))
-                .next(new ChainedJobStep(jcl, jobOperator, combtran, s -> cycle.command(s, combtran)))
+                .next(new ChainedJobStep(jcl, jobOperator, combtran, s -> cycle.combtran(s, combtran)))
                 .next(jcl.tasklet("CREASTMI", (contribution, context) -> cycle.statementInputs(contribution)).build())
                 .next(new ChainedJobStep(jcl, jobOperator, creastmt, s -> cycle.creastmt(s, creastmt)))
                 .next(new ChainedJobStep(jcl, jobOperator, tranrept, s -> cycle.tranrept(s, tranrept)))
@@ -116,7 +119,8 @@ public class NightlyCycleJobConfiguration {
                 .build();
     }
 
-    static void validate(JclJobs jcl, JobParameters parameters) throws InvalidJobParametersException {
+    static void validate(JclJobs jcl, JdbcTemplate jdbc, JobParameters parameters)
+            throws InvalidJobParametersException {
         try {
             LocalDate.parse(String.valueOf(parameters.getString(CYCLE_DATE)));
         } catch (DateTimeParseException e) {
@@ -144,9 +148,32 @@ public class NightlyCycleJobConfiguration {
         }
         jcl.requiredDds(INPUT_DDS.toArray(String[]::new)).validate(parameters);
         checkNoFailedCycle(jcl.jobRepository(), parameters);
+        checkStaging(jcl.jobRepository(), jdbc, parameters);
     }
 
-    /** The scheduler holds a new cycle while an earlier one is failed: rerun that one first. */
+    /**
+     * POSTTRAN's staging is checked before CLOSEFIL and TRANBKP run: a new cycle needs a staging that exists and that
+     * no POSTTRAN has claimed, so a wrong {@code DALYTRAN-INSTANCE} is refused before anything is closed or reset.
+     */
+    static void checkStaging(JobRepository repository, JdbcTemplate jdbc, JobParameters parameters)
+            throws InvalidJobParametersException {
+        long staging = Long.parseLong(parameters.getString(DALYTRAN_INSTANCE));
+        List<Map<String, Object>> rows = jdbc.queryForList("select posttran_job_instance_id from "
+                + "batch.dalytran_staging where job_instance_id = ?", staging);
+        if (rows.isEmpty()) {
+            throw new InvalidJobParametersException(DALYTRAN_INSTANCE + " " + staging
+                    + " is not a data-loader DALYTRAN staging instance");
+        }
+        if (repository.getJobInstance(JOB, parameters) == null && rows.get(0).get("posttran_job_instance_id") != null) {
+            throw new InvalidJobParametersException("DALYTRAN staging " + staging + " was already claimed by POSTTRAN "
+                    + "job instance " + rows.get(0).get("posttran_job_instance_id") + ": it is not posted again");
+        }
+    }
+
+    /**
+     * The scheduler holds a new cycle while an earlier one did not complete: rerun it first, or abandon it. The
+     * validator runs under {@link BatchCycleLock}, so another instance still {@code STARTED} is one whose process died.
+     */
     static void checkNoFailedCycle(JobRepository repository, JobParameters parameters)
             throws InvalidJobParametersException {
         JobInstance own = repository.getJobInstance(JOB, parameters);
@@ -155,9 +182,10 @@ public class NightlyCycleJobConfiguration {
                 continue;
             }
             JobExecution last = repository.getLastJobExecution(instance);
-            if (last != null && (last.getStatus() == BatchStatus.FAILED || last.getStatus() == BatchStatus.STOPPED)) {
+            if (last != null && last.getStatus() != BatchStatus.COMPLETED && last.getStatus() != BatchStatus.ABANDONED) {
                 throw new InvalidJobParametersException("cycle instance " + instance.getInstanceId() + " ("
-                        + last.getJobParameters().getString(CYCLE_DATE) + ") failed: rerun it before a new cycle");
+                        + last.getJobParameters().getString(CYCLE_DATE) + ") ended " + last.getStatus()
+                        + ": rerun it (or abandon it) before a new cycle");
             }
         }
     }
@@ -165,7 +193,7 @@ public class NightlyCycleJobConfiguration {
     /** The jobs' EXEC/DD statements for one cycle, and the cycle's unloads. */
     @CobolSource(program = "INTCALC", note = "DD TCATBALF/ACCTFILE/XREFFILE/DISCGRP of the cycle")
     @CobolSource(program = "CREASTMT", note = "DD TRNXFILE/XREFFILE/CUSTFILE/ACCTFILE of the cycle")
-    record Cycle(Path datasetsRoot, SystemOfRecord tables) {
+    record Cycle(Path datasetsRoot, SystemOfRecord tables, JobRepository repository, GdgCatalog catalog) {
 
         Path dir(StepExecution step) {
             return datasetsRoot.resolve(JOB).resolve("I" + step.getJobExecution().getJobInstanceId());
@@ -198,6 +226,27 @@ public class NightlyCycleJobConfiguration {
         BatchCommandLine discgrp(StepExecution step, Job job) {
             return new BatchCommandLine(job.getName(), null, params(step), Map.of("DISCGRP", dd(step, "DISCGRP")),
                     null);
+        }
+
+        /**
+         * COMBTRAN.jcl SORTIN {@code TRANSACT.BKUP(0)} and {@code SYSTRAN(0)}: the generations this cycle's TRANBKP and
+         * INTCALC cataloged, bound by path so a job run outside the cycle cannot become the {@code (0)} it restores.
+         */
+        @CobolSource(program = "COMBTRAN", note = "STEP05R SORTIN TRANSACT.BKUP(0), SYSTRAN(0) of this cycle")
+        BatchCommandLine combtran(StepExecution step, Job job) {
+            Map<String, String> dds = new LinkedHashMap<>();
+            dds.put("SORTIN", generation(step, "TRANBKP", "AWS.M2.CARDDEMO.TRANSACT.BKUP"));
+            dds.put("SORTIN2", generation(step, "INTCALC", "AWS.M2.CARDDEMO.SYSTRAN"));
+            return new BatchCommandLine(job.getName(), null, params(step), dds, null);
+        }
+
+        private String generation(StepExecution step, String chainStep, String base) {
+            StepExecution ran = repository.getLastStepExecution(step.getJobExecution().getJobInstance(), chainStep);
+            long instance = ran.getExecutionContext().getLong(ChainedJobStep.JOB_INSTANCE);
+            return catalog.ownGeneration(base, instance)
+                    .orElseThrow(() -> new IllegalStateException(chainStep + " job instance " + instance
+                            + " cataloged no " + base + " generation"))
+                    .path().toString();
         }
 
         @CobolSource(program = "POSTTRAN", note = "DALYTRAN-INSTANCE passed explicitly; DALYREJS(+1)")

@@ -344,7 +344,11 @@ staging not yet posted). A job that abends or ends above RC 4 fails the cycle wi
 launching the same parameters again reruns the cycle from that job through the job's own restart (INTCALC from STEP15
 and its TCATBALF snapshot, TRANBKP from its STEP05 delete). A job that ended above RC 4 without abending is complete,
 so the rerun resubmits it as a new instance (`CHAIN-ATTEMPT=2`, ...). OPENFIL runs only after every job ended RC 4
-or less. A new cycle is refused while an earlier one is failed (rerun or abandon it first), and a PostgreSQL advisory
+or less. A job that ends above RC 4 again on every resubmission (COMBTRAN's REPRO keeps the keys it already loaded)
+needs an operator: abandoning the cycle releases its window, as for any abandoned flow. A new cycle is refused while an
+earlier one did not complete (rerun or abandon it first) or names a DALYTRAN staging that does not exist or that POSTTRAN
+already claimed, before CLOSEFIL runs. COMBTRAN reads this cycle's TRANBKP and INTCALC generations by path, not
+whatever `(0)` is newest. A PostgreSQL advisory
 lock (`BatchCycleLock`) refuses a cycle while another runs (NOT RUN RC 16). KSDSs a job reads after an earlier job of
 the cycle rewrote them (TCATBALF and ACCTDATA after POSTTRAN, TRANSACT after COMBTRAN) are unloaded from their owning
 services into `datasets/NIGHTLY/I<instance>/` just before that job; XREFFILE, CUSTFILE, TRANTYPE, TRANCATG and DISCGRP
