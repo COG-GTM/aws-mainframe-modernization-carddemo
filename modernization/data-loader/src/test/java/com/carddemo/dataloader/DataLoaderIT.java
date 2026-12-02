@@ -5,8 +5,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.carddemo.common.cobol.CodePage;
 import com.carddemo.common.cobol.record.CopybookParser;
 import com.carddemo.common.cobol.record.DecodedRecord;
+import com.carddemo.common.cobol.record.FieldLayout;
 import com.carddemo.common.cobol.record.FixedLengthFile;
 import com.carddemo.common.cobol.record.RecordCodec;
+import com.carddemo.common.cobol.record.RecordLayout;
 import com.carddemo.common.testsupport.CarddemoPaths;
 import com.carddemo.common.testsupport.CarddemoPostgres;
 import java.io.ByteArrayOutputStream;
@@ -87,6 +89,30 @@ class DataLoaderIT {
         assertThat(rowCounts()).containsAllEntriesOf(EBCDIC_COUNTS);
         assertThat(workCount("DALYTRAN.PS")).isEqualTo(300);
         assertThat(workCount("EXPORT.DATA")).isEqualTo(500);
+        assertThat(result.out()).contains("EXP-CARD-CVV-CD zeroed in 50 records");
+    }
+
+    @Test
+    void storedExportCardRecordsHoldNoCvv() throws Exception {
+        assertThat(load("--source=EBCDIC", "--replace", "--data-dir=" + DATA).exitCode()).isZero();
+        RecordLayout layout = CopybookParser.parse(
+                Files.readString(DATA.resolveSibling("cpy/CVEXPORT.cpy"), StandardCharsets.ISO_8859_1), "EXPORT-RECORD");
+        FieldLayout cvv = layout.field("EXP-CARD-CVV-CD", java.util.Set.of("EXPORT-CARD-DATA"));
+        FieldLayout type = layout.field("EXPORT-REC-TYPE", java.util.Set.of());
+        int cards = 0;
+        try (Connection c = connect("batch"); Statement s = c.createStatement();
+             ResultSet rs = s.executeQuery("SELECT record FROM batch.work_dataset_record WHERE dataset = 'EXPORT.DATA'")) {
+            while (rs.next()) {
+                byte[] record = rs.getBytes(1);
+                if (record[type.offset()] == (byte) 0xC4) {
+                    cards++;
+                    for (int b = cvv.offset(); b < cvv.offset() + cvv.length(); b++) {
+                        assertThat(record[b]).isZero();
+                    }
+                }
+            }
+        }
+        assertThat(cards).isEqualTo(50);
     }
 
     @Test

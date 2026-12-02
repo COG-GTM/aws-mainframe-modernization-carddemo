@@ -68,8 +68,9 @@ public record Dataset(String name, String ebcdicFile, String asciiFile, String c
      * @param views     REDEFINES selector field and its values, or empty
      */
     @NoCobolSource(reason = "work dataset mapping")
+    /** {@code discarded}: record type to a field zeroed before the record is stored (rule V). */
     public record Work(String dataset, List<String> keyFields, Map<String, String> totals,
-                       Map<String, String> views) {
+                       Map<String, String> views, Map<String, String> discarded) {
     }
 
     public String file(SourceFormat format) {

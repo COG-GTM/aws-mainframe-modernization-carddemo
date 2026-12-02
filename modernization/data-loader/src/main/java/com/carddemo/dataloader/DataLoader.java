@@ -26,6 +26,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.HexFormat;
@@ -64,6 +65,7 @@ public final class DataLoader {
             Datasets.TRAN_TYPES, Datasets.USERS);
 
     static final String WORK_TABLE = "batch.work_dataset_record";
+    static final String VIEW_FIELD = "EXPORT-REC-TYPE";
 
     /** Opens a connection as the role that owns a service schema. */
     @FunctionalInterface
@@ -198,16 +200,33 @@ public final class DataLoader {
     private Prepared prepareWork(Dataset dataset, String file, RecordCodec codec, List<byte[]> records) {
         Set<String> keys = new LinkedHashSet<>();
         Map<String, BigDecimal> totals = zeroTotals(dataset.work());
+        Dataset.Work work = dataset.work();
+        List<byte[]> stored = new ArrayList<>(records.size());
+        int zeroed = 0;
         for (int i = 0; i < records.size(); i++) {
+            byte[] record = records.get(i);
             try {
-                accumulate(dataset.work(), i + 1, codec.decode(records.get(i)), keys, totals);
+                DecodedRecord decoded = codec.decode(record);
+                accumulate(work, i + 1, decoded, keys, totals);
+                String type = work.discarded().isEmpty() ? null : decoded.getString(VIEW_FIELD);
+                if (type != null && work.discarded().containsKey(type)) {
+                    FieldLayout field = codec.layout().field(work.discarded().get(type), Set.of(work.views().get(type)));
+                    record = record.clone();
+                    Arrays.fill(record, field.offset(), field.offset() + field.length(), (byte) 0);
+                    zeroed++;
+                }
             } catch (RuntimeException e) {
                 throw rejected(dataset, i + 1, e);
             }
+            stored.add(record);
         }
-        String note = "raw " + options.format() + " records, dataset " + dataset.work().dataset();
-        return new Prepared(dataset, file, records, List.of(), new Summary(records.size(), keys, totals,
-                digest(records)), note);
+        String note = "raw " + options.format() + " records, dataset " + work.dataset();
+        if (zeroed > 0) {
+            note += "; " + String.join(", ", work.discarded().values()) + " zeroed in " + zeroed
+                    + " records before storing (d-cvv-storage = drop-cvv)";
+        }
+        return new Prepared(dataset, file, stored, List.of(), new Summary(records.size(), keys, totals,
+                digest(stored)), note);
     }
 
     /** L32: every field but FILLER is LOW-VALUES; REPRO of such a record would load a TRAN-ID of x'00's. */
@@ -504,7 +523,7 @@ public final class DataLoader {
                 k -> CopybookParser.parse(copybook(dataset.copybook()), dataset.record()));
         RecordCodec codec = RecordCodec.of(layout, options.format().codePage());
         if (dataset.work() != null && !dataset.work().views().isEmpty()) {
-            codec = codec.withViews(ViewSelector.byField("EXPORT-REC-TYPE", dataset.work().views()));
+            codec = codec.withViews(ViewSelector.byField(VIEW_FIELD, dataset.work().views()));
         }
         return codec;
     }

@@ -114,7 +114,7 @@ public final class Datasets {
             of("usr_type", "SEC-USR-TYPE", TEXT)), Map.of("password_case_folded", Boolean.TRUE));
 
     public static final Work DALYTRAN_WORK = new Work("DALYTRAN.PS", List.of("DALYTRAN-ID"),
-            Map.of("dalytran_amt", "DALYTRAN-AMT"), Map.of());
+            Map.of("dalytran_amt", "DALYTRAN-AMT"), Map.of(), Map.of());
 
     public static final Work EXPORT_WORK = new Work("EXPORT.DATA", List.of("EXPORT-REC-TYPE", "EXPORT-SEQUENCE-NUM"),
             Map.of("exp_acct_curr_bal", "EXP-ACCT-CURR-BAL",
@@ -124,7 +124,8 @@ public final class Datasets {
                     "A", "EXPORT-ACCOUNT-DATA",
                     "X", "EXPORT-CARD-XREF-DATA",
                     "T", "EXPORT-TRANSACTION-DATA",
-                    "D", "EXPORT-CARD-DATA"));
+                    "D", "EXPORT-CARD-DATA"),
+            Map.of("D", "EXP-CARD-CVV-CD"));
 
     /** Load order: parents before children (reverse of the {@code --replace} clear order). */
     public static final List<Dataset> ALL = List.of(
