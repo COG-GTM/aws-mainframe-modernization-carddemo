@@ -8,6 +8,11 @@ import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
+import java.time.format.ResolverStyle;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -23,6 +28,11 @@ import java.util.function.Function;
  */
 @NoCobolSource(reason = "IDCAMS REPRO into an owning service's table, shared by the batch jobs")
 public final class TableAppender {
+
+    private static final DateTimeFormatter FILE_TS =
+            DateTimeFormatter.ofPattern("uuuu-MM-dd HH:mm:ss.SSSSSS").withResolverStyle(ResolverStyle.STRICT);
+    private static final DateTimeFormatter DB2_TS =
+            DateTimeFormatter.ofPattern("uuuu-MM-dd-HH.mm.ss.SSSSSS").withResolverStyle(ResolverStyle.STRICT);
 
     /** Rows written, and the keys of the records not written because the key was already stored. */
     @NoCobolSource(reason = "REPRO result")
@@ -81,6 +91,15 @@ public final class TableAppender {
         TableImage image = new TableImage(dataset, codec);
         List<String> names = new ArrayList<>(table.columns().stream().map(Column::name).toList());
         names.addAll(table.constants().keySet());
+        // rule S: each timestamp text column x_ts has a parsed x_at copy
+        List<Integer> timestamps = new ArrayList<>();
+        for (int c = 0; c < table.columns().size(); c++) {
+            Column column = table.columns().get(c);
+            if (column.rule() == Column.Rule.TIMESTAMP && column.name().endsWith("_ts")) {
+                timestamps.add(c);
+                names.add(column.name().substring(0, column.name().length() - 3) + "_at");
+            }
+        }
         String sql = "INSERT INTO " + table.qualified() + " (" + String.join(", ", names) + ") VALUES ("
                 + String.join(", ", Collections.nCopies(names.size(), "?")) + ") ON CONFLICT DO NOTHING";
         String forms = DataLoader.formsTable(dataset);
@@ -109,6 +128,9 @@ public final class TableAppender {
                 for (int c = 0; c < row.length; c++) {
                     insert.setObject(c + 1, row[c]);
                 }
+                for (int t = 0; t < timestamps.size(); t++) {
+                    insert.setObject(row.length + t + 1, parsedTimestamp((String) row[timestamps.get(t)]));
+                }
                 if (insert.executeUpdate() == 0) {
                     duplicates.add(key);
                     continue;
@@ -131,6 +153,28 @@ public final class TableAppender {
             }
         }
         return new Result(inserted, List.copyOf(duplicates));
+    }
+
+    /**
+     * Rule S's parsed copy of a {@code PIC X(26)} timestamp: the file form {@code YYYY-MM-DD HH:MM:SS.ffffff}, the
+     * DB2 form {@code YYYY-MM-DD-HH.MM.SS.ffffff}, or midnight of a date-only value; null otherwise.
+     */
+    static LocalDateTime parsedTimestamp(String text) {
+        if (text == null) {
+            return null;
+        }
+        String value = text.stripTrailing();
+        try {
+            if (value.length() == 26) {
+                return LocalDateTime.parse(value, value.charAt(10) == ' ' ? FILE_TS : DB2_TS);
+            }
+            if (value.length() == 10) {
+                return LocalDate.parse(value).atStartOfDay();
+            }
+        } catch (DateTimeParseException e) {
+            return null;
+        }
+        return null;
     }
 
     private static Object[] row(Dataset.Table table, DecodedRecord decoded, String key) {
