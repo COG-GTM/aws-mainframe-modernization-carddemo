@@ -36,6 +36,7 @@ export function SignOnScreen() {
   const [exited, setExited] = useState(false);
   const userIdRef = useRef<HTMLInputElement>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
+  const pending = useRef<AbortController | null>(null);
 
   /** MOVE -1 TO <field>L: put the cursor on the field the message is about. */
   function fail(text: string, field: 'USERID' | 'PASSWD') {
@@ -62,12 +63,18 @@ export function SignOnScreen() {
     // MOVE FUNCTION UPPER-CASE(USERIDI) TO WS-USER-ID. The password goes as typed: auth-service folds it only
     // for migrated USRSEC rows (ADR-0008, d-password-case).
     const body = { userId: userId.toUpperCase(), password };
+    const controller = new AbortController();
+    pending.current = controller;
     let result;
     try {
-      result = await authApi.POST('/api/v1/auth/signon', { body });
+      result = await authApi.POST('/api/v1/auth/signon', { body, signal: controller.signal });
     } catch {
+      if (controller.signal.aborted) return;
       return fail(MSG_UNABLE_TO_VERIFY, 'USERID');
+    } finally {
+      if (pending.current === controller) pending.current = null;
     }
+    if (controller.signal.aborted) return;
     if (result.data) {
       let user;
       try {
@@ -88,6 +95,7 @@ export function SignOnScreen() {
 
   /** @cobol COSGN00C MAIN-PARA WHEN DFHPF3 → SEND-PLAIN-TEXT */
   function exit() {
+    pending.current?.abort();
     signOut();
     setExited(true);
   }

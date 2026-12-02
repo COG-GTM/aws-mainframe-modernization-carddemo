@@ -82,6 +82,20 @@ describe('COSGN00C', () => {
     expect(screen.getByText('Thank you for using CardDemo application...')).toBeInTheDocument();
   });
 
+  it('MAIN-PARA: F3 while a sign-on is pending cancels it', async () => {
+    let resolve!: (r: Response) => void;
+    vi.spyOn(globalThis, 'fetch').mockReturnValue(new Promise<Response>((r) => (resolve = r)));
+    const router = renderAt();
+    await userEvent.type(screen.getByLabelText('User ID'), 'user0001');
+    await userEvent.type(screen.getByLabelText('Password'), 'x{Enter}');
+    await userEvent.keyboard('{F3}');
+    resolve(new Response(JSON.stringify({ token: fakeToken('USER0001', 'U'), userId: 'USER0001', userType: 'U', expiresAt: '2030-01-01T00:00:00Z' }), { status: 200, headers: { 'Content-Type': 'application/json' } }));
+    await new Promise((r) => setTimeout(r, 20));
+    expect(router.state.location.pathname).toBe('/signon');
+    expect(sessionStorage.length).toBe(0);
+    expect(screen.getByText('Thank you for using CardDemo application...')).toBeInTheDocument();
+  });
+
   it('guards role-restricted routes', () => {
     sessionStorage.setItem('carddemo.session-token', fakeToken('USER0001', 'U'));
     const router = renderAt('/admin/users');
