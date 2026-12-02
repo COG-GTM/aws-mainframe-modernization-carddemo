@@ -62,15 +62,29 @@ public class BatchWindowFilter extends OncePerRequestFilter {
             chain.doFilter(request, response);
             return;
         }
+        String traceId = traceId();
+        log.warn("{} {} program=CLOSEFIL files={} traceId={}", CicsResp.NOTOPEN.status().value(), CicsResp.NOTOPEN,
+                closed, traceId);
         response.setStatus(CicsResp.NOTOPEN.status().value());
         response.setContentType(MediaType.APPLICATION_JSON_VALUE);
         response.setCharacterEncoding(StandardCharsets.UTF_8.name());
         response.getWriter().write("{\"status\":" + CicsResp.NOTOPEN.status().value() + ",\"code\":\""
                 + CicsResp.NOTOPEN.name() + "\",\"message\":\"" + MESSAGE.formatted(String.join(", ", closed))
-                + "\",\"program\":\"CLOSEFIL\"}");
+                + "\",\"program\":\"CLOSEFIL\",\"traceId\":\"" + traceId + "\"}");
     }
 
-    Set<String> closedFiles() {
+    private static String traceId() {
+        String fromMdc = org.slf4j.MDC.get("traceId");
+        if (fromMdc != null && !fromMdc.isBlank()) {
+            return fromMdc;
+        }
+        byte[] id = new byte[16];
+        java.util.concurrent.ThreadLocalRandom.current().nextBytes(id);
+        return java.util.HexFormat.of().formatHex(id);
+    }
+
+    /** One refresh at a time: requests arriving meanwhile wait for it instead of each calling batch-service. */
+    synchronized Set<String> closedFiles() {
         Instant now = clock.instant();
         if (fetchedAt.plus(properties.cacheTtl()).isAfter(now)) {
             return cached;
@@ -87,7 +101,10 @@ public class BatchWindowFilter extends OncePerRequestFilter {
 
     /** Fetches {@code GET /internal/v1/batch-window/closed-files} from batch-service. */
     static Supplier<Set<String>> fromBatchService(String url) {
-        var client = org.springframework.web.client.RestClient.create(url);
+        var timeouts = new org.springframework.http.client.SimpleClientHttpRequestFactory();
+        timeouts.setConnectTimeout(java.time.Duration.ofSeconds(2));
+        timeouts.setReadTimeout(java.time.Duration.ofSeconds(2));
+        var client = org.springframework.web.client.RestClient.builder().baseUrl(url).requestFactory(timeouts).build();
         return () -> {
             String[] files = client.get().uri("/internal/v1/batch-window/closed-files").retrieve().body(String[].class);
             return files == null ? Set.of() : Set.copyOf(List.of(files));
