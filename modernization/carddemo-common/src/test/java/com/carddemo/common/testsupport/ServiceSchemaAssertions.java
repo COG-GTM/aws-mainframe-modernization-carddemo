@@ -16,6 +16,8 @@ public final class ServiceSchemaAssertions {
     public static void assertHealthUp(int port) {
         JsonNode health = get(port, "/actuator/health", 200);
         assertThat(health.path("status").asString()).isEqualTo("UP");
+        // Compose probes readiness, which must fail when the datasource does.
+        assertThat(get(port, "/actuator/health/readiness", 200).path("status").asString()).isEqualTo("UP");
     }
 
     public static void assertFlywayHistoryInOwnSchema(JdbcTemplate jdbc, String schema) {
