@@ -111,10 +111,14 @@ class ServiceTokenClientTest {
         now.set(now.get().plus(Duration.ofSeconds(5)));
         assertThat(client.token("account-service", Optional.empty())).isEqualTo("t1");
         assertThat(refreshAttempts).as("no new refresh within the backoff").hasValue(attempts);
-        now.set(now.get().plus(Duration.ofSeconds(10)));
+        now.set(now.get().plus(Duration.ofSeconds(8)));
         assertThat(client.token("account-service", Optional.empty())).isEqualTo("t1");
         assertThat(refreshAttempts).hasValue(attempts + 1);
         now.set(now.get().plus(Duration.ofSeconds(10)));
+        assertThat(client.token("account-service", Optional.empty())).isEqualTo("t1");
+        assertThat(refreshAttempts).hasValue(attempts + 2);
+        // the backoff after a failure 2s before expiry is capped at expiry: the expired token is never handed out
+        now.set(now.get().plus(Duration.ofSeconds(2)));
         assertThatThrownBy(() -> client.token("account-service", Optional.empty()))
                 .isInstanceOf(RestClientException.class);
         authDown.set(false);
@@ -129,6 +133,15 @@ class ServiceTokenClientTest {
         assertThat(client.token("account-service", job(8))).isEqualTo("t2");
         assertThat(client.token("card-service", job(7))).isEqualTo("t3");
         assertThat(forms.get(0)).contains("identity=BATCH", "job_name=INTCALC", "job_execution_id=7");
+    }
+
+    @Test
+    void anotherKeysFetchKeepsTokensThatAreDueForRefreshButStillValid() {
+        ServiceTokenClient client = client();
+        client.token("card-service", Optional.empty());
+        now.set(now.get().plus(Duration.ofSeconds(280)));
+        client.token("account-service", Optional.empty());
+        assertThat(client.cachedTokens()).isEqualTo(2);
     }
 
     @Test
