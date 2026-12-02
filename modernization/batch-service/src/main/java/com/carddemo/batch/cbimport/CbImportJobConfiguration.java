@@ -116,7 +116,13 @@ public class CbImportJobConfiguration {
                     outputs.values().forEach(JobFiles::deleteQuietly);
                     throw e;
                 }
-                load(contribution, tables, run);
+                try {
+                    load(contribution, tables, run);
+                } catch (RuntimeException e) {
+                    // DISP=(NEW,CATLG,DELETE): an abend deletes the split datasets
+                    outputs.values().forEach(JobFiles::deleteQuietly);
+                    throw e;
+                }
                 run.finish();
                 contribution.incrementWriteCount(run.read);
                 return RepeatStatus.FINISHED;
