@@ -319,7 +319,7 @@ Questions that need a human answer before the steps named:
 | Q2 | CBACT04C never rewrites the last account (L20): keep for parity or fix? | Keep, log in residual risks | s4.4 |
 | Q3 | CBTRN03C report quirks (L20): keep or fix? | Keep, log in residual risks | s4.5 |
 | Q4 | COCRDUPC rejects apostrophes in names (L30): keep, allow `'`, or edit only changed names? | Edit only changed names, log as deviation | s5.3 |
-| Q5 | Online TRAN-ID source (L14): sequence or COBOL max+1? | Sequence, log as deviation | s5.4 |
+| Q5 | Online TRAN-ID source (L14): sequence or COBOL max+1? | **Decided** in plan step s5.4: database sequence, logged as a deviation | s5.4 |
 | Q6 | Oversize online input (L2): reject or truncate like COBOL? | Reject at the API, log as deviation | s5.2 |
 | Q7 | KSDS key collation (L12): ASCII or EBCDIC order? | ASCII (`COLLATE "C"`), log as "not proven" | s3.1 |
 | Q8 | Are the manual estimate (section 3.1) and the go thresholds S6–S7 acceptable? | as written | s2.1 |
