@@ -1,6 +1,7 @@
 package com.carddemo.common.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 
 import java.time.Clock;
 import java.time.Duration;
@@ -95,7 +96,9 @@ class BatchWindowFilterTest {
         poller.start();
         try {
             assertThat(polling.await(5, TimeUnit.SECONDS)).isTrue();
-            assertThat(call(filter, "/api/v1/accounts/1").getStatus()).as("closed until the first poll").isEqualTo(503);
+            int status = assertTimeoutPreemptively(Duration.ofSeconds(5), () -> call(filter, "/api/v1/accounts/1"))
+                    .getStatus();
+            assertThat(status).as("closed until the first poll").isEqualTo(503);
         } finally {
             release.countDown();
             poller.join(5000);
