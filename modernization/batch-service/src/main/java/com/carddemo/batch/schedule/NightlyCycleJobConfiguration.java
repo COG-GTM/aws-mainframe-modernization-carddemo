@@ -361,10 +361,10 @@ public class NightlyCycleJobConfiguration {
             log.info("NIGHTLY: {} unloaded to {} ({} records)", table.qualified(), file, records.size());
         }
 
-        /** TRANREPT's window: {@code START-DATE}/{@code END-DATE}, else the cycle's month to date. */
+        /** TRANREPT's window: {@code START-DATE}/{@code END-DATE}, else the end date's month to date. */
         private static String reportStart(StepExecution step) {
             return orDefault(param(step, TranReptJobConfiguration.START_DATE),
-                    LocalDate.parse(param(step, CYCLE_DATE)).withDayOfMonth(1).toString());
+                    LocalDate.parse(reportEnd(step)).withDayOfMonth(1).toString());
         }
 
         private static String reportEnd(StepExecution step) {
