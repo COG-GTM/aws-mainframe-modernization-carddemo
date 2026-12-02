@@ -32,7 +32,7 @@ network segment reach ports published on `127.0.0.1`).
 cd modernization
 docker compose up -d --build --wait     # postgres + 5 services, all healthy
 scripts/compose-health.sh               # prints each /actuator/health
-docker compose down -v                  # drops the database and generated secrets
+docker compose down -v                  # drops the database, generated secrets and batch datasets/GDG files
 ```
 
 - No credential is committed. On first start the postgres container writes random passwords (or the values from an
