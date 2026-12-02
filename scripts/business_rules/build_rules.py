@@ -97,7 +97,7 @@ def split(text):
 
 
 def literals(prog):
-    """All quoted literals of the program and the copybooks it copies (whitespace-normalised)."""
+    """All quoted literals of the program and the copybooks it copies (edge spaces stripped, inner spaces kept)."""
     out = set()
     paths = [prog.path] + [p for p in (sf.find_copybook(n) for n, _ in prog.copybooks) if p]
     for path in paths:
@@ -106,7 +106,7 @@ def literals(prog):
             if c is None:
                 continue
             for m in re.finditer(r"'([^']*)'|\"([^\"]*)\"", c):
-                s = " ".join((m.group(1) if m.group(1) is not None else m.group(2)).split())
+                s = (m.group(1) if m.group(1) is not None else m.group(2)).strip()
                 if s:
                     out.add(s)
     return out
@@ -140,6 +140,8 @@ def check_curated(prog, curated):
     for head, cells in tables(curated):
         if head and head[0].lower() == "paragraph" and cells and cells[0]:
             rowed.update(re.findall(r"\(entry\)|[A-Z0-9][\w-]*", cells[0].replace("`", "")))
+    if "(entry)" in paras and "(entry)" not in rowed:
+        errs.append(f"{prog.name}: paragraph (entry) has no row in a Paragraph table")
     for p in paras:
         if p.endswith("EXIT") or p.startswith("("):
             continue
@@ -177,7 +179,7 @@ def check_curated(prog, curated):
             if i < len(cells):
                 for q in re.findall(r"`([^`]+)`", cells[i]):
                     lits = lits if lits is not None else literals(prog)
-                    qn = " ".join(q.split())
+                    qn = q.strip()
                     if qn not in lits:
                         errs.append(f"{prog.name}: message `{q}` is not a literal in the source")
     return errs
@@ -238,6 +240,9 @@ def build(check):
                       "u": ", ".join(p for p, _ in users), "st": "curated" if not cerrs else "incomplete"})
     idx = os.path.join(OUT, "README.md")
     writes[idx] = (read(idx) if os.path.exists(idx) else None, index(rows, books))
+    for t in [t for t in writes if os.path.islink(t)]:
+        errs.append(f"{os.path.relpath(t, sf.ROOT)} is a symlink: refusing to write generated output through it")
+        del writes[t]
     if check:
         for t, (old, new) in writes.items():
             if old != new:
