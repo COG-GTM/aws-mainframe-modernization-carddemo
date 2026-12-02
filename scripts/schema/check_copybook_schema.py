@@ -12,9 +12,12 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 DOC = "docs/migration/copybook-to-schema.md"
 SECTION = re.compile(r"^### (\w+) ([\w, -]+?) → `(\w+)\.(\w+)`\s*$")
-PIC_LINE = re.compile(r"^\s*(\d\d)\s+([\w-]+)(?:\s+PIC\s+([^\s.]+(?:\.\d+)?))?(?:\s+[^.]*)?\.?\s*$")
-CREATE = re.compile(r"CREATE TABLE (?:IF NOT EXISTS )?(?:\w+\.)?(\w+) \((.*?)\n\);", re.S)
-ALTER = re.compile(r"ALTER TABLE (?:IF EXISTS )?(?:ONLY )?(?:\w+\.)?(\w+)\s+(.*?);", re.S)
+PIC_LINE = re.compile(r"^\s*(\d\d)\s+([\w-]+)(?:\s+PIC\s+([^\s.]+(?:\.\d+)?))?(?:\s+([^.]*))?\.?\s*$")
+USAGE = re.compile(r"\b(COMP(?:UTATIONAL)?(?:-\d)?|BINARY|PACKED-DECIMAL)\b", re.I)
+CREATE = re.compile(r"CREATE TABLE (IF NOT EXISTS )?(?:(\w+)\.)?(\w+) \((.*?)\n\);", re.S)
+ALTER = re.compile(r"ALTER TABLE (?:IF EXISTS )?(?:ONLY )?(?:(\w+)\.)?(\w+)\s+(.*?);", re.S)
+DROP = re.compile(r"DROP TABLE (?:IF EXISTS )?(.*?)(?: CASCADE| RESTRICT)?;", re.S)
+SPRING_BATCH = re.compile(r"BATCH_(JOB|STEP)_\w+", re.I)
 EXEMPT = re.compile(r"^\| `(\w+)\.(\w+)` \|", re.M)
 COLUMN = re.compile(r"^\s+(\w+)\s+(.*?)(\s+NOT NULL)?(\s+DEFAULT\s+\S+)?(\s+GENERATED .*)?,?$")
 
@@ -36,12 +39,13 @@ def cobol_records(root, source, records):
             m = PIC_LINE.match(ln)
             if not m:
                 continue
-            level, name, pic = m.groups()
+            level, name, pic, clauses = m.groups()
             if level == "01":
                 inside = name == record
                 continue
             if inside and pic:
-                fields.append((name, pic.upper()))
+                usage = USAGE.search(clauses or "")
+                fields.append((name, pic.upper() + (f" {usage.group(1).upper()}" if usage else "")))
     return fields
 
 
@@ -58,10 +62,11 @@ def ddl_tables(root):
     tables, errors = {}, []
     scripts = root.glob("modernization/*-service/src/main/resources/db/migration/V*.sql")
     for sql in sorted(scripts, key=lambda p: (p.relative_to(root).parts[1], migration_version(p))):
-        schema = sql.relative_to(root).parts[1].removesuffix("-service")
         text = re.sub(r"--[^\n]*", "", sql.read_text())
-        for name, body in CREATE.findall(text):
-            if name.upper().startswith("BATCH_"):
+        default = sql.relative_to(root).parts[1].removesuffix("-service")
+        for if_not_exists, qualifier, name, body in CREATE.findall(text):
+            schema = qualifier or default
+            if SPRING_BATCH.fullmatch(name) or (if_not_exists and (schema, name) in tables):
                 continue
             cols = {}
             for line in body.splitlines():
@@ -70,13 +75,28 @@ def ddl_tables(root):
                 col, typ, nn, _, gen = COLUMN.match(line).groups()
                 cols[col] = (norm(typ), bool(nn or gen))
             tables[(schema, name)] = cols
-        for name, actions in ALTER.findall(text):
-            cols = tables.get((schema, name))
+        for qualifier, name, actions in ALTER.findall(text):
+            cols = tables.get((qualifier or default, name))
             if cols is None:
                 continue
-            for action in (a.strip() for a in re.split(r",(?![^(]*\))", actions)):
+            for action in split_top_level(actions):
                 errors += alter_column(cols, action, f"{sql.name}: ALTER TABLE {name}")
+        for names in DROP.findall(text):
+            for qualified in split_top_level(names):
+                schema, _, name = qualified.rpartition(".")
+                tables.pop((schema or default, name), None)
     return tables, errors
+
+
+def split_top_level(text):
+    """Comma-separated items, ignoring commas inside parentheses."""
+    items, depth, start = [], 0, 0
+    for i, ch in enumerate(text):
+        depth += {"(": 1, ")": -1}.get(ch, 0)
+        if ch == "," and depth == 0:
+            items.append(text[start:i].strip())
+            start = i + 1
+    return items + [text[start:].strip()]
 
 
 def alter_column(cols, action, where):

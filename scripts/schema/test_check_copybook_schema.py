@@ -108,6 +108,23 @@ class CopybookSchemaCheckTest(unittest.TestCase):
                   "| `CARD-EMBOSSED-NAME` | `X(50)` | — | — | — | dropped |")
         self.assertTrue(any("CARD-EMBOSSED-NAME is not stored" in e for e in self.errors()))
 
+    def test_review_round_three_ddl_forms(self):
+        path = self.tmp / MIGRATIONS.format("transaction") / "V10__alter.sql"
+        path.write_text("ALTER TABLE transactions ALTER COLUMN amt TYPE NUMERIC(11,2) USING COALESCE(amt, ABS(0));\n"
+                        "CREATE TABLE IF NOT EXISTS tran_types (\n    other                BIGINT NOT NULL\n);\n")
+        self.assertEqual([], self.errors())
+        path.write_text("ALTER TABLE card.cards ALTER COLUMN active_status SET NOT NULL;\n")
+        self.assertTrue(any("card.cards: active_status documented null, DDL NOT NULL" in e for e in self.errors()))
+        path.write_text("DROP TABLE IF EXISTS transaction.tran_types;\n")
+        self.assertTrue(any("tran_types" in e for e in self.errors()))
+        path.write_text("CREATE TABLE batch_window (\n    id                   BIGINT NOT NULL\n);\n")
+        self.assertTrue(any("transaction.batch_window: table has no section" in e for e in self.errors()))
+
+    def test_usage_change_fails(self):
+        self.edit("app/cpy/CVACT01Y.cpy", "ACCT-CURR-BAL                     PIC S9(10)V99.",
+                  "ACCT-CURR-BAL                     PIC S9(10)V99 COMP-3.")
+        self.assertTrue(any("ACCT-CURR-BAL" in e for e in self.errors()))
+
     def test_table_without_copybook_can_be_listed(self):
         path = self.tmp / MIGRATIONS.format("account") / "V9__postings.sql"
         path.write_text("CREATE TABLE account_postings (\n    id                   BIGINT NOT NULL\n);\n")
