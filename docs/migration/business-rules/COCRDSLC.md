@@ -29,10 +29,10 @@ CARDDAT record (`CARDDAT `, L187-188) by card number and shows embossed name, ex
 | 9100-GETCARD-BYACCTCARD | `EXEC CICS READ FILE('CARDDAT') RIDFLD(card number)` (key `X(16)`, no UPDATE). The account id is **not** compared with the card's account. NOTFND: | `Did not find cards for this search condition` | L736-777 |
 | 9100-GETCARD-BYACCTCARD | Other RESP: `File Error: ` + `READ` + ` on ` + file + ` returned RESP ` + resp + `,RESP2 ` + resp2. | `File Error: ` | L762-772 |
 | 9150-GETCARD-BYACCT | Read CARDAIX (`CARDAIX `, L189-190) by account id; not called anywhere. NOTFND: | `Did not find this account in cards database` | L779-800 |
-
 | SEND-LONG-TEXT | `SEND TEXT` WS-LONG-MSG ERASE FREEKB, then plain RETURN (debug aid). | - | L820-833 |
 | SEND-PLAIN-TEXT | `SEND TEXT` WS-RETURN-MSG ERASE FREEKB, then plain RETURN (ends the pseudo-conversation). | - | L838-851 |
 | ABEND-ROUTINE | Default message `UNEXPECTED ABEND OCCURRED.`, culprit = program; SEND ABEND-DATA NOHANDLE, HANDLE ABEND CANCEL, `ABEND ABCODE('9999')`. | - | L857-878 |
+
 - First message wins (WS-RETURN-MSG-OFF guard); the edit leaves the first error.
 - **Assumption:** the account entered on this screen is display-only; the port must look up by card number alone to stay at parity.
 
