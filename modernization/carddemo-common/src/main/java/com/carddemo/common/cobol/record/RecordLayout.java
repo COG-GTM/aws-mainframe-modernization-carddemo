@@ -110,8 +110,13 @@ public final class RecordLayout {
                 flatten(child, childBase, sub, view, out);
             }
             String target = child.redefines() == null ? child.name() : child.redefines();
+            boolean family = child.redefines() != null
+                    || item.children().stream().anyMatch(c -> target.equals(c.redefines()));
+            if (!family) {
+                continue;
+            }
             int extent = item.children().stream()
-                    .filter(c -> c.name().equals(target) || target.equals(c.redefines()))
+                    .filter(c -> target.equals(c.redefines()) || (c.redefines() == null && c.name().equals(target)))
                     .mapToInt(c -> c.length() * c.occurs()).max().orElse(0);
             int used = child.length() * child.occurs();
             if (used < extent) {
