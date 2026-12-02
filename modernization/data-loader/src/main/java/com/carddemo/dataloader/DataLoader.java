@@ -191,6 +191,18 @@ public final class DataLoader {
             }
             rows.add(row);
         }
+        List<Integer> keyIndexes = IntStream.range(0, table.columns().size())
+                .filter(c -> table.columns().get(c).key()).boxed().toList();
+        rows.sort((a, b) -> {
+            for (int c : keyIndexes) {
+                @SuppressWarnings("unchecked")
+                int order = ((Comparable<Object>) a[c]).compareTo(b[c]);
+                if (order != 0) {
+                    return order;
+                }
+            }
+            return 0;
+        });
         String note = dataset.kind() == Kind.ALIAS
                 ? "byte-identical copy of the ACCTFILE input; reconciled against " + table.qualified() + ", not loaded twice"
                 : null;
