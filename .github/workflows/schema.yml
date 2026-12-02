@@ -1,0 +1,21 @@
+name: schema
+
+# s3.1: docs/migration/copybook-to-schema.md matches the copybooks and every service's Flyway DDL.
+on:
+  pull_request:
+    branches: [main, "migrations/**"]
+  push:
+    branches: [main, "migrations/**"]
+
+jobs:
+  copybook-schema:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Every PIC field mapped, doc matches DDL
+        run: python3 scripts/schema/check_copybook_schema.py
+      - name: Unit tests
+        run: python3 -m unittest discover -s scripts/schema -p "test_*.py" -v
