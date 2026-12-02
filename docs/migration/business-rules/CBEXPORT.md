@@ -2,7 +2,7 @@
 
 Batch export: reads the five master files in key order and writes one multi-record export file (layout
 `app/cpy/CVEXPORT.cpy`) consumed by CBIMPORT. All inputs are KSDS opened INPUT with sequential access (L35-64).
-**Source defect:** STEP01 defines the EXPFILE cluster with `KEYS(4 28)` (`app/jcl/CBEXPORT.jcl:32`), but the RECORD KEY EXPORT-SEQUENCE-NUM is a 4-byte COMP field at offset 27 (`app/cpy/CVEXPORT.cpy:10-16`), so the physical key is one byte off. **Assumption:** the OPEN OUTPUT then fails on the key mismatch and the program abends (L235-240). Confirm on the target runtime.
+**Source defect:** the RECORD KEY EXPORT-SEQUENCE-NUM (L65-69) is a WORKING-STORAGE field from CVEXPORT, not part of the FD record EXPORT-OUTPUT-RECORD `X(500)` (L89-96). In the CVEXPORT layout it is a 4-byte COMP field at offset 27 (`app/cpy/CVEXPORT.cpy:10-16`), while STEP01 defines the cluster with `KEYS(4 28)` (`app/jcl/CBEXPORT.jcl:32`). **Assumption:** how the compiler and runtime treat this key is unknown; confirm on the target runtime before porting the export file.
 
 ## Business rules
 

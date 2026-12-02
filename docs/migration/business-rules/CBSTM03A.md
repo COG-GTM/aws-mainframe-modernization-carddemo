@@ -34,7 +34,7 @@ statement (HTMLFILE).
 
 ## Residual risks
 
-- Table limits: 51 cards (L226) and 10 transactions per card (L228), no bounds check; TRNXFILE must be sorted by card (TRNXFILE grouping, L819-825).
+- Table limits: 51 cards (L226) and 10 transactions per card (L228), no bounds check; TRNXFILE must be sorted by card (TRNXFILE grouping, L819-825). CREASTMT STEP010 sorts TRANSACT by card number then transaction id, and its OUTREC moves the card number to the front, so each record starts with TRNX-KEY (card, id) (`app/jcl/CREASTMT.JCL:53-54`, `app/cpy/COSTM01.CPY:20-23`). STEP020 then REPROs it into the TRXFL KSDS.
 - Totals are `S9(9)V99`, no ON SIZE ERROR (L65, L429). A card's transaction count is stored when the next card starts (L822) and, for the last card, at 8599-EXIT (L850).
 - **Assumption:** the port replaces ALTER / GO TO / TIOT logic with straight-line code; only the statement contents are parity-relevant (golden set, prior-work-lessons).
 
