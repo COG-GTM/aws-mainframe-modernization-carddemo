@@ -88,6 +88,9 @@ class CheckScope(unittest.TestCase):
     def test_heading_with_closing_hashes_is_section_one(self):
         self.assertEqual(cs.check(INV, GOOD.replace("## 1. Scope", "## 1. Scope ##"))[0], [])
 
+    def test_scope_notes_heading_is_not_section_one(self):
+        self.assertEqual(cs.check(INV, "## 1. Scope notes\n\ntext\n\n" + GOOD)[0], [])
+
     def test_tables_in_code_fences_do_not_count(self):
         job_table = "| Job | Disposition |\n|---|---|\n| POSTTRAN | Port |\n"
         errors, _ = cs.check(INV, GOOD.replace(job_table, "```\n" + job_table + "```\n"))
