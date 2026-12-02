@@ -26,6 +26,7 @@ public final class ServiceTokenFixture {
 
     private static final KeyPair KEYS = generate();
     private static final KeyPair FOREIGN = generate();
+    private static final String CLIENT_SECRET = generatedSecret();
 
     private ServiceTokenFixture() {
     }
@@ -34,6 +35,12 @@ public final class ServiceTokenFixture {
     public static void register(DynamicPropertyRegistry registry) {
         registry.add("carddemo.auth.signing-key", ServiceTokenFixture::signingKeyPem);
         registry.add("carddemo.internal-auth.public-key", ServiceTokenFixture::publicKeyPem);
+        registry.add("carddemo.internal-auth.client-secret", ServiceTokenFixture::clientSecret);
+    }
+
+    /** A client secret generated for this test run (never committed). */
+    public static String clientSecret() {
+        return CLIENT_SECRET;
     }
 
     public static String signingKeyPem() {
@@ -114,6 +121,12 @@ public final class ServiceTokenFixture {
     private static String pem(String type, byte[] der) {
         return "-----BEGIN " + type + "-----\n" + Base64.getMimeEncoder(64, "\n".getBytes()).encodeToString(der)
                 + "\n-----END " + type + "-----\n";
+    }
+
+    private static String generatedSecret() {
+        byte[] bytes = new byte[24];
+        new java.security.SecureRandom().nextBytes(bytes);
+        return java.util.HexFormat.of().formatHex(bytes);
     }
 
     private static KeyPair generate() {

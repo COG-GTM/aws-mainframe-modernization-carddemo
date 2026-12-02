@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.carddemo.account.domain.Account;
 import com.carddemo.account.domain.AccountRepository;
 import com.carddemo.common.testsupport.CarddemoPostgres;
+import com.carddemo.common.testsupport.ServiceTokenFixture;
 import java.math.BigDecimal;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
@@ -110,11 +111,39 @@ class InterestCycleIT {
         assertThat(accounts.findById(1L).orElseThrow().getCurrBal()).isEqualByComparingTo("194.00");
     }
 
+    @Test
+    void onlyARunningBatchJobMayApplyInterest() {
+        String audience = "account-service";
+        for (String token : new String[] {null, ServiceTokenFixture.expired(audience, "BATCH"),
+                ServiceTokenFixture.valid("card-service", "BATCH"), ServiceTokenFixture.foreignKey(audience, "BATCH"),
+                ServiceTokenFixture.forgedBatch(audience), ServiceTokenFixture.endUser(audience)}) {
+            Reply r = post(token, 1L, "2022071800", "2.42");
+            assertThat(r.status()).isEqualTo(401);
+            assertThat(r.body().path("code").asString()).isEqualTo("NOTAUTH");
+        }
+        for (String caller : List.of("batch-service", "card-service", "transaction-service", "auth-service")) {
+            assertThat(post(ServiceTokenFixture.valid(audience, caller), 1L, "2022071800", "2.42").status())
+                    .as("wrong identity " + caller).isEqualTo(403);
+        }
+        assertThat(jdbc.queryForObject("select count(*) from interest_cycles", Long.class)).isZero();
+        assertThat(accounts.findById(1L).orElseThrow().getCurrBal()).isEqualByComparingTo("194.00");
+    }
+
     private Reply post(long acctId, String parmDate, String totalInterest) {
+        return post(ServiceTokenFixture.valid("account-service", "BATCH"), acctId, parmDate, totalInterest);
+    }
+
+    private Reply post(String token, long acctId, String parmDate, String totalInterest) {
         String body = "{\"acctId\":" + acctId + ",\"parmDate\":\"" + parmDate + "\",\"totalInterest\":" + totalInterest
                 + "}";
         return RestClient.create("http://localhost:" + port).post().uri("/internal/v1/interest-cycles")
-                .contentType(MediaType.APPLICATION_JSON).body(body).exchange((request, response) -> new Reply(
+                .contentType(MediaType.APPLICATION_JSON)
+                .headers(h -> {
+                    if (token != null) {
+                        h.setBearerAuth(token);
+                    }
+                })
+                .body(body).exchange((request, response) -> new Reply(
                         response.getStatusCode().value(), JsonMapper.builder().build().readTree(response.getBody())));
     }
 }

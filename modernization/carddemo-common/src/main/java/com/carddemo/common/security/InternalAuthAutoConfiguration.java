@@ -13,6 +13,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplicat
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
 import org.springframework.core.Ordered;
 import org.springframework.core.env.Environment;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
@@ -22,46 +23,53 @@ import tools.jackson.databind.json.JsonMapper;
 /**
  * Service-to-service auth in every service (ADR-0008 / architecture §10): {@link InternalApiAuthFilter} on all requests,
  * {@link InternalApiAuthorizationInterceptor} on handlers and, when this service has client credentials,
- * {@link InternalApiClients} for its outgoing internal calls.
+ * {@link InternalApiClients} for its outgoing internal calls (also outside a web server, e.g. a batch {@code --job=} run).
  */
 @AutoConfiguration
-@ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
 @EnableConfigurationProperties(InternalAuthProperties.class)
 @NoCobolSource(reason = "ADR-0008 / architecture §10: service-to-service auth auto-configuration")
 public class InternalAuthAutoConfiguration {
 
     static final String DEFAULT_AUTH_URL = "http://localhost:8081";
 
-    @Bean
-    @ConditionalOnMissingBean
-    public ServiceTokenVerifier serviceTokenVerifier(InternalAuthProperties properties, Environment env) {
-        String audience = serviceName(properties, env);
-        if (properties.publicKey() != null && !properties.publicKey().isBlank()) {
-            return ServiceTokenVerifier.forPublicKey(parsePublicKey(properties.publicKey()), audience);
-        }
-        String jwks = properties.jwksUri() != null ? properties.jwksUri() : DEFAULT_AUTH_URL + "/.well-known/jwks.json";
-        return ServiceTokenVerifier.forJwks(jwks, audience);
-    }
+    /** The inbound side: only a servlet web server has {@code /internal/v1/**} endpoints to protect. */
+    @Configuration(proxyBeanMethods = false)
+    @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
+    @NoCobolSource(reason = "ADR-0008 / architecture §10: /internal/v1 filter and caller checks")
+    static class InboundConfiguration {
 
-    @Bean
-    public FilterRegistrationBean<InternalApiAuthFilter> internalApiAuthFilter(ServiceTokenVerifier verifier,
-                                                                               ObjectProvider<JsonMapper> json) {
-        FilterRegistrationBean<InternalApiAuthFilter> registration =
-                new FilterRegistrationBean<>(new InternalApiAuthFilter(verifier, mapper(json)));
-        registration.addUrlPatterns("/*");
-        registration.setOrder(Ordered.HIGHEST_PRECEDENCE + 10);
-        return registration;
-    }
-
-    @Bean
-    public WebMvcConfigurer internalApiAuthorization(ObjectProvider<JsonMapper> json) {
-        InternalApiAuthorizationInterceptor interceptor = new InternalApiAuthorizationInterceptor(mapper(json));
-        return new WebMvcConfigurer() {
-            @Override
-            public void addInterceptors(InterceptorRegistry registry) {
-                registry.addInterceptor(interceptor).order(Ordered.HIGHEST_PRECEDENCE);
+        @Bean
+        @ConditionalOnMissingBean
+        public ServiceTokenVerifier serviceTokenVerifier(InternalAuthProperties properties, Environment env) {
+            String audience = serviceName(properties, env);
+            if (properties.publicKey() != null && !properties.publicKey().isBlank()) {
+                return ServiceTokenVerifier.forPublicKey(parsePublicKey(properties.publicKey()), audience);
             }
-        };
+            String jwks = properties.jwksUri() != null ? properties.jwksUri()
+                    : DEFAULT_AUTH_URL + "/.well-known/jwks.json";
+            return ServiceTokenVerifier.forJwks(jwks, audience);
+        }
+
+        @Bean
+        public FilterRegistrationBean<InternalApiAuthFilter> internalApiAuthFilter(ServiceTokenVerifier verifier,
+                                                                                   ObjectProvider<JsonMapper> json) {
+            FilterRegistrationBean<InternalApiAuthFilter> registration =
+                    new FilterRegistrationBean<>(new InternalApiAuthFilter(verifier, mapper(json)));
+            registration.addUrlPatterns("/*");
+            registration.setOrder(Ordered.HIGHEST_PRECEDENCE + 10);
+            return registration;
+        }
+
+        @Bean
+        public WebMvcConfigurer internalApiAuthorization(ObjectProvider<JsonMapper> json) {
+            InternalApiAuthorizationInterceptor interceptor = new InternalApiAuthorizationInterceptor(mapper(json));
+            return new WebMvcConfigurer() {
+                @Override
+                public void addInterceptors(InterceptorRegistry registry) {
+                    registry.addInterceptor(interceptor).order(Ordered.HIGHEST_PRECEDENCE);
+                }
+            };
+        }
     }
 
     @Bean
