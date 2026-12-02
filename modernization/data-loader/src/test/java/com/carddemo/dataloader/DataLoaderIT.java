@@ -177,7 +177,12 @@ class DataLoaderIT {
 
         assertThat(load("--source=EBCDIC", "--replace", "--data-dir=" + DATA).exitCode()).isZero();
         assertThat(stagedCount()).as("--replace clears every staging").isEqualTo(300);
-        assertThat(load("--source=ASCII", "--dataset=NOPE", "--data-dir=" + DATA).exitCode()).isEqualTo(16);
+        for (String refused : List.of("--dataset=NOPE", "--dataset=,", "--dataset=TRANTYPE.PS", "--dataset=USRSEC.PS")) {
+            assertThat(load("--source=ASCII", refused, "--data-dir=" + DATA).exitCode()).as(refused).isEqualTo(16);
+        }
+        assertThat(load("--source=ASCII", "--replace", "--dataset=DALYTRAN.PS", "--data-dir=" + DATA).exitCode())
+                .as("--dataset with --replace").isEqualTo(16);
+        assertThat(stagedCount()).isEqualTo(300);
     }
 
     @Test

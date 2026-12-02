@@ -46,7 +46,7 @@ public final class DataLoaderCli {
                                       otherwise <SERVICE>_DB_PASSWORD, e.g. ACCOUNT_DB_PASSWORD
               --replace               clear every target table children-first, then load
               --sample-users          also load USRSEC into auth.users (local only: well-known demo passwords)
-              --dataset=NAME[,NAME]   load only these datasets, e.g. DALYTRAN.PS to stage another business day
+              --dataset=DALYTRAN.PS   stage only DALYTRAN, next to the earlier stagings (another business day)
               --unload=DIR            unload instead (s3.4): write each loaded dataset back to DIR/<EBCDIC|ASCII>/<file>
                                       in --source's layout and compare it byte for byte with the source (g-roundtrip)
               --unload-outputs        with --unload: write the batch output datasets (TRANSACT, ACCTDATA, TCATBALF) instead, canonically
@@ -76,6 +76,7 @@ public final class DataLoaderCli {
         Path reference = null;
         Path actual = null;
         Set<String> datasets = new LinkedHashSet<>();
+        boolean datasetGiven = false;
         try {
             for (String arg : args) {
                 String value = arg.contains("=") ? arg.substring(arg.indexOf('=') + 1) : null;
@@ -100,8 +101,11 @@ public final class DataLoaderCli {
                     case "--golden" -> golden = Path.of(value);
                     case "--reference" -> reference = Path.of(value);
                     case "--actual" -> actual = Path.of(value);
-                    case "--dataset" -> List.of(value.split(","))
-                            .forEach(n -> datasets.add(n.startsWith(Datasets.E) ? n : Datasets.E + n));
+                    case "--dataset" -> {
+                        datasetGiven = true;
+                        List.of(value.split(",")).stream().filter(n -> !n.isBlank())
+                                .forEach(n -> datasets.add(n.startsWith(Datasets.E) ? n : Datasets.E + n));
+                    }
                     case "--help", "-h" -> {
                         out.print(USAGE_TEXT);
                         return OK;
@@ -127,14 +131,15 @@ public final class DataLoaderCli {
             if (unloadDir != null && replace) {
                 throw new IllegalArgumentException("--replace does not apply to --unload");
             }
-            Set<String> known = Datasets.ALL.stream().map(Dataset::name).collect(Collectors.toSet());
-            for (String dataset : datasets) {
-                if (!known.contains(dataset)) {
-                    throw new IllegalArgumentException("unknown dataset " + dataset);
-                }
+            // only a staging dataset loads on its own: every other dataset is the system of record
+            Set<String> staging = Datasets.ALL.stream().filter(d -> d.kind() == Dataset.Kind.STAGING)
+                    .map(Dataset::name).collect(Collectors.toSet());
+            if (datasetGiven && (datasets.isEmpty() || !staging.containsAll(datasets))) {
+                throw new IllegalArgumentException("--dataset only stages DALYTRAN.PS");
             }
-            if (!datasets.isEmpty() && (unloadDir != null || golden != null)) {
-                throw new IllegalArgumentException("--dataset only applies to a load");
+            if (datasetGiven && (replace || unloadDir != null || golden != null)) {
+                throw new IllegalArgumentException("--dataset stages another day: it takes no --replace, --unload or "
+                        + "--golden");
             }
             if (dataDir == null && golden == null) {
                 dataDir = findDataDir(Path.of("").toAbsolutePath());
