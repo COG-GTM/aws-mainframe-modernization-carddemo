@@ -12,13 +12,22 @@ restore() {
   git -C "$repo" apply -R "$patch"
   (cd "$repo/modernization" && mvn -B -q install -DskipTests -pl batch-service)
 }
-trap restore EXIT
+t="$repo/modernization/verification/target"
+# golden/ ends as the passing run again, pass or fail; this run's reports and datasets go to golden/one-cent/
+restore_evidence() {
+  if [ -d "$t/golden-baseline" ]; then
+    rm -rf "$t/golden-baseline/one-cent"
+    [ -d "$t/golden" ] && mv "$t/golden" "$t/golden-baseline/one-cent"
+    mv "$t/golden-baseline" "$t/golden"
+  fi
+}
+trap 'restore_evidence; restore' EXIT
 cd modernization
 mvn -B -q install -DskipTests -pl batch-service
-t=verification/target
 # keep the passing run's evidence; only this run's report may prove the failure
 rm -rf "$t/golden-baseline" "$t/failsafe-baseline"
-[ -d "$t/golden" ] && mv "$t/golden" "$t/golden-baseline"
+mkdir -p "$t/golden"
+mv "$t/golden" "$t/golden-baseline"
 [ -d "$t/failsafe-reports" ] && mv "$t/failsafe-reports" "$t/failsafe-baseline"
 report="$t/golden/READACCT.txt"
 if mvn -B -pl verification verify -Dgolden.required=true -Dit.test='GoldenSetIT#readacct*'; then
@@ -30,8 +39,4 @@ if ! grep -q 'field OUT-ACCT-REC.OUT-ACCT-CURR-BAL (bytes 13-24) expected 194.00
   exit 1
 fi
 grep -m 3 'OUT-ACCT-CURR-BAL' "$report"
-# golden/ is the passing run again; the mutated run (reports and datasets) moves to golden/one-cent/
-mv "$t/golden" "$t/golden-one-cent"
-if [ -d "$t/golden-baseline" ]; then mv "$t/golden-baseline" "$t/golden"; else mkdir -p "$t/golden"; fi
-mv "$t/golden-one-cent" "$t/golden/one-cent"
 echo "g-harness self-check OK: the one-cent mutation turned the golden set red"
