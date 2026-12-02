@@ -15,9 +15,12 @@ Navigation is `XCTL` driven by menu options (COMEN02Y, COADM02Y) and PF keys.
 - First display (`EIBCALEN = 0`, `CDEMO-PGM-ENTER`) is a `GET`; ENTER on a re-entered screen is `POST`/`PUT`/`DELETE`.
   No server-side conversation state.
 - `XCTL` and PF-key navigation → React routes (architecture.md §7). ENTER submit, PF3 back, PF4 clear,
-  PF5 save/delete, PF7/PF8 page, PF12 cancel; each is a button with the function key as shortcut.
+  PF5 save/delete, PF7/PF8 page, PF12 cancel by default; each is a button with the function key as shortcut. The
+  action of a key on a screen comes from that program's `EVALUATE EIBAID` (COUSR02C PF3 saves via
+  `UPDATE-USER-INFO` before returning).
 - Browses (`STARTBR`/`READNEXT`/`READPREV`) → keyset pages, page size = BMS rows. ENDFILE ends the page: the rows
-  read before it are returned with `hasNext`/`hasPrev` false and the COBOL message, as COTRN00C
+  read before it are returned with the flag for the exhausted direction false (`hasNext` paging forward, `hasPrev`
+  paging back; the other flag is unchanged) and the COBOL message, as COTRN00C
   `PROCESS-PAGE-FORWARD` keeps the rows it already populated.
 - `LINK`/`CALL` → in-process method calls; `WRITEQ TD` job submit (CORPT00C) → batch launch API.
 - Service methods mirror COBOL paragraphs, e.g. COSGN00C `PROCESS-ENTER-KEY` → `processEnterKey`, COSGN00C

@@ -98,8 +98,9 @@ repositories) → `client` (calls to other services' `/internal/v1`). Packages n
 
 Allocation rule (L16, L17): the records one COBOL unit of work rewrites together stay in one service where possible.
 COACTUPC rewrites account **and** customer in one task, so customer, account and the card cross-reference share
-`account-service`. Where a unit of work still spans two services (COBIL00C, CBTRN02C, CBACT04C) it goes through
-the posting outbox in §5.2.
+`account-service`. Where a unit of work still spans two services it goes through §5.2: COBIL00C and CBTRN02C use
+the posting outbox; CBACT04C uses the interest-cycle API and writes its interest transactions to `SYSTRAN`, which
+COMBTRAN loads into TRANSACT.
 
 ### 5.1 VSAM cluster → table → owner
 
@@ -131,7 +132,7 @@ Extra tables (not VSAM): `account.account_postings` (posting ledger, unique `tra
 |---|---|---|
 | COBIL00C `WRITE-TRANSACT-FILE` then `UPDATE-ACCTDAT-FILE` (C1) | TRANSACT + ACCTDAT | transaction-service writes the transaction **and** an outbox row in one local transaction, then calls account-service `POST /internal/v1/accounts/{acctId}/postings` (idempotent by TRAN-ID, L16: a replay succeeds only if account, amount, date and posting type all match; any difference is 409). A relay retries pending outbox rows; a reconciliation query lists postings without a transaction and the reverse (L17). |
 | CBTRN02C `2700-UPDATE-TCATBAL`, `2800-UPDATE-ACCOUNT-REC`, `2900-WRITE-TRANSACTION-FILE` (C2) | TCATBALF + ACCTDAT + TRANSACT | Same posting path: TCATBAL + TRANSACT + outbox locally, account delta through the idempotent posting API. |
-| CBACT04C `1050-UPDATE-ACCOUNT` | ACCTDAT | account-service `POST /internal/v1/accounts/{acctId}/interest-cycles` idempotent by (account, PARM-DATE) (L15, L22). |
+| CBACT04C `1050-UPDATE-ACCOUNT`, `1300-B-WRITE-TX` | ACCTDAT + SYSTRAN | Account: account-service `POST /internal/v1/accounts/{acctId}/interest-cycles` idempotent by (account, PARM-DATE) (L15, L22). Interest transactions: written to the `SYSTRAN(+1)` generation by batch-service, not posted; COMBTRAN inserts them into TRANSACT. No outbox. |
 | COACTUPC `9600-WRITE-PROCESSING` (C3) | ACCTDAT + CUSTDAT | One local transaction in account-service (co-located). |
 
 ## 6. Program allocation
@@ -147,7 +148,7 @@ Extra tables (not VSAM): `account.account_postings` (posting ledger, unique `tra
 | COUSR03C | online | auth-service | `GET/DELETE /api/v1/users/{userId}` + screen COUSR03 |
 | COACTVWC | online | account-service | `GET /api/v1/accounts/{acctId}` (account + customer via CXACAIX) + screen COACTVW |
 | COACTUPC | online | account-service | `GET/PUT /api/v1/accounts/{acctId}` + screen COACTUP |
-| COCRDLIC | online | card-service | `GET /api/v1/cards` (keyset page, account/card filters) + screen COCRDLI |
+| COCRDLIC | online | card-service | `POST /api/v1/cards/search` (account/card filters and keyset cursor in the body) + screen COCRDLI |
 | COCRDSLC | online | card-service | `POST /api/v1/cards/lookup` (account + card number in the body) + screen COCRDSL |
 | COCRDUPC | online | card-service | `POST /api/v1/cards/lookup`, `PUT /api/v1/cards` (card number in the body) + screen COCRDUP |
 | COTRN00C | online | transaction-service | `GET /api/v1/transactions` (keyset page) + screen COTRN00 |
@@ -203,7 +204,8 @@ shortcut (§8).
 
 Selected keys replace `CDEMO-ACCT-ID` / `CDEMO-CARD-NUM` in the COMMAREA: the account id travels as a query parameter
 (`/accounts/view?acctId=00000000001`); a card number never appears in a URL path or query (browser history, proxy
-logs) and travels in React Router `location.state` and request bodies. nginx and service logs mask 13–19 digit runs. Admin (A) users have every U authority, as COMEN01C
+logs) and travels in React Router `location.state` and request bodies. That includes card search filters and page
+cursors, which is why COCRDLIC's browse is a `POST` search. nginx and service logs mask 13–19 digit runs. Admin (A) users have every U authority, as COMEN01C
 only blocks type U from type-A options.
 
 ## 8. CICS → Java/React mapping
@@ -217,7 +219,7 @@ Detail in [ADR-0005](../adr/0005-cics-to-rest-mapping.md), [ADR-0006](../adr/000
 | Pseudo-conversational `RETURN TRANSID` + `RECEIVE MAP` / `SEND MAP` | Stateless REST: first display (`EIBCALEN = 0` / `CDEMO-PGM-ENTER`) = `GET`; ENTER on a re-entered screen (`CDEMO-PGM-REENTER`) = `POST`/`PUT`/`DELETE`. No server session. |
 | `SEND MAP … ERASE` with `WS-MESSAGE` / `ERRMSGO` | Response body field `message` (info) or the error envelope (`message`, `fieldErrors`). |
 | Cursor positioning (`MOVE -1 TO …L`) | `fieldErrors[0].field` → React focuses that input. |
-| `READ … UPDATE` + `REWRITE` | JPA `@Version`; GET returns `version`, PUT requires it; mismatch → 409 `CHANGED` with the COBOL text (L18). |
+| `READ … UPDATE` + `REWRITE` | JPA `@Version`; the read (GET or card lookup) returns `version`, PUT requires it; mismatch → 409 `CHANGED` with the COBOL text (L18). |
 | `WRITE` with `DUPREC`/`DUPKEY` | Unique constraint → 409 `DUPREC`. |
 | `STARTBR`/`READNEXT`/`READPREV`/`ENDBR` | Keyset pagination: `?startKey=&direction=FORWARD|BACKWARD&size=` with `COLLATE "C"` ordering (L11, L19); page size = BMS row count. |
 | `RESP(WS-RESP-CD)` + `EVALUATE DFHRESP(…)` | One `CicsResp` enum → HTTP status through the error envelope (§9). |
@@ -228,9 +230,9 @@ Detail in [ADR-0005](../adr/0005-cics-to-rest-mapping.md), [ADR-0006](../adr/000
 | `ASSIGN`, `ASKTIME`, `FORMATTIME` | Injected `java.time.Clock` (frozen in golden-set runs). |
 | `WRITEQ TD QUEUE('JOBS')` (CORPT00C → internal reader) | `POST /api/v1/reports/transactions` → batch-service launches `TRANREPT` with validated dates. |
 | `INQUIRE` (COMEN01C checks a program is installed) | Menu entry for an extension program is disabled. |
-| PF keys | ENTER = submit, PF3 = back to `from` (or menu), PF4 = clear, PF5 = save/confirm delete, PF7/PF8 = page back/forward, PF12 = cancel. Buttons plus `F3`… keyboard shortcuts. |
+| PF keys | Default: ENTER = submit, PF3 = back to `from` (or menu), PF4 = clear, PF5 = save/confirm delete, PF7/PF8 = page back/forward, PF12 = cancel. Each screen follows its program's `EVALUATE EIBAID`, which wins over the default: COUSR02C PF3 runs `UPDATE-USER-INFO` before going back, so its PF3 saves. Buttons plus `F3`… keyboard shortcuts. |
 | BMS attributes (protected, bright, colour) | Read-only inputs, emphasis and error styling; no 3270 colours. |
-| `CEMT SET FILE CLOSED/OPEN` (CLOSEFIL/OPENFIL) | Batch window: `batch.batch_window` flag; while set, online writes in the affected service return 503 `NOTOPEN`. |
+| `CEMT SET FILE CLOSED/OPEN` (CLOSEFIL/OPENFIL) | Batch window: `batch.batch_window` flag naming the closed files (CLOSEFIL closes TRANSACT, CCXREF, ACCTDAT, CXACAIX, USRSEC). While set, every online request that reads or writes a closed file returns 503 `NOTOPEN`, as a CICS file request on a closed file fails; CUSTDAT and CARDDAT stay available. |
 
 ## 9. Error envelope and RESP codes
 
@@ -253,13 +255,13 @@ Every non-2xx response from every service has this body (`application/problem+js
 | `DFHRESP(NORMAL)` | — | 200 / 201 / 204 | — |
 | `DFHRESP(NOTFND)` | `NOTFND` | 404 | COTRN01C `READ-TRANSACT-FILE` "Transaction ID NOT found..." |
 | `DFHRESP(DUPREC)` / `DFHRESP(DUPKEY)` | `DUPREC` | 409 | COUSR01C `WRITE-USER-SEC-FILE` "User ID already exist..." |
-| `DFHRESP(ENDFILE)` | — | 200 with the rows read before end of file, `hasNext=false` (or `hasPrev=false`), `message` set | COTRN00C `READNEXT-TRANSACT-FILE` "You have reached the bottom of the page..." |
+| `DFHRESP(ENDFILE)` | — | 200 with the rows read before end of file; only the exhausted direction's flag is false (`hasNext` forward, `hasPrev` backward); `message` set | COTRN00C `READNEXT-TRANSACT-FILE` "You have reached the bottom of the page..." |
 | Record changed between screens | `CHANGED` | 409 | COACTUPC `9700-CHECK-CHANGE-IN-REC`, COCRDUPC `9300-CHECK-CHANGE-IN-REC` |
 | Edit failure (`WS-ERR-FLG` / `INPUT-ERROR`) | `VALIDATION` | 400 | COTRN02C `VALIDATE-INPUT-DATA-FIELDS` |
 | Sign-on rejected | `SIGNON_FAILED` | 401 | COSGN00C `READ-USER-SEC-FILE` "Wrong Password. Try again ..." |
 | No / expired token | `NOTAUTH` | 401 | — |
 | Role not allowed (user type) | `NOTAUTH` | 403 | COMEN01C `PROCESS-ENTER-KEY` admin-only option |
-| Batch window open (file closed) | `NOTOPEN` | 503 | CLOSEFIL |
+| Batch window open (file closed, read or write) | `NOTOPEN` | 503 | CLOSEFIL |
 | `WHEN OTHER` RESP | `IOERR` | 500 | COSGN00C `READ-USER-SEC-FILE` "Unable to verify the User ..." (logged at ERROR) |
 | ABEND / unhandled exception | `ABEND` | 500 | COACTUPC `ABEND-ROUTINE` (logged at ERROR with program, paragraph, traceId) |
 
@@ -309,7 +311,9 @@ Flows (from `app/scheduler/CardDemo.controlm` and `CardDemo.ca7`):
 
 Cron is off by default in the `local` profile. CLI: `java -jar batch-service.jar --job=POSTTRAN --dd=DALYTRAN=… --parm=…`
 exits with the job's return code. Financial and load jobs (POSTTRAN, INTCALC, COMBTRAN, TRANBKP, CREASTMT and the
-load jobs) are keyed by business date, so a second launch for the same period is refused (L22). Report and extract
+load jobs) are keyed by business date, so a second launch for a period that already **completed** is refused (L22).
+Relaunching a `FAILED` or `STOPPED` instance with the same parameters (CLI, HTTP or the flow) is a Spring Batch
+restart from the last committed chunk; idempotent posting keys make the replayed chunk safe. Report and extract
 jobs (TRANREPT, PRTCATBL, READ*, CBEXPORT) are keyed by their run parameters plus a request id, so two TRANREPT
 requests with different date windows on the same day both run.
 
