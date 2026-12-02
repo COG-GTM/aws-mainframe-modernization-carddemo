@@ -110,7 +110,9 @@ public class InternalApiAuthFilter extends OncePerRequestFilter {
     }
 
     /** Caller-supplied text (token header fields, paths) cannot start a forged log line. */
+    /** Control characters replaced; 11-19 digit runs (account and card numbers) masked per architecture §7. */
     static String printable(String text) {
-        return text == null ? null : text.replaceAll("\\p{Cntrl}", "?");
+        return text == null ? null
+                : text.replaceAll("\\p{Cntrl}", "?").replaceAll("(?<!\\d)\\d{11,19}(?!\\d)", "****");
     }
 }
