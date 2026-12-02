@@ -10,9 +10,15 @@ import com.carddemo.dataloader.Dataset.Kind;
 import com.carddemo.dataloader.Dataset.Table;
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.nio.ByteBuffer;
+import java.nio.channels.SeekableByteChannel;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
+import java.nio.file.OpenOption;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
+import java.nio.file.attribute.FileAttribute;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -24,7 +30,9 @@ import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
+import java.util.UUID;
 import java.util.stream.Collectors;
 
 /**
@@ -146,17 +154,37 @@ public final class DataUnloader {
 
     /**
      * Writes a new owner-only file next to {@code path} and renames it over {@code path}: the data holds PII (SSNs,
-     * card numbers), and a rename replaces a planted symlink instead of following it.
+     * card numbers). The temporary file is created and written through one exclusive, no-follow open, the format
+     * directory must not be a symlink, and the rename replaces a planted symlink instead of following it.
      */
     private static void write(Path path, byte[] bytes) {
+        Path dir = path.getParent();
+        boolean posix = dir.getFileSystem().supportedFileAttributeViews().contains("posix");
         try {
-            Files.createDirectories(path.getParent());
-            Path tmp = path.getParent().getFileSystem().supportedFileAttributeViews().contains("posix")
-                    ? Files.createTempFile(path.getParent(), ".unload-", ".tmp",
-                            PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")))
-                    : Files.createTempFile(path.getParent(), ".unload-", ".tmp");
+            if (Files.isSymbolicLink(dir)) {
+                throw new LoadException("--unload: " + dir.getFileName() + " is a symlink; unload to a private directory");
+            }
+            if (!Files.isDirectory(dir, LinkOption.NOFOLLOW_LINKS)) {
+                if (posix) {
+                    Files.createDirectories(dir,
+                            PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwx------")));
+                } else {
+                    Files.createDirectories(dir);
+                }
+            }
+            Path tmp = dir.resolve(".unload-" + UUID.randomUUID() + ".tmp");
+            Set<OpenOption> options = Set.of(StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE,
+                    LinkOption.NOFOLLOW_LINKS);
+            FileAttribute<?>[] ownerOnly = posix ? new FileAttribute<?>[] {
+                    PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------"))}
+                    : new FileAttribute<?>[0];
             try {
-                Files.write(tmp, bytes);
+                try (SeekableByteChannel out = Files.newByteChannel(tmp, options, ownerOnly)) {
+                    ByteBuffer buffer = ByteBuffer.wrap(bytes);
+                    while (buffer.hasRemaining()) {
+                        out.write(buffer);
+                    }
+                }
                 Files.move(tmp, path, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
             } finally {
                 Files.deleteIfExists(tmp);
