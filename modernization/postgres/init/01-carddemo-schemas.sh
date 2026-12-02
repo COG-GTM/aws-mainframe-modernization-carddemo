@@ -19,8 +19,10 @@ for svc in "${SERVICES[@]}"; do
     echo "carddemo: missing $pw_file" >&2
     exit 1
   fi
+  # The password is read by psql itself (\set with backquotes), never passed on a command line (ps / /proc).
   psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname "$POSTGRES_DB" \
-       -v role="carddemo_$svc" -v schema="$svc" -v pw="$(cat "$pw_file")" -v db="$POSTGRES_DB" <<-'SQL'
+       -v role="carddemo_$svc" -v schema="$svc" -v pw_file="$pw_file" -v db="$POSTGRES_DB" <<-'SQL'
+	\set pw `cat :'pw_file'`
 	CREATE ROLE :"role" LOGIN PASSWORD :'pw' NOSUPERUSER NOCREATEDB NOCREATEROLE;
 	GRANT CONNECT ON DATABASE :"db" TO :"role";
 	CREATE SCHEMA :"schema" AUTHORIZATION :"role";
