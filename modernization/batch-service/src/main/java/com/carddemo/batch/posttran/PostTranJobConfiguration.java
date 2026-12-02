@@ -188,9 +188,11 @@ public class PostTranJobConfiguration {
             if (given != null) {
                 long id = Long.parseLong(given);
                 Integer known = jdbc.queryForObject("select count(*) from batch.batch_job_instance where "
-                        + "job_instance_id = ?", Integer.class, id);
+                        + "job_instance_id = ? and job_name = ? and job_key like 'data-loader:%'", Integer.class, id,
+                        JOB);
                 if (known == null || known == 0) {
-                    throw new IllegalStateException(DALYTRAN_INSTANCE + " " + id + " is not a job instance");
+                    throw new IllegalStateException(DALYTRAN_INSTANCE + " " + id
+                            + " is not a data-loader DALYTRAN staging instance");
                 }
                 return id;
             }

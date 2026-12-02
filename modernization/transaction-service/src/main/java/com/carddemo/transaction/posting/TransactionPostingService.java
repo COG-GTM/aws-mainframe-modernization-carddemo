@@ -181,7 +181,9 @@ public class TransactionPostingService {
         event.put("typeCd", p.typeCd());
         event.put("catCd", p.catCd());
         event.put("amt", p.amt().setScale(2));
-        event.put("cardNum", p.cardNum());
+        // last four only: event readers do not get the PAN that TRANSACT holds
+        event.put("cardLast4", p.cardNum() == null || p.cardNum().length() < 4 ? null
+                : p.cardNum().substring(p.cardNum().length() - 4));
         event.put("origTs", p.origTs());
         event.put("procTs", p.procTs());
         event.put("tcatbalCreated", created);
