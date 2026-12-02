@@ -12,7 +12,7 @@ Citation format: `Lnnn` or `Lnnn-mmm` is a line range of the program's own sourc
 
 | Program | Kind | Source | Lines | Paragraphs | Messages | File I/O | Arithmetic | Rules |
 |---|---|---|---|---|---|---|---|---|
-| [CBACT01C](CBACT01C.md) | batch | `app/cbl/CBACT01C.cbl` | 430 | 17 | 30 | 10 | 3 | incomplete |
+| [CBACT01C](CBACT01C.md) | batch | `app/cbl/CBACT01C.cbl` | 430 | 17 | 30 | 10 | 3 | curated |
 | [CBACT02C](CBACT02C.md) | batch | `app/cbl/CBACT02C.cbl` | 178 | 6 | 9 | 3 | 3 | curated |
 | [CBACT03C](CBACT03C.md) | batch | `app/cbl/CBACT03C.cbl` | 178 | 6 | 10 | 3 | 3 | curated |
 | [CBACT04C](CBACT04C.md) | batch | `app/cbl/CBACT04C.cbl` | 652 | 23 | 27 | 17 | 5 | curated |
@@ -40,6 +40,6 @@ Citation format: `Lnnn` or `Lnnn-mmm` is a line range of the program's own sourc
 | [COTRN02C](COTRN02C.md) | online (CICS) | `app/cbl/COTRN02C.cbl` | 783 | 18 | 42 | 6 | 5 | incomplete |
 | [COUSR00C](COUSR00C.md) | online (CICS) | `app/cbl/COUSR00C.cbl` | 695 | 16 | 14 | 4 | 5 | incomplete |
 | [COUSR01C](COUSR01C.md) | online (CICS) | `app/cbl/COUSR01C.cbl` | 299 | 9 | 11 | 1 | 0 | curated |
-| [COUSR02C](COUSR02C.md) | online (CICS) | `app/cbl/COUSR02C.cbl` | 414 | 11 | 18 | 2 | 0 | incomplete |
+| [COUSR02C](COUSR02C.md) | online (CICS) | `app/cbl/COUSR02C.cbl` | 414 | 11 | 18 | 2 | 0 | curated |
 | [COUSR03C](COUSR03C.md) | online (CICS) | `app/cbl/COUSR03C.cbl` | 359 | 11 | 13 | 2 | 0 | curated |
 | [CSUTLDTC](CSUTLDTC.md) | batch | `app/cbl/CSUTLDTC.cbl` | 157 | 3 | 0 | 0 | 0 | curated |

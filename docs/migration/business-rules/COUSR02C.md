@@ -1,8 +1,31 @@
 # COUSR02C business rules
 
+Update user (transaction `CU02`, program `COUSR02C`, L36-37; mapset `COUSR02` map `COUSR2A`). Reads a USRSEC record
+(`USRSEC  `, L39), lets the admin change first name, last name, password and type, and REWRITEs it.
+
 ## Business rules
 
-_Not written yet._
+| Paragraph | Rule | Message | Source |
+|---|---|---|---|
+| MAIN-PARA | No commarea: XCTL to `COSGN00C`. First entry: if COUSR00C passed a selected user (CDEMO-CU02-USR-SELECTED) it is looked up at once. | - | L90-105 |
+| MAIN-PARA | ENTER looks up. **PF3 saves first** (UPDATE-USER-INFO) and then returns to CDEMO-FROM-PROGRAM (default `COADM01C`). PF4 clears; PF5 saves; PF12 returns to `COADM01C` without saving; other keys: | `Invalid key pressed. Please see below...` (app/cpy/CSMSG01Y.cpy:20-21) | L108-130 |
+| MAIN-PARA | `RETURN TRANSID('CU02')` with the commarea. | - | L135-139 |
+| PROCESS-ENTER-KEY | User id blank: `User ID can NOT be empty...`; else READ and show first name, last name, password and type. | `User ID can NOT be empty...` | L143-175 |
+| UPDATE-USER-INFO | Required in order: user id, first name, last name, password, user type. | `First Name can NOT be empty...` / `Last Name can NOT be empty...` / `Password can NOT be empty...` / `User Type can NOT be empty...` | L179-209 |
+| UPDATE-USER-INFO | READ UPDATE, then compare each field exactly (case-sensitive) with the record; any difference moves the new value and REWRITEs. No difference: | `Please modify to update ...` | L215-245 |
+| READ-USER-SEC-FILE | `EXEC CICS READ DATASET('USRSEC') RIDFLD(SEC-USR-ID) UPDATE` (key `X(8)`). NORMAL: | `Press PF5 key to save your updates ...` | L320-339 |
+| READ-USER-SEC-FILE | NOTFND / other (other also DISPLAYs RESP/REAS): | `User ID NOT found...` / `Unable to lookup User...` | L340-352 |
+| UPDATE-USER-SEC-FILE | `EXEC CICS REWRITE DATASET('USRSEC')` of the locked record. NORMAL: green `User ` + id + ` has been updated ...`. | ` has been updated ...` | L358-376 |
+| UPDATE-USER-SEC-FILE | NOTFND / other: | `User ID NOT found...` / `Unable to Update User...` | L377-389 |
+| RETURN-TO-PREV-SCREEN | XCTL to CDEMO-TO-PROGRAM (default `COSGN00C`). | - | L250-264 |
+| SEND-USRUPD-SCREEN | Header, message, SEND MAP ERASE CURSOR. | - | L266-281 |
+| RECEIVE-USRUPD-SCREEN | RECEIVE MAP. | - | L283-294 |
+| POPULATE-HEADER-INFO | Titles, tran/program, date, time. | - | L296-318 |
+| CLEAR-CURRENT-SCREEN | PF4: clear and resend. | - | L395-398 |
+| INITIALIZE-ALL-FIELDS | Fields and message to spaces. | - | L403-412 |
+
+- No optimistic check: the update is applied to whatever is on file at PF5 time (unlike COACTUPC / COCRDUPC). User type and password are stored as typed (see COUSR01C residual risk on case).
+- **Assumption:** PF3 with a blank or unchanged screen shows the edit message on the current screen and then XCTLs away anyway, so the message is never seen; the port should save-then-exit on PF3 the same way.
 
 <!-- BEGIN GENERATED SOURCE FACTS: do not edit below this line -->
 

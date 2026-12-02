@@ -1,8 +1,32 @@
 # CBACT01C business rules
 
+Batch account extract (`app/jcl/READACCT.jcl`, STEP05). Reads every ACCTFILE record in key order and writes three test
+outputs: a fixed record (OUTFILE), an array record (ARRYFILE) and two variable-length records (VBRCFILE).
+
 ## Business rules
 
-_Not written yet._
+| Paragraph | Rule | Source |
+|---|---|---|
+| (entry) | DISPLAY start, open ACCTFILE input and OUTFILE, ARRYFILE, VBRCFILE output, loop to EOF (DISPLAY each ACCOUNT-RECORD), close ACCTFILE only, DISPLAY end, GOBACK (RC 0). | L141-160 |
+| 0000-ACCTFILE-OPEN | `OPEN INPUT` KSDS sequential by `FD-ACCT-ID 9(11)` (L29-33); error `ERROR OPENING ACCTFILE` then abend. | L317-332 |
+| 2000-OUTFILE-OPEN | `OPEN OUTPUT OUT-FILE`; error `ERROR OPENING OUTFILE` + status, abend. | L334-350 |
+| 3000-ARRFILE-OPEN | `OPEN OUTPUT ARRY-FILE`; error `ERROR OPENING ARRAYFILE`, abend. | L352-368 |
+| 4000-VBRFILE-OPEN | `OPEN OUTPUT VBRC-FILE`; error `ERROR OPENING VBRC FILE`, abend. | L370-386 |
+| 1000-ACCTFILE-GET-NEXT | READ next; `00` processes the record (display, fixed, array, two VB writes); `10` EOF; other `ERROR READING ACCOUNT FILE`, abend. | L165-198 |
+| 1100-DISPLAY-ACCT-RECORD | DISPLAY each account field with a label (`ACCT-ID :` ... `ACCT-GROUP-ID :`) and a dashed line. | L200-213 |
+| 1300-POPUL-ACCT-RECORD | Copies id, status, balance, limits, open and expiry dates, cycle credit, group id. Reissue date converted by `CALL 'COBDATFT'` (input type `2`, output type `2`). | L215-240 |
+| 1300-POPUL-ACCT-RECORD | **Source fact:** cycle debit is written as `2525.00` when the account's cycle debit is zero, and is **not copied** otherwise (the output field keeps whatever the record area held). | L236-238 |
+| 1350-WRITE-ACCT-RECORD | WRITE OUT-ACCT-REC; status other than `00`/`10`: `ACCOUNT FILE WRITE STATUS IS:`, abend. | L242-251 |
+| 1400-POPUL-ARRAY-RECORD | Array: entries 1 and 2 = current balance with cycle debit 1005.00 / 1525.00; entry 3 = balance -1025.00, cycle debit -2500.00 (constants). | L253-261 |
+| 1450-WRITE-ARRY-RECORD | WRITE; non-`00` abend. | L263-274 |
+| 1500-POPUL-VBRC-RECORD | VB1: id + status; VB2: id, balance, credit limit, reissue year; both DISPLAYed. | L276-285 |
+| 1550-WRITE-VB1-RECORD | Record length 12, WRITE; non-`00` abend. | L287-300 |
+| 1575-WRITE-VB2-RECORD | Record length 39, WRITE; non-`00` abend. | L302-315 |
+| 9000-ACCTFILE-CLOSE | CLOSE ACCTFILE; error `ERROR CLOSING ACCOUNT FILE`, abend. The three output files are never closed explicitly. | L388-404 |
+| 9910-DISPLAY-IO-STATUS | `FILE STATUS IS: NNNN`. | L413-426 |
+| 9999-ABEND-PROGRAM | `ABENDING PROGRAM`, `CEE3ABD` ABCODE 999 TIMING 0. | L406-410 |
+
+- **Assumption:** COBDATFT is an external assembler date-format routine not in this repository; with types `2`/`2` the reissue date passes through as `YYYY-MM-DD`. VBRCFILE record-length handling follows prior-work-lessons L24.
 
 <!-- BEGIN GENERATED SOURCE FACTS: do not edit below this line -->
 
