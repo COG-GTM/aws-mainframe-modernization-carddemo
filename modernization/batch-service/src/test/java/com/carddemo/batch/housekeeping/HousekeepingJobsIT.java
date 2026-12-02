@@ -98,19 +98,17 @@ class HousekeepingJobsIT {
             load.commit();
         }
 
-        Path backupFile = DATASETS.resolve("backup");
-        BatchRunResult backup = run("TRANBKP", "--dd=FILEOUT=" + backupFile);
+        BatchRunResult backup = run("TRANBKP");
 
         assertThat(backup.returnCode()).isZero();
         assertThat(tables.unload(Datasets.TRANSACTIONS)).isEmpty();
-        assertThat(Files.readAllBytes(backupFile)).isEqualTo(concat(one, three));
 
         Path systran = DATASETS.resolve("systran");
         byte[] duplicate = tran(3, "0000000000000001");
         Files.write(systran, concat(two, duplicate));
         Path combined = DATASETS.resolve("combined");
-        BatchRunResult combine = run("COMBTRAN", "--dd=SORTIN=" + backupFile, "--dd=SORTIN2=" + systran,
-                "--dd=SORTOUT=" + combined, "--dd=TRANSACT=" + combined);
+        // SORTIN is TRANSACT.BKUP(0), the generation TRANBKP just cataloged; TRANSACT defaults to SORTOUT
+        BatchRunResult combine = run("COMBTRAN", "--dd=SORTIN2=" + systran, "--dd=SORTOUT=" + combined);
 
         assertThat(Files.readAllBytes(combined)).isEqualTo(concat(one, duplicate, two, three));
         assertThat(combine.returnCode()).as("duplicate key 1 is not loaded").isEqualTo(8);

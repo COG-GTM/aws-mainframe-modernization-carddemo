@@ -1,6 +1,7 @@
 package com.carddemo.batch.combtran;
 
 import com.carddemo.batch.framework.DatasetResolver;
+import com.carddemo.batch.framework.BatchCommandLine;
 import com.carddemo.batch.framework.GdgCatalog;
 import com.carddemo.batch.framework.JclJobs;
 import com.carddemo.batch.framework.RecordFormat;
@@ -84,7 +85,11 @@ public class CombTranJobConfiguration {
     @CobolSource(program = "COMBTRAN")
     static RepeatStatus repro(StepContribution contribution, DatasetResolver resolver, SystemOfRecord tables) {
         var step = contribution.getStepExecution();
-        Path input = resolver.resolve(step, "TRANSACT", COMBINED);
+        // with SORTOUT overridden to a file and TRANSACT not bound, STEP10 reads what STEP05R just wrote
+        String sortout = step.getJobParameters().getString(BatchCommandLine.DD_PREFIX + "SORTOUT");
+        String transact = step.getJobParameters().getString(BatchCommandLine.DD_PREFIX + "TRANSACT");
+        Path input = transact == null && sortout != null && !GdgCatalog.isRelativeReference(sortout)
+                ? Path.of(sortout) : resolver.resolve(step, "TRANSACT", COMBINED);
         List<byte[]> records = RecordFormat.FB.read(JobFiles.read("TRANSACT", input), LRECL);
         TableAppender.Result result;
         try (SystemOfRecord.Load load = tables.begin()) {
