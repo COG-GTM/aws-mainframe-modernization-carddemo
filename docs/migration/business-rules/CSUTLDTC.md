@@ -1,6 +1,6 @@
 # CSUTLDTC business rules
 
-Date-validation subprogram: `CALL 'CSUTLDTC' USING date, format, result` from COTRN02C (L393, L413 there), CORPT00C and the
+Date-validation subprogram: `CALL 'CSUTLDTC' USING date, format, result` from `app/cbl/COTRN02C.cbl:393`, `app/cbl/CORPT00C.cbl:392` and the
 shared copybook `app/cpy/CSUTLDPY.cpy:293`. Wraps the Language Environment service CEEDAYS.
 
 ## Business rules

@@ -1,8 +1,28 @@
 # COSGN00C business rules
 
+Sign-on (transaction `CC00`, program `COSGN00C`, L36-37; mapset `COSGN00` map `COSGN0A`). Validates user id and password
+against the USRSEC KSDS (`USRSEC  `, L39; layout `app/cpy/CSUSR01Y.cpy:17-23`) and routes admins to `COADM01C`, others to `COMEN01C`.
+
 ## Business rules
 
-_Not written yet._
+| Paragraph | Rule | Message | Source |
+|---|---|---|---|
+| MAIN-PARA | No commarea: send an empty sign-on screen, cursor on user id. | - | L80-83 |
+| MAIN-PARA | ENTER: process. PF3: send plain text `CCDA-MSG-THANK-YOU` and end the conversation (RETURN with no TRANSID). Any other key: | `Invalid key pressed. Please see below...` (app/cpy/CSMSG01Y.cpy:20-21) | L85-94 |
+| MAIN-PARA | `RETURN TRANSID('CC00') COMMAREA(CARDDEMO-COMMAREA)`. | - | L98-102 |
+| PROCESS-ENTER-KEY | RECEIVE MAP. User id blank / low-values: | `Please enter User ID ...` | L110-122 |
+| PROCESS-ENTER-KEY | Password blank / low-values: | `Please enter Password ...` | L123-127 |
+| PROCESS-ENTER-KEY | User id and password are both **upper-cased** (`FUNCTION UPPER-CASE`) before lookup and compare, so sign-on is case-insensitive and stored passwords must be upper case. | - | L132-136 |
+| READ-USER-SEC-FILE | `EXEC CICS READ DATASET('USRSEC')` by user id `X(8)` (no UPDATE). | - | L209-219 |
+| READ-USER-SEC-FILE | Found and `SEC-USR-PWD` = entered password: commarea from-tranid `CC00`, from-program `COSGN00C`, user id, user type, context 0; XCTL `COADM01C` if type admin (`A`), else `COMEN01C`. | - | L222-240 |
+| READ-USER-SEC-FILE | Wrong password (cursor on password): | `Wrong Password. Try again ...` | L241-245 |
+| READ-USER-SEC-FILE | RESP 13 (NOTFND): | `User not found. Try again ...` | L247-251 |
+| READ-USER-SEC-FILE | Any other RESP: | `Unable to verify the User ...` | L252-256 |
+| SEND-SIGNON-SCREEN | Header, message to ERRMSG, SEND MAP ERASE CURSOR. | - | L145-160 |
+| SEND-PLAIN-TEXT | SEND TEXT ERASE FREEKB, then RETURN. | `Thank you for using CardDemo application...` (app/cpy/CSMSG01Y.cpy:18-19) | L162-172 |
+| POPULATE-HEADER-INFO | Titles, tran/program, date `MM/DD/YY`, time `HH:MM:SS`, CICS APPLID and SYSID via `ASSIGN`. | - | L177-205 |
+
+- Passwords are compared in clear text (`PIC X(08)`); no lockout or retry count exists. **Assumption:** the port keeps the 8-character upper-case comparison for parity and hashes at rest as a recorded deviation.
 
 <!-- BEGIN GENERATED SOURCE FACTS: do not edit below this line -->
 

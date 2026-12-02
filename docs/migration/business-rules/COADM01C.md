@@ -1,8 +1,25 @@
 # COADM01C business rules
 
+Admin menu (transaction `CA00`, program `COADM01C`, L36-37; mapset `COADM01` map `COADM1A`). Options come from
+`app/cpy/COADM02Y.cpy`: count 6 (`app/cpy/COADM02Y.cpy:22`), programs `COUSR00C`, `COUSR01C`, `COUSR02C`, `COUSR03C`, `COTRTLIC`, `COTRTUPC` (`app/cpy/COADM02Y.cpy:26-53`).
+
 ## Business rules
 
-_Not written yet._
+| Paragraph | Rule | Message | Source |
+|---|---|---|---|
+| MAIN-PARA | `HANDLE CONDITION PGMIDERR(PGMIDERR-ERR-PARA)`. | - | L77-79 |
+| MAIN-PARA | No commarea: XCTL to sign-on `COSGN00C`. First entry: send menu. Re-entry: ENTER processes, PF3 XCTL to `COSGN00C`, other keys: | `Invalid key pressed. Please see below...` | L86-106 |
+| MAIN-PARA | `RETURN TRANSID('CA00')` with the commarea. | - | L111-115 |
+| PROCESS-ENTER-KEY | Option field right-trimmed, embedded spaces replaced with `0`, moved to `9(2)`. Not numeric, zero or > option count: | `Please enter a valid option number...` | L121-137 |
+| PROCESS-ENTER-KEY | Program name not starting `DUMMY`: from-tranid/program set, context 0, XCTL to it. Otherwise `This option ` + name + `is not installed ...` in green. | `is not installed ...` | L140-158 |
+| RETURN-TO-SIGNON-SCREEN | XCTL to CDEMO-TO-PROGRAM, default `COSGN00C`. | - | L163-173 |
+| SEND-MENU-SCREEN | Header, options, message; SEND MAP ERASE. | - | L175-190 |
+| RECEIVE-MENU-SCREEN | RECEIVE MAP. | - | L192-203 |
+| POPULATE-HEADER-INFO | Titles, tran/program, date, time. | - | L205-227 |
+| BUILD-MENU-OPTIONS | Lines `NN. name` for options 1..count into OPTN001-OPTN010 (max 10 shown). | - | L229-268 |
+| PGMIDERR-ERR-PARA | Program not installed: same `This option ... is not installed ...` message, send menu, RETURN TRANSID. | `This option ` | L270-284 |
+
+- **Assumption:** `COTRTLIC` / `COTRTUPC` (transaction-type maintenance) are outside the 31 in-scope programs; selecting them on the target should show the PGMIDERR text rather than fail.
 
 <!-- BEGIN GENERATED SOURCE FACTS: do not edit below this line -->
 

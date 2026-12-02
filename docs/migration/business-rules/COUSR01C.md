@@ -1,8 +1,27 @@
 # COUSR01C business rules
 
+Add user (transaction `CU01`, program `COUSR01C`, L36-37; mapset `COUSR01` map `COUSR1A`). Writes a new USRSEC record
+(`USRSEC  `, L39; layout `app/cpy/CSUSR01Y.cpy:17-23`).
+
 ## Business rules
 
-_Not written yet._
+| Paragraph | Rule | Message | Source |
+|---|---|---|---|
+| MAIN-PARA | No commarea: XCTL to `COSGN00C`. First entry: empty screen, cursor on first name. ENTER processes, PF3 returns to `COADM01C`, PF4 clears the screen, other keys: | `Invalid key pressed. Please see below...` (app/cpy/CSMSG01Y.cpy:20-21) | L78-102 |
+| MAIN-PARA | `RETURN TRANSID('CU01')` with the commarea. | - | L107-111 |
+| PROCESS-ENTER-KEY | Required-field edits in this order, first failure wins, cursor on that field: first name, last name, user id, password, user type. | `First Name can NOT be empty...` / `Last Name can NOT be empty...` / `User ID can NOT be empty...` / `Password can NOT be empty...` / `User Type can NOT be empty...` | L117-147 |
+| PROCESS-ENTER-KEY | No other edit: user type is not checked against `A`/`U`, user id and password are stored **as typed** (no upper-casing). | - | L148-159 |
+| WRITE-USER-SEC-FILE | `EXEC CICS WRITE DATASET('USRSEC') RIDFLD(SEC-USR-ID)` (key `X(8)`). NORMAL: fields cleared, green `User ` + id + ` has been added ...`. | ` has been added ...` | L238-259 |
+| WRITE-USER-SEC-FILE | DUPKEY / DUPREC (cursor on user id): | `User ID already exist...` | L260-266 |
+| WRITE-USER-SEC-FILE | Any other RESP: | `Unable to Add User...` | L267-273 |
+| RETURN-TO-PREV-SCREEN | XCTL to CDEMO-TO-PROGRAM (default `COSGN00C`) with from-tranid/program set, context 0. | - | L165-182 |
+| SEND-USRADD-SCREEN | Header, message, SEND MAP ERASE CURSOR. | - | L184-199 |
+| RECEIVE-USRADD-SCREEN | RECEIVE MAP. | - | L201-212 |
+| POPULATE-HEADER-INFO | Titles, tran/program, date, time. | - | L214-236 |
+| CLEAR-CURRENT-SCREEN | PF4: clear fields, resend. | - | L279-282 |
+| INITIALIZE-ALL-FIELDS | All input fields and message to spaces, cursor on first name. | - | L287-297 |
+
+- **Assumption / residual risk:** COSGN00C upper-cases the entered password before comparing (`app/cbl/COSGN00C.cbl:135`), so a user added here with lower-case letters in the password can never sign on. Keep for parity unless a fix is decided.
 
 <!-- BEGIN GENERATED SOURCE FACTS: do not edit below this line -->
 

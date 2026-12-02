@@ -7,7 +7,7 @@ opens, reads or closes one of four VSAM files, chosen by DD name, and returns th
 
 | Paragraph | Rule | Source |
 |---|---|---|
-| 0000-START | Linkage: DD `X(8)`, operation `X(1)` (`O` open, `C` close, `R` read next, `K` read by key; `W`, `Z` defined but unused), RC `X(2)`, key `X(25)`, key length `S9(4)`, data `X(1000)`. | L100-112 |
+| 0000-START | Linkage: DD `X(8)`, operation `X(1)` (`O` open, `C` close, `R` read next, `K` read by key; `W`, `Z` defined but unused), RC `X(2)`, key `X(25)`, key length `S9(4)`, data `X(1000)`. | L100-112, L118 |
 | 0000-START | Dispatch on DD: `TRNXFILE`, `XREFFILE`, `CUSTFILE`, `ACCTFILE`; any other DD returns without setting RC. | L116-128 |
 | 9999-GOBACK | GOBACK. | L130-131 |
 | 1000-TRNXFILE-PROC | TRNXFILE: KSDS sequential, key card `X(16)` + tran id `X(16)` (L31-35, L60-62). `O` OPEN INPUT, `R` sequential READ into the data area, `C` CLOSE. | L133-149 |

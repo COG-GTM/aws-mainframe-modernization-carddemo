@@ -1,8 +1,27 @@
 # COMEN01C business rules
 
+Main menu for regular users (transaction `CM00`, program `COMEN01C`, L36-37; mapset `COMEN01` map `COMEN1A`). Options
+from `app/cpy/COMEN02Y.cpy`: count 11 (`app/cpy/COMEN02Y.cpy:21`), programs `COACTVWC`, `COACTUPC`, `COCRDLIC`, `COCRDSLC`,
+`COCRDUPC`, `COTRN00C`, `COTRN01C`, `COTRN02C`, `CORPT00C`, `COBIL00C`, `COPAUS0C`, each with user type `U` (`app/cpy/COMEN02Y.cpy:28-90`).
+
 ## Business rules
 
-_Not written yet._
+| Paragraph | Rule | Message | Source |
+|---|---|---|---|
+| MAIN-PARA | No commarea: XCTL to `COSGN00C`. First entry: send menu. ENTER processes; PF3 XCTL to `COSGN00C`; other keys: | `Invalid key pressed. Please see below...` (app/cpy/CSMSG01Y.cpy:20-21) | L82-102 |
+| MAIN-PARA | `RETURN TRANSID('CM00')` with the commarea. | - | L107-111 |
+| PROCESS-ENTER-KEY | Option right-trimmed, spaces to `0`, `9(2)`; not numeric, zero or > count: | `Please enter a valid option number...` | L117-133 |
+| PROCESS-ENTER-KEY | Regular user (`U`, `app/cpy/COCOM01Y.cpy:28`) choosing an option typed `A`: | `No access - Admin Only option... ` | L136-142 |
+| PROCESS-ENTER-KEY | `COPAUS0C`: `INQUIRE PROGRAM NOHANDLE`; installed = XCTL, else red `This option ` + name + ` is not installed...`. | ` is not installed...` | L147-168 |
+| PROCESS-ENTER-KEY | Name starting `DUMMY`: green `This option ` + name + `is coming soon ...`. | `is coming soon ...` | L169-176 |
+| PROCESS-ENTER-KEY | Otherwise: from-tranid `CM00`, from-program `COMEN01C`, context 0, XCTL with CARDDEMO-COMMAREA. | - | L177-187 |
+| RETURN-TO-SIGNON-SCREEN | XCTL to CDEMO-TO-PROGRAM, default `COSGN00C`. | - | L196-206 |
+| SEND-MENU-SCREEN | Header, options, message; SEND MAP ERASE. | - | L208-223 |
+| RECEIVE-MENU-SCREEN | RECEIVE MAP. | - | L225-236 |
+| POPULATE-HEADER-INFO | Titles, tran/program, date, time. | - | L238-260 |
+| BUILD-MENU-OPTIONS | `NN. name` lines into OPTN001-OPTN012. | - | L262-303 |
+
+- `COPAUS0C` (pending authorisations) is an optional extension outside the 31 in-scope programs; the target shows the not-installed text.
 
 <!-- BEGIN GENERATED SOURCE FACTS: do not edit below this line -->
 
