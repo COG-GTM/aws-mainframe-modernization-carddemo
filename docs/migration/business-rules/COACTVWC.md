@@ -34,6 +34,8 @@ by account (CXACAIX, L192-193), the account master (`ACCTDAT `, L184-185) and th
 - The not-found messages built by STRING replace the 88-level texts (`Did not find this account in account card xref file` etc., L129-134), which are never shown.
 - **Assumption:** SSN, DOB and government id are shown unmasked in the source; whether the web port masks them is a security decision outside parity.
 
+Shared procedure copybooks: [CSSTRPFY](CSSTRPFY.md) (COPY L913; YYYY-STORE-PFKEY).
+
 <!-- BEGIN GENERATED SOURCE FACTS: do not edit below this line -->
 
 ## Source facts

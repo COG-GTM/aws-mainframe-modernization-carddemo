@@ -1,6 +1,6 @@
 # Business rules baseline
 
-Plan step s1.3. One file per in-scope COBOL program (31, `d-scope`). Each file has the curated business
+Plan step s1.3. One file per in-scope COBOL program (31, `d-scope`), plus one per procedure copybook. Each file has the curated business
 rules at paragraph level, then the generated source facts. Ports in phases 4-5 are built and tested
 against these files. Facts cite source lines; interpretations are marked **Assumption**.
 
@@ -43,3 +43,10 @@ Citation format: `Lnnn` or `Lnnn-mmm` is a line range of the program's own sourc
 | [COUSR02C](COUSR02C.md) | online (CICS) | `app/cbl/COUSR02C.cbl` | 414 | 11 | 18 | 2 | 0 | curated |
 | [COUSR03C](COUSR03C.md) | online (CICS) | `app/cbl/COUSR03C.cbl` | 359 | 11 | 13 | 2 | 0 | curated |
 | [CSUTLDTC](CSUTLDTC.md) | batch | `app/cbl/CSUTLDTC.cbl` | 157 | 3 | 0 | 0 | 0 | curated |
+
+Procedure copybooks (paragraphs COPYed into programs; each including program links its file):
+
+| Copybook | Source | Lines | Paragraphs | Included by | Rules |
+|---|---|---|---|---|---|
+| [CSSTRPFY](CSSTRPFY.md) | `app/cpy/CSSTRPFY.cpy` | 85 | 2 | COACTUPC, COACTVWC, COCRDLIC, COCRDSLC, COCRDUPC | curated |
+| [CSUTLDPY](CSUTLDPY.md) | `app/cpy/CSUTLDPY.cpy` | 375 | 14 | COACTUPC | curated |

@@ -92,6 +92,8 @@ F5 confirmation, then locks the record (READ UPDATE), checks it was not changed 
 |---|---|---|
 | ABEND-ROUTINE | Default message `UNEXPECTED ABEND OCCURRED.`, culprit `COCRDUPC`, SEND ABEND-DATA (CSMSG02Y: code `X(4)`, culprit `X(8)`, reason `X(50)`, message `X(72)`, `app/cpy/CSMSG02Y.cpy:21-29`) NOHANDLE ERASE, cancel HANDLE ABEND, `EXEC CICS ABEND ABCODE('9999')`. | L1531-1555 |
 
+Shared procedure copybooks: [CSSTRPFY](CSSTRPFY.md) (COPY L1528; YYYY-STORE-PFKEY).
+
 <!-- BEGIN GENERATED SOURCE FACTS: do not edit below this line -->
 
 ## Source facts

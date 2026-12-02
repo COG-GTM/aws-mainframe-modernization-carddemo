@@ -25,6 +25,25 @@ class Scope(unittest.TestCase):
         self.assertEqual(br.build(check=True), [])
 
 
+class ProcedureCopybooks(unittest.TestCase):
+    def setUp(self):
+        self.books = br.procedure_copybooks([prog(n) for n, _ in sf.programs()])
+
+    def test_paragraph_copybooks_are_discovered(self):
+        self.assertEqual(sorted(self.books), ["CSSTRPFY", "CSUTLDPY"])
+        self.assertIn(("COACTUPC", 4232), self.books["CSUTLDPY"][1])
+        names = [n for n, _, _ in self.books["CSUTLDPY"][0].paragraphs]
+        self.assertIn("EDIT-DATE-OF-BIRTH", names)
+
+    def test_copybook_paragraph_needs_a_row(self):
+        book = self.books["CSUTLDPY"][0]
+        doc = br.split(br.read(os.path.join(br.OUT, "CSUTLDPY.md")))
+        self.assertEqual(br.check_curated(book, doc), [])
+        lines = [l for l in doc.splitlines() if not l.startswith("| EDIT-DATE-OF-BIRTH ")]
+        self.assertIn("CSUTLDPY: paragraph EDIT-DATE-OF-BIRTH has no row in a Paragraph table",
+                      br.check_curated(book, "\n".join(lines)))
+
+
 class SourceFacts(unittest.TestCase):
     def test_paragraphs_have_source_ranges(self):
         p = prog("COUSR03C")

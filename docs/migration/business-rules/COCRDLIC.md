@@ -69,6 +69,8 @@ REWRITE, WRITE or DELETE.
 
 - No HANDLE ABEND and no ABEND calls: every CICS error is shown on the screen as the file error text; the transaction never abends on its own.
 
+Shared procedure copybooks: [CSSTRPFY](CSSTRPFY.md) (COPY L1416; YYYY-STORE-PFKEY).
+
 <!-- BEGIN GENERATED SOURCE FACTS: do not edit below this line -->
 
 ## Source facts

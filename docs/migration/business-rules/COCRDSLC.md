@@ -36,6 +36,8 @@ CARDDAT record (`CARDDAT `, L187-188) by card number and shows embossed name, ex
 - First message wins (WS-RETURN-MSG-OFF guard); the edit leaves the first error.
 - **Assumption:** the account entered on this screen is display-only; the port must look up by card number alone to stay at parity.
 
+Shared procedure copybooks: [CSSTRPFY](CSSTRPFY.md) (COPY L855; YYYY-STORE-PFKEY).
+
 <!-- BEGIN GENERATED SOURCE FACTS: do not edit below this line -->
 
 ## Source facts

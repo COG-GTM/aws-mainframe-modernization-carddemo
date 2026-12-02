@@ -33,6 +33,54 @@ def read(path):
         return f.read()
 
 
+class Copybook:
+    """A procedure-division copybook (paragraphs COPYed into programs), checked like a program."""
+
+    def __init__(self, name, path):
+        self.name, self.path = name, path
+        self.lines = sf.read_lines(path)
+        self.n = len(self.lines)
+        self.copybooks = []
+        paras = []
+        for i, l in enumerate(self.lines, 1):
+            c = sf.code(l)
+            if c is None or len(l) < 8 or l[7] == " ":
+                continue
+            m = re.match(r"([A-Z0-9][\w-]*)\s*\.\s*$", c.rstrip().upper())
+            if m:
+                paras.append([m.group(1), i, None])
+        for k, q in enumerate(paras):
+            end = (paras[k + 1][1] - 1) if k + 1 < len(paras) else self.n
+            while end > q[1] and not (sf.code(self.lines[end - 1]) or "").strip():
+                end -= 1
+            q[2] = end
+        self.paragraphs = [tuple(q) for q in paras]
+
+
+def procedure_copybooks(progs):
+    """{copybook: (Copybook, [(program, COPY line)])} for copybooks COPYed in the PROCEDURE DIVISION that hold paragraphs."""
+    out = {}
+    for prog in progs:
+        for cb, line in prog.copybooks:
+            if line <= prog.proc_line:
+                continue
+            if cb not in out:
+                path = sf.find_copybook(cb)
+                book = Copybook(cb, path) if path else None
+                out[cb] = (book, [])
+            if out[cb][0] and out[cb][0].paragraphs:
+                out[cb][1].append((prog.name, line))
+    return {k: v for k, v in out.items() if v[0] and v[0].paragraphs}
+
+
+def copybook_facts(book, users):
+    o = [f"Source: `{sf.rel(book.path)}` ({book.n} lines). COPYed into the PROCEDURE DIVISION of: "
+         + ", ".join(f"[{p}]({p}.md) (L{line})" for p, line in users) + ".", "",
+         "| Paragraph | Lines |", "|---|---|"]
+    o += [f"| {p} | L{s}-{e} |" for p, s, e in book.paragraphs]
+    return "\n".join(o) + "\n"
+
+
 def stub(name):
     return (f"# {name} business rules\n\n{CURATED_HEADING}\n\n"
             "_Not written yet._\n\n")
@@ -135,9 +183,9 @@ def check_curated(prog, curated):
     return errs
 
 
-def index(rows):
+def index(rows, books=()):
     o = ["# Business rules baseline", "",
-         "Plan step s1.3. One file per in-scope COBOL program (31, `d-scope`). Each file has the curated business",
+         "Plan step s1.3. One file per in-scope COBOL program (31, `d-scope`), plus one per procedure copybook. Each file has the curated business",
          "rules at paragraph level, then the generated source facts. Ports in phases 4-5 are built and tested",
          "against these files. Facts cite source lines; interpretations are marked **Assumption**.", "",
          "Regenerate the source facts and this index with `python3 scripts/business_rules/build_rules.py`;",
@@ -148,14 +196,20 @@ def index(rows):
          "|---|---|---|---|---|---|---|---|---|"]
     for r in rows:
         o.append("| [{p}]({p}.md) | {k} | `{f}` | {n} | {pa} | {m} | {io} | {ar} | {st} |".format(**r))
+    if books:
+        o += ["", "Procedure copybooks (paragraphs COPYed into programs; each including program links its file):", "",
+              "| Copybook | Source | Lines | Paragraphs | Included by | Rules |", "|---|---|---|---|---|---|"]
+        for b in books:
+            o.append("| [{p}]({p}.md) | `{f}` | {n} | {pa} | {u} | {st} |".format(**b))
     return "\n".join(o) + "\n"
 
 
 def build(check):
     os.makedirs(OUT, exist_ok=True)
-    errs, rows, writes = [], [], {}
+    errs, rows, writes, progs = [], [], {}, []
     for name, path in sf.programs():
         prog = sf.Program(name, path)
+        progs.append(prog)
         facts = sf.extract(prog)
         target = os.path.join(OUT, f"{name}.md")
         existing = read(target) if os.path.exists(target) else None
@@ -169,8 +223,21 @@ def build(check):
                      "m": len(facts["message_conditions"]) + len(facts["message_literals"]) + len(facts["displays"]),
                      "io": len(facts["io"]), "ar": len(facts["arithmetic"]),
                      "st": "curated" if not cerrs else "incomplete"})
+    books = []
+    for cb, (book, users) in sorted(procedure_copybooks(progs).items()):
+        target = os.path.join(OUT, f"{cb}.md")
+        existing = read(target) if os.path.exists(target) else None
+        curated = split(existing) if existing else stub(cb)
+        writes[target] = (existing, compose(curated, copybook_facts(book, users)))
+        cerrs = check_curated(book, curated)
+        for p, _ in users:
+            if f"({cb}.md)" not in split(writes[os.path.join(OUT, f"{p}.md")][1]):
+                cerrs.append(f"{p}: COPYs procedure copybook {cb} but does not link [{cb}]({cb}.md)")
+        errs += cerrs
+        books.append({"p": cb, "f": sf.rel(book.path), "n": book.n, "pa": len(book.paragraphs),
+                      "u": ", ".join(p for p, _ in users), "st": "curated" if not cerrs else "incomplete"})
     idx = os.path.join(OUT, "README.md")
-    writes[idx] = (read(idx) if os.path.exists(idx) else None, index(rows))
+    writes[idx] = (read(idx) if os.path.exists(idx) else None, index(rows, books))
     if check:
         for t, (old, new) in writes.items():
             if old != new:

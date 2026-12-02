@@ -150,6 +150,8 @@ Edit paragraphs:
 |---|---|---|
 | ABEND-ROUTINE | Default message `UNEXPECTED ABEND OCCURRED.`, culprit `COACTUPC`, SEND ABEND-DATA (CSMSG02Y, `app/cpy/CSMSG02Y.cpy:21-29`) NOHANDLE ERASE, HANDLE ABEND CANCEL, `ABEND ABCODE('9999')`. | L4203-4225 |
 
+Shared procedure copybooks: [CSSTRPFY](CSSTRPFY.md) (COPY L4199; YYYY-STORE-PFKEY) and [CSUTLDPY](CSUTLDPY.md) (COPY L4232; date edits).
+
 <!-- BEGIN GENERATED SOURCE FACTS: do not edit below this line -->
 
 ## Source facts
