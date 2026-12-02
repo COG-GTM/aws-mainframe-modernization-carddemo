@@ -311,7 +311,7 @@ Reading the result:
 
 ## 4. Sign-off
 
-Questions that need a human answer before the steps named:
+Questions that need a human answer before the steps named (the list is frozen at Q1–Q10). Any further COBOL defect found later follows the default policy: keep for parity and log it in residual risks.
 
 | # | Question | Proposed answer | Needed before |
 |---|---|---|---|
