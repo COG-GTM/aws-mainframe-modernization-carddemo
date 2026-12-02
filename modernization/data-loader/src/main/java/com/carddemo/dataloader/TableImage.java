@@ -36,6 +36,14 @@ final class TableImage {
         }
         this.excepted = ReviewedException.of(dataset.name()).stream().map(ReviewedException::field)
                 .collect(Collectors.toSet());
+        Set<String> keys = codec.layout().fields().stream().map(FieldLayout::key).collect(Collectors.toSet());
+        for (String field : excepted) {
+            if (!keys.contains(field)) {
+                // a renamed field would otherwise be kept as a FILLER-like source form (e.g. a CVV)
+                throw new LoadException(dataset.name() + ": reviewed exception " + field
+                        + " is not in the copybook layout");
+            }
+        }
     }
 
     /** The record bytes of {@code row} (the loader's column order), with the record's source forms applied. */
