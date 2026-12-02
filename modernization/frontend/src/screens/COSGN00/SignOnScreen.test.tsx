@@ -96,6 +96,18 @@ describe('COSGN00C', () => {
     expect(screen.getByText('Thank you for using CardDemo application...')).toBeInTheDocument();
   });
 
+  it('leaving the screen while a sign-on is pending cancels it', async () => {
+    let resolve!: (r: Response) => void;
+    vi.spyOn(globalThis, 'fetch').mockReturnValue(new Promise<Response>((r) => (resolve = r)));
+    const { unmount } = render(<App router={createMemoryRouter(routes, { initialEntries: ['/signon'] })} />);
+    await userEvent.type(screen.getByLabelText('User ID'), 'user0001');
+    await userEvent.type(screen.getByLabelText('Password'), 'x{Enter}');
+    unmount();
+    resolve(new Response(JSON.stringify({ token: fakeToken('USER0001', 'U'), userId: 'USER0001', userType: 'U', expiresAt: '2030-01-01T00:00:00Z' }), { status: 200, headers: { 'Content-Type': 'application/json' } }));
+    await new Promise((r) => setTimeout(r, 20));
+    expect(sessionStorage.length).toBe(0);
+  });
+
   it('guards role-restricted routes', () => {
     sessionStorage.setItem('carddemo.session-token', fakeToken('USER0001', 'U'));
     const router = renderAt('/admin/users');

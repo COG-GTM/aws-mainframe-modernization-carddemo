@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { authApi } from '../../api/client';
 import { isErrorEnvelope } from '../../api/errors';
@@ -37,6 +37,7 @@ export function SignOnScreen() {
   const userIdRef = useRef<HTMLInputElement>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
   const pending = useRef<AbortController | null>(null);
+  useEffect(() => () => pending.current?.abort(), []);
 
   /** MOVE -1 TO <field>L: put the cursor on the field the message is about. */
   function fail(text: string, field: 'USERID' | 'PASSWD') {
