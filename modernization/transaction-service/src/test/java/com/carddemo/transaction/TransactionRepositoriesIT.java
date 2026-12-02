@@ -85,6 +85,18 @@ class TransactionRepositoriesIT {
     }
 
     @Test
+    void reportReadFiltersOnProcDateAndSortsByCard() {
+        transactions.save(tran("0000000000000004", "2022-06-10 23:59:59.999999", "4000000000000002"));
+        transactions.save(tran("0000000000000001", "2022-06-11 08:00:00.000000", "4000000000000001"));
+        transactions.save(tran("0000000000000003", "2022-06-10 01:00:00.000000", "4000000000000002"));
+        transactions.save(tran("0000000000000002", "2022-06-09 12:00:00.000000", "4000000000000001"));
+        transactions.save(tran("0000000000000005", "2022-06-12 00:00:00.000000", "4000000000000001"));
+
+        assertThat(transactions.findAllForReport("2022-06-10", "2022-06-11")).extracting(Transaction::getTranId)
+                .containsExactly("0000000000000001", "0000000000000003", "0000000000000004");
+    }
+
+    @Test
     void writeOfExistingTranIdFailsInsteadOfOverwriting() {
         transactions.save(tran("0000000000000007", "2022-06-10 09:15:00.000000"));
         Transaction duplicate = tran("0000000000000007", "2022-06-11 09:15:00.000000");
@@ -155,7 +167,12 @@ class TransactionRepositoriesIT {
     }
 
     private static Transaction tran(String id, String procTs) {
+        return tran(id, procTs, "4000000000000001");
+    }
+
+    private static Transaction tran(String id, String procTs, String cardNum) {
         Transaction t = new Transaction(id);
+        t.setCardNum(cardNum);
         t.setTypeCd("01");
         t.setCatCd((short) 1);
         t.setAmt(new BigDecimal("-123456789.01"));
