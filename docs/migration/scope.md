@@ -125,7 +125,7 @@ the CICS programs show when the program is absent (`COMEN01C` `PROCESS-ENTER-KEY
 | READCUST | CA-7 | Port | s4.6 | `READCUST` job (CBCUS01C) | golden set |
 | READXREF | CA-7 | Port | s4.6 | `READXREF` job (CBACT03C) | golden set |
 | CBEXPORT | on demand | Port | s4.6 | `CBEXPORT` job | golden set |
-| CBIMPORT | on demand | Port | s4.6 | `CBIMPORT` job | golden set |
+| CBIMPORT | on demand | Port | s4.6 | `CBIMPORT` job, including the CARDOUT output that CBIMPORT opens (`1100-OPEN-FILES`) but the JCL never allocates; the harness allocates it on both sides | golden set |
 | ACCTFILE | on demand | Replace | s3.3 | Flyway schema + data loader (ACCTDATA) | loader reconciliation |
 | CARDFILE | on demand | Replace | s3.3 | Flyway schema + data loader (CARDDATA + AIX) | loader reconciliation |
 | CUSTFILE | on demand | Replace | s3.3 | Flyway schema + data loader (CUSTDATA) | loader reconciliation |
@@ -171,7 +171,7 @@ the CICS programs show when the program is absent (`COMEN01C` `PROCESS-ENTER-KEY
 | AWS.M2.CARDDEMO.TRANSACT.VSAM.KSDS | Port | s3.1 | transaction schema table + index on `TRAN-PROC-TS` |
 | AWS.M2.CARDDEMO.TRANTYPE.VSAM.KSDS | Port | s3.1 | transaction schema reference table |
 | AWS.M2.CARDDEMO.USRSEC.VSAM.KSDS | Port | s3.1 | auth schema table (BCrypt hash in place of the clear password) |
-| AWS.M2.CARDDEMO.EXPORT.DATA | Port | s4.6 | CBEXPORT output file (stays a file; key at offset 28 as on main) |
+| AWS.M2.CARDDEMO.EXPORT.DATA | Port | s4.6 | CBEXPORT output file (stays a file, keyed by `EXPORT-SEQUENCE-NUM` at offset 27 as in CVEXPORT; the JCL's `KEYS(4 28)` disagrees and is logged as an inventory finding) |
 | AWS.M2.CARDDEMO.TRXFL.VSAM.KSDS | Port | s4.5 | CREASTMT work file (sorted, job-local) |
 | AWS.CUSTDATA.CLUSTER | Drop | - | see DEFCUST |
 | AWS.M2.CARDDEMO.USRSEC.VSAM.ESDS | Drop | - | see ESDSRRDS |
@@ -210,7 +210,7 @@ the Java code and the golden-set comparer (s2.4, s3.1; prior-work rule §7.3). `
 | Layer | Method | Reference | Plan step |
 |---|---|---|---|
 | Batch jobs | **Golden-set diff**: the unmodified COBOL runs under GnuCOBOL 3.1 (`cobc -x -std=ibm -fsign=EBCDIC -I app/cpy`), clock frozen at `2022-07-18`. The only exceptions are the reference-only compile shims of prior-work rule §7.2 (CBSTM03A `CUSTREC.cpy` tabs and TIOT walk, CBEXPORT/CBIMPORT FD key, a COBOL version of Assembler `COBDATFT` so CBACT01C/READACCT runs, a `CEE3ABD` stub), each kept as a checked-in patch that the harness verifies before it runs; and the Java job runs on the same inputs. Outputs are compared **byte for byte** for text and **field by field** for fixed-width records, using one layout definition shared with the Java code (§7.3). Account and other table after-images are unloaded in key order (s3.4). | COBOL on GnuCOBOL | per job in s4.3–s4.6, harness s4.2 |
-| Batch chain | **Multi-day full-chain golden set**: POSTTRAN → INTCALC → COMBTRAN → TRANREPT → CREASTMT (plus TRANBKP and PRTCATBL) over several consecutive business days, so balances, TCATBALF and cycle totals carried between days are compared. Inputs: sample data plus a generated DALYTRAN set covering every reject reason, every disclosure group including the DEFAULT fallback, month-end and leap day. GDG generations are modeled and the harness asserts which generation COMBTRAN consumed (§7.1). TRANREPT runs twice per day: once with the checked-in window (`2022-01-01`–`2022-07-06`, parity with the JCL) and once with a window that covers the frozen run date, so the day's new postings are reported too (§7.5). | COBOL on GnuCOBOL | s6.1 |
+| Batch chain | **Multi-day full-chain golden set**: POSTTRAN → INTCALC → COMBTRAN → TRANREPT → CREASTMT (plus TRANBKP and PRTCATBL) over several consecutive business days, so balances, TCATBALF and cycle totals carried between days are compared. Inputs: sample data plus a generated DALYTRAN set covering every reject reason, every disclosure group including the DEFAULT fallback, month-end and leap day. GDG generations are modeled and the harness asserts which generation COMBTRAN consumed (§7.1). TRANREPT runs twice per day: once with the checked-in window (`2022-01-01`–`2022-07-06`, parity with the JCL) and once with a window that covers the frozen run date, so the day's new postings are reported too (§7.5). The second run uses its own scratch generation store, so its backup never becomes the generation COMBTRAN consumes. | COBOL on GnuCOBOL | s6.1 |
 | Online | **Automated UI flow tests**: one Playwright suite drives every online transaction through the React UI against the Compose stack: sign-on (admin and user), menus, user admin, account view/update with each validation error, card list/view/update, transaction list/view/add, bill payment, report submission to download, and role boundaries in the UI and API. Expected messages, edit order and field order are read from the COBOL source; each test is named after program + paragraph (L28) and mapped to the s1.3 business-rules files. | COBOL source + s1.3 rules | per screen in s5.x, suite s6.2 |
 | Data | **Loader reconciliation**: record counts and per-field checksums from `app/data/ASCII` and `app/data/EBCDIC` against the loaded tables, and a load → unload round trip that reproduces the input bytes. | `app/data` | s3.3, s3.4 |
 | Units | Unit tests for the data-type library (money truncation, overpunch, COMP/COMP-3, ids) and services, on PostgreSQL via Testcontainers, never H2 (§7.9). | copybook pictures | s2.4 onward |
@@ -320,6 +320,7 @@ Questions that need a human answer before the steps named:
 | Q3 | CBTRN03C report quirks (L20): keep or fix? | Keep, log in residual risks | s4.5 |
 | Q4 | COCRDUPC rejects apostrophes in names (L30): keep, allow `'`, or edit only changed names? | Edit only changed names, log as deviation | s5.3 |
 | Q5 | Online TRAN-ID source (L14): sequence or COBOL max+1? | **Decided** in plan step s5.4: database sequence, logged as a deviation | s5.4 |
+| Q9 | CBTRN02C `1500-B-LOOKUP-ACCT` replaces reject 102 (over limit) with 103 (expired) when both apply: keep for parity or fix? | Keep, log in residual risks | s4.3 |
 | Q6 | Oversize online input (L2): reject or truncate like COBOL? | Reject at the API, log as deviation | s5.2 |
 | Q7 | KSDS key collation (L12): ASCII or EBCDIC order? | ASCII (`COLLATE "C"`), log as "not proven" | s3.1 |
 | Q8 | Are the manual estimate (section 3.1) and the go thresholds S6–S7 acceptable? | as written | s2.1 |
