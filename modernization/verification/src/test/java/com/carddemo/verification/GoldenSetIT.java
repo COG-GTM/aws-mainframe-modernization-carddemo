@@ -104,6 +104,11 @@ class GoldenSetIT {
 
     /** Runs both sides and the comparison; returns the report and fails the test on any unexplained difference. */
     static String goldenSet(GoldenJob job) throws Exception {
+        Path spec = GOLDEN.resolve(job.job() + ".tsv");
+        List<String> specFiles = Files.readAllLines(spec).stream().filter(l -> !l.isBlank() && !l.startsWith("#"))
+                .map(l -> l.split("\t")[1]).toList();
+        assertThat(specFiles).as("every output DD and KSDS of " + job.job() + " is compared").containsAll(job.outputs())
+                .containsAll(job.ksds().stream().map(k -> "ASCII/" + asciiName(k)).toList());
         Path root = TARGET.resolve(job.job());
         deleteTree(root);
         Path work = Files.createDirectories(root.resolve("work"));
@@ -154,7 +159,7 @@ class GoldenSetIT {
         dataLoader("--source=ASCII", "--data-dir=" + DATA, "--unload=" + javaOut, "--unload-outputs");
 
         GnuCobol.Run check = GnuCobol.exec(List.of(JAVA, "-jar", jar("data-loader").toString(),
-                "--golden=" + GOLDEN.resolve(job.job() + ".tsv"), "--reference=" + reference, "--actual=" + javaOut),
+                "--golden=" + spec, "--reference=" + reference, "--actual=" + javaOut),
                 Map.of(), null, work);
         String report = check.output().lines().filter(l -> !l.startsWith("NOTE: Picked up JDK_JAVA_OPTIONS"))
                 .collect(Collectors.joining("\n", "", "\n"));

@@ -15,11 +15,12 @@ restore() {
 trap restore EXIT
 cd modernization
 mvn -B -q install -DskipTests -pl batch-service
+report=verification/target/golden/READACCT.txt
+rm -f "$report"   # only this run's report may prove the failure
 if mvn -B -pl verification verify -Dgolden.required=true -Dit.test='GoldenSetIT#readacct*'; then
   echo "g-harness self-check FAILED: the one-cent mutation passed the golden set" >&2
   exit 1
 fi
-report=verification/target/golden/READACCT.txt
 if ! grep -q 'field OUT-ACCT-REC.OUT-ACCT-CURR-BAL (bytes 13-24) expected 194.00, Java 194.01' "$report"; then
   echo "g-harness self-check FAILED: the report does not name OUT-ACCT-CURR-BAL" >&2
   exit 1
