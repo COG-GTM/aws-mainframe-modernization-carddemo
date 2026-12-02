@@ -69,7 +69,12 @@ export function SignOnScreen() {
       return fail(MSG_UNABLE_TO_VERIFY, 'USERID');
     }
     if (result.data) {
-      const user = signIn(result.data.token);
+      let user;
+      try {
+        user = signIn(result.data.token);
+      } catch {
+        return fail(MSG_UNABLE_TO_VERIFY, 'USERID');
+      }
       navigate(homeRoute(user.userType), { replace: true });
       return;
     }

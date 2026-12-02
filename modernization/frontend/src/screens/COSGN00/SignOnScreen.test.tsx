@@ -66,6 +66,14 @@ describe('COSGN00C', () => {
     expect(await screen.findByText(MSG_UNABLE_TO_VERIFY)).toBeInTheDocument();
   });
 
+  it('READ-USER-SEC-FILE: an unreadable token is treated as unable to verify', async () => {
+    mockFetch(200, { token: 'not-a-jwt', userId: 'USER0001', userType: 'U', expiresAt: '2030-01-01T00:00:00Z' });
+    renderAt();
+    await userEvent.type(screen.getByLabelText('User ID'), 'user0001');
+    await userEvent.type(screen.getByLabelText('Password'), 'x{Enter}');
+    expect(await screen.findByText(MSG_UNABLE_TO_VERIFY)).toBeInTheDocument();
+  });
+
   it('MAIN-PARA: F3 sends the thank-you text, other keys are invalid', async () => {
     renderAt();
     await userEvent.keyboard('{F5}');
