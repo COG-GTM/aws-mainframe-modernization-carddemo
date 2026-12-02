@@ -94,6 +94,7 @@ public class CbImportJobConfiguration {
         @CobolSource(program = "CBIMPORT", paragraph = "0000-MAIN-PROCESSING")
         RepeatStatus execute(StepContribution contribution, ChunkContext context) {
             StepExecution step = contribution.getStepExecution();
+            Sysout.checkBinding(step);
             Sysout sysout = new Sysout(JOB);
             Map<String, Path> outputs = new LinkedHashMap<>();
             try {

@@ -43,19 +43,31 @@ public final class Sysout {
 
     /** Writes the spool to the SYSOUT DD if one is bound. */
     public void close(StepExecution step) {
-        String reference = step.getJobParameters().getString(BatchCommandLine.DD_PREFIX + DD);
-        if (reference != null) {
-            Path sysout = Path.of(reference).toAbsolutePath().normalize();
-            step.getJobParameters().parameters().forEach(parameter -> {
-                String name = parameter.name();
-                if (name.startsWith(BatchCommandLine.DD_PREFIX) && !name.equals(BatchCommandLine.DD_PREFIX + DD)
-                        && parameter.value() instanceof String other && !other.contains("(")
-                        && Path.of(other).toAbsolutePath().normalize().equals(sysout)) {
-                    throw new IllegalStateException("SYSOUT and " + name.substring(BatchCommandLine.DD_PREFIX.length())
-                            + " name the same dataset " + sysout);
-                }
-            });
+        Path sysout = checkBinding(step);
+        if (sysout != null) {
             JobFiles.write(sysout, bytes());
         }
+    }
+
+    /**
+     * The bound SYSOUT file (null: none), refused if another DD names the same file. A step that changes the system
+     * of record calls it before its first write, so a bad binding fails the step before anything is committed.
+     */
+    public static Path checkBinding(StepExecution step) {
+        String reference = step.getJobParameters().getString(BatchCommandLine.DD_PREFIX + DD);
+        if (reference == null) {
+            return null;
+        }
+        Path sysout = Path.of(reference).toAbsolutePath().normalize();
+        step.getJobParameters().parameters().forEach(parameter -> {
+            String name = parameter.name();
+            if (name.startsWith(BatchCommandLine.DD_PREFIX) && !name.equals(BatchCommandLine.DD_PREFIX + DD)
+                    && parameter.value() instanceof String other && !other.contains("(")
+                    && Path.of(other).toAbsolutePath().normalize().equals(sysout)) {
+                throw new IllegalStateException("SYSOUT and " + name.substring(BatchCommandLine.DD_PREFIX.length())
+                        + " name the same dataset " + sysout);
+            }
+        });
+        return sysout;
     }
 }
