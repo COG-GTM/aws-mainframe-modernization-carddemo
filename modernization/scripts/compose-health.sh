@@ -6,6 +6,7 @@ cd "$(dirname "$0")/.."
 # Port overrides may live in .env (read by Compose); the environment wins, as in Compose.
 if [[ -f .env ]]; then
   while IFS='=' read -r key value; do
+    value="${value%$'\r'}"; value="${value#[\"\']}"; value="${value%[\"\']}"
     [[ "$key" =~ ^[A-Z_]+_PORT$ && -n "$value" && -z "${!key:-}" ]] && export "$key=$value"
   done < <(grep -E '^[A-Z_]+_PORT=' .env)
 fi
