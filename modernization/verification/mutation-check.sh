@@ -16,7 +16,10 @@ trap restore EXIT
 cd modernization
 mvn -B -q install -DskipTests -pl batch-service
 report=verification/target/golden/READACCT.txt
-rm -f "$report"   # only this run's report may prove the failure
+# keep the passing run's evidence; only this run's report may prove the failure
+[ -f "$report" ] && mv "$report" verification/target/golden/READACCT.baseline.txt
+[ -d verification/target/failsafe-reports ] && rm -rf verification/target/failsafe-baseline \
+  && mv verification/target/failsafe-reports verification/target/failsafe-baseline
 if mvn -B -pl verification verify -Dgolden.required=true -Dit.test='GoldenSetIT#readacct*'; then
   echo "g-harness self-check FAILED: the one-cent mutation passed the golden set" >&2
   exit 1
@@ -26,4 +29,7 @@ if ! grep -q 'field OUT-ACCT-REC.OUT-ACCT-CURR-BAL (bytes 13-24) expected 194.00
   exit 1
 fi
 grep -m 3 'OUT-ACCT-CURR-BAL' "$report"
+mv "$report" verification/target/golden/READACCT.one-cent.txt
+[ -f verification/target/golden/READACCT.baseline.txt ] \
+  && mv verification/target/golden/READACCT.baseline.txt "$report"
 echo "g-harness self-check OK: the one-cent mutation turned the golden set red"

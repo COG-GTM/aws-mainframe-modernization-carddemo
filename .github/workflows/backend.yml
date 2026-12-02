@@ -73,6 +73,7 @@ jobs:
           path: |
             modernization/verification/target/golden/
             modernization/verification/target/failsafe-reports/
+            modernization/verification/target/failsafe-baseline/
           if-no-files-found: ignore
 
   compose:
