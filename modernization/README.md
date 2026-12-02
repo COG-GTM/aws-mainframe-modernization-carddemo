@@ -25,7 +25,8 @@ name exists in `docs/migration/inventory.json`) run in `test`; `*IT` classes sta
 
 ## Local stack
 
-Needs Docker Engine 26+ and Compose 2.26+ (the service secret mounts use `volume.subpath`).
+Needs Compose 2.26+ (the service secret mounts use `volume.subpath`) and Docker Engine 28+ (older engines let hosts on the same
+network segment reach ports published on `127.0.0.1`).
 
 ```bash
 cd modernization

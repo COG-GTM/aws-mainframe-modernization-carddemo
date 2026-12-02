@@ -42,7 +42,7 @@ allocated exactly once, and every `PROGRAM` `PARAGRAPH` reference names a paragr
 | Frontend | React + TypeScript + Vite, React Router | React 18.3, TS 5.x, Vite 5.x, Router 6.x | [0003](../adr/0003-frontend-stack.md) |
 | API client | Generated from the OpenAPI specs (`openapi-typescript` + `openapi-fetch`) | — | [0003](../adr/0003-frontend-stack.md) |
 | Flow tests | Playwright (against the Compose stack) | 1.4x | [0013](../adr/0013-verification-golden-set-and-flow-tests.md) |
-| Runtime | Docker Compose locally; GitHub Actions CI | Compose ≥ 2.26 and Docker Engine ≥ 26 (`volume.subpath` secret mounts) | [0011](../adr/0011-runtime-docker-compose-and-github-actions.md) |
+| Runtime | Docker Compose locally; GitHub Actions CI | Compose ≥ 2.26 (`volume.subpath` secret mounts) and Docker Engine ≥ 28 (older engines let hosts on the same network segment reach `127.0.0.1`-published ports) | [0011](../adr/0011-runtime-docker-compose-and-github-actions.md) |
 
 ## 3. System view
 
