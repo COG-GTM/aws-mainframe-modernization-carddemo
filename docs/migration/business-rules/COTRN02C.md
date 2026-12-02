@@ -1,8 +1,45 @@
 # COTRN02C business rules
 
+Add transaction (transaction `CT02`, program `COTRN02C`, L36-37; mapset `COTRN02` map `COTRN2A`). Validates a manually keyed
+transaction and WRITEs it straight to TRANSACT (`TRANSACT`, L39). Card/account resolved via CCXREF (`CCXREF  `, L41) or the
+account AIX CXACAIX (`CXACAIX `, L42). `ACCTDAT ` is declared (L40) but never read: **no balance, limit or status check and no
+account update**.
+
 ## Business rules
 
-_Not written yet._
+| Paragraph | Rule | Message | Source |
+|---|---|---|---|
+| MAIN-PARA | No commarea: XCTL to `COSGN00C`. First entry: if a card was passed in CDEMO-CT02-TRN-SELECTED it is put in the card field and processed. | - | L115-130 |
+| MAIN-PARA | ENTER processes; PF3 returns to CDEMO-FROM-PROGRAM (default `COMEN01C`); PF4 clears; PF5 copies the last transaction's data; other keys: | `Invalid key pressed. Please see below...` (app/cpy/CSMSG01Y.cpy:20-21) | L132-152 |
+| MAIN-PARA | `RETURN TRANSID('CT02')` with the commarea. | - | L156-160 |
+| PROCESS-ENTER-KEY | Key fields, then data fields; then confirm `Y`/`y` adds; `N`/`n`/blank: | `Confirm to add this transaction...` | L164-181 |
+| PROCESS-ENTER-KEY | Other confirm value: | `Invalid value. Valid values are (Y/N)...` | L182-188 |
+| VALIDATE-INPUT-KEY-FIELDS | Account id given: must be NUMERIC, else `Account ID must be Numeric...`; `NUMVAL` into `9(11)`, read CXACAIX, card number filled from xref. | `Account ID must be Numeric...` | L195-209 |
+| VALIDATE-INPUT-KEY-FIELDS | Else card given: NUMERIC, `NUMVAL` into `9(16)`, read CCXREF, account filled. Neither: | `Card Number must be Numeric...` / `Account or Card Number must be entered...` | L210-231 |
+| VALIDATE-INPUT-DATA-FIELDS | If a key error occurred all data fields are cleared. Required in order: type, category, source, description, amount, orig date, proc date, merchant id, name, city, zip. | `Type CD can NOT be empty...` / `Category CD can NOT be empty...` / `Source can NOT be empty...` / `Description can NOT be empty...` / `Amount can NOT be empty...` / `Orig Date can NOT be empty...` / `Proc Date can NOT be empty...` / `Merchant ID can NOT be empty...` / `Merchant Name can NOT be empty...` / `Merchant City can NOT be empty...` / `Merchant Zip can NOT be empty...` | L237-317 |
+| VALIDATE-INPUT-DATA-FIELDS | Type and category must be NUMERIC. | `Type CD must be Numeric...` / `Category CD must be Numeric...` | L322-334 |
+| VALIDATE-INPUT-DATA-FIELDS | Amount must be exactly sign (`-`/`+`) + 8 digits + `.` + 2 digits. | `Amount should be in format -99999999.99` | L339-348 |
+| VALIDATE-INPUT-DATA-FIELDS | Orig and proc date must be `9999-99-99`. | `Orig Date should be in format YYYY-MM-DD` / `Proc Date should be in format YYYY-MM-DD` | L353-378 |
+| VALIDATE-INPUT-DATA-FIELDS | Amount re-displayed via `NUMVAL-C` into `S9(9)V99` (L58) and `+99999999.99` (L59). Both dates validated with `CALL 'CSUTLDTC'` (`YYYY-MM-DD`; severity `0000` or message `2513` accepted). | `Orig Date - Not a valid date...` / `Proc Date - Not a valid date...` | L383-427 |
+| VALIDATE-INPUT-DATA-FIELDS | Merchant id must be NUMERIC. | `Merchant ID must be Numeric...` | L430-436 |
+| ADD-TRANSACTION | STARTBR at HIGH-VALUES, READPREV, ENDBR: last id + 1 in `9(16)` (L57). Record from the screen fields; amount `NUMVAL-C`; card from the screen/xref; timestamps = the 10-character dates (rest of the `X(26)` field spaces). WRITE. | - | L442-466 |
+| COPY-LAST-TRAN-DATA | PF5: validate keys, read the last TRANSACT record (any card), copy its type, category, source, amount, description, dates and merchant fields onto the screen, then run PROCESS-ENTER-KEY. | - | L471-495 |
+| READ-CXACAIX-FILE | `READ DATASET('CXACAIX') RIDFLD(XREF-ACCT-ID)`. NOTFND / other: | `Account ID NOT found...` / `Unable to lookup Acct in XREF AIX file...` | L576-607 |
+| READ-CCXREF-FILE | `READ DATASET('CCXREF') RIDFLD(XREF-CARD-NUM)`. NOTFND / other: | `Card Number NOT found...` / `Unable to lookup Card # in XREF file...` | L609-640 |
+| STARTBR-TRANSACT-FILE | NOTFND / other: | `Transaction ID NOT found...` / `Unable to lookup Transaction...` | L642-671 |
+| READPREV-TRANSACT-FILE | ENDFILE accepted silently; other: | `Unable to lookup Transaction...` | L673-700 |
+| ENDBR-TRANSACT-FILE | ENDBR. | - | L702-709 |
+| WRITE-TRANSACT-FILE | `WRITE DATASET('TRANSACT') RIDFLD(TRAN-ID)`. NORMAL: fields cleared, green `Transaction added successfully. ` + ` Your Tran ID is ` + id + `.`. | ` Your Tran ID is ` | L711-734 |
+| WRITE-TRANSACT-FILE | DUPKEY/DUPREC / other: | `Tran ID already exist...` / `Unable to Add Transaction...` | L735-748 |
+| RETURN-TO-PREV-SCREEN | XCTL to CDEMO-TO-PROGRAM (default `COSGN00C`). | - | L500-514 |
+| SEND-TRNADD-SCREEN | SEND MAP ERASE CURSOR then `RETURN TRANSID('CT02')`. | - | L516-537 |
+| RECEIVE-TRNADD-SCREEN | RECEIVE MAP. | - | L539-550 |
+| POPULATE-HEADER-INFO | Titles, tran/program, date, time. | - | L552-574 |
+| CLEAR-CURRENT-SCREEN | Clear and resend. | - | L754-757 |
+| INITIALIZE-ALL-FIELDS | All fields and message to spaces. | - | L762-780 |
+
+- Type/category are not checked against TRANTYPE/TRANCATG here; CBTRN03C abends later on an unknown type or category (`app/cbl/CBTRN03C.cbl:494-512`).
+- **Assumption:** with an empty TRANSACT the READPREV ENDFILE leaves HIGH-VALUES in TRAN-ID (L448); the port should start at 1 (as for COBIL00C).
 
 <!-- BEGIN GENERATED SOURCE FACTS: do not edit below this line -->
 
