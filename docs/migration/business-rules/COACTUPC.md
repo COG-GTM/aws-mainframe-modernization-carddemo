@@ -1,8 +1,150 @@
 # COACTUPC business rules
 
+Account update (transaction `CAUP`, mapset `COACTUP` map `CACTUPA`). The user keys an account id; the program
+reads the card cross-reference (account alternate path), the account and the customer, shows them, edits every
+changed field, asks for F5 confirmation, locks both records with READ UPDATE, checks neither changed, and
+REWRITEs account then customer. Edit order and messages below are the source order (prior-work-lessons L28).
+
 ## Business rules
 
-_Not written yet._
+### State machine (ACUP-CHANGE-ACTION)
+
+Not fetched -> `S` show details -> `E` changes not OK / `N` changes OK, waiting for F5 -> `C` done, `L` lock
+error, `F` update failed (set in 2000-DECIDE-ACTION, L2562-2642).
+
+### Entry, keys and navigation
+
+| Paragraph | Rule | Source |
+|---|---|---|
+| 0000-MAIN | `HANDLE ABEND LABEL(ABEND-ROUTINE)`. | L862-863 |
+| 0000-MAIN | No commarea, or from the menu and not re-entering: commareas reset, details not fetched. | L880-892 |
+| 0000-MAIN | Valid keys ENTER, PF3, PF5 only in state `N`, PF12 only once details were fetched; anything else is treated as ENTER. | L905-916 |
+| 0000-MAIN | PF3: XCTL to FROM-PROGRAM / FROM-TRANID (menu when blank) after `EXEC CICS SYNCPOINT`. | L927-963 |
+| 0000-MAIN | First entry: blank screen, state not fetched. State `C` or `F`: commarea and CDEMO-ACCT-ID cleared, fresh screen. | L964-989 |
+| 0000-MAIN | Otherwise 1000-PROCESS-INPUTS, 2000-DECIDE-ACTION, 3000-SEND-MAP. | L996-1003 |
+| COMMON-RETURN | `RETURN TRANSID` with CARDDEMO-COMMAREA + this program's commarea (old and new values). | L1007-1020 |
+
+### Receive (1100-RECEIVE-MAP)
+
+| Paragraph | Rule | Source |
+|---|---|---|
+| 1100-RECEIVE-MAP | RECEIVE MAP into CACTUPAI; a field equal to `*` or spaces becomes low-values (no value). Only the account id is taken while details are not fetched. | L1039-1061 |
+| 1100-RECEIVE-MAP | Money fields: when `TEST-NUMVAL-C` = 0 the value is converted with `NUMVAL-C` into a `S9(10)V99` REDEFINES (credit limit, cash limit, balance, cycle credit, cycle debit); otherwise the text is kept for the edit to reject. | L1078-1136, L762-770 |
+
+- **Assumption:** `NUMVAL-C` into `S9(10)V99` with no ROUNDED truncates digits beyond 2 decimals and above 10 integer digits; the Java port should use scale 2 with `RoundingMode.DOWN` and reject values that overflow 10 integer digits only if the edit rejects them (it does not).
+
+### Edits (1200-EDIT-MAP-INPUTS)
+
+| Paragraph | Rule | Message | Source |
+|---|---|---|---|
+| 1200-EDIT-MAP-INPUTS | Not fetched: only the account is edited; blank account = | `No input received` | L1433-1442 |
+| 1210-EDIT-ACCOUNT | Blank / low-values: prompt. | `Account number not provided` | L1787-1795 |
+| 1210-EDIT-ACCOUNT | Not numeric or zero. | `Account Number if supplied must be a 11 digit` | L1802-1812 |
+| 1200-EDIT-MAP-INPUTS | Fetched: 1205-COMPARE-OLD-NEW. No change, or state `N` / `C`, skips all field edits. | `No change detected with respect to values fetched.` | L1460-1466 |
+| 1205-COMPARE-OLD-NEW | Account fields compared exactly, status upper-cased, group id trimmed + upper-cased; customer text fields trimmed + upper-cased, phones, SSN, DOB, EFT id and FICO exact. A case-only change is "no change". | - | L1681-1775 |
+| 1200-EDIT-MAP-INPUTS | Otherwise state `E` and the edits run in this order; all pass = state `N`. | - | L1470-1674 |
+
+Field edits, in source order. The message is the field label (L1472-1657) followed by the edit's suffix. Only
+the first error's message is shown (`IF WS-RETURN-MSG-OFF`), but every edit runs and colours its field.
+
+| # | Field (label) | Edit paragraph | Source |
+|---|---|---|---|
+| 1 | `Account Status` | 1220-EDIT-YESNO | L1472-1476 |
+| 2 | `Open Date` | EDIT-DATE-CCYYMMDD (`app/cpy/CSUTLDPY.cpy:18`) | L1478-1482 |
+| 3 | `Credit Limit` | 1250-EDIT-SIGNED-9V2 | L1484-1488 |
+| 4 | `Expiry Date` | EDIT-DATE-CCYYMMDD | L1490-1494 |
+| 5 | `Cash Credit Limit` | 1250-EDIT-SIGNED-9V2 | L1496-1501 |
+| 6 | `Reissue Date` | EDIT-DATE-CCYYMMDD | L1503-1507 |
+| 7 | `Current Balance` | 1250-EDIT-SIGNED-9V2 | L1509-1513 |
+| 8 | `Current Cycle Credit Limit` | 1250-EDIT-SIGNED-9V2 | L1515-1520 |
+| 9 | `Current Cycle Debit Limit` | 1250-EDIT-SIGNED-9V2 | L1522-1527 |
+| 10 | `SSN` | 1265-EDIT-US-SSN | L1529-1530 |
+| 11 | `Date of Birth` | EDIT-DATE-CCYYMMDD then EDIT-DATE-OF-BIRTH (`app/cpy/CSUTLDPY.cpy:341`) | L1533-1542 |
+| 12 | `FICO Score` | 1245-EDIT-NUM-REQD length 3, then 1275-EDIT-FICO-SCORE | L1545-1554 |
+| 13 | `First Name` | 1225-EDIT-ALPHA-REQD length 25 | L1560-1565 |
+| 14 | `Middle Name` | 1235-EDIT-ALPHA-OPT length 25 | L1568-1573 |
+| 15 | `Last Name` | 1225-EDIT-ALPHA-REQD length 25 | L1576-1581 |
+| 16 | `Address Line 1` | 1215-EDIT-MANDATORY length 50 | L1584-1589 |
+| 17 | `State` | 1225-EDIT-ALPHA-REQD length 2, then 1270-EDIT-US-STATE-CD | L1592-1600 |
+| 18 | `Zip` | 1245-EDIT-NUM-REQD length 5 | L1605-1610 |
+| 19 | `City` (address line 3; the line-2 edit is commented out, so line 2 is never edited) | 1225-EDIT-ALPHA-REQD length 50 | L1614-1620 |
+| 20 | `Country` | 1225-EDIT-ALPHA-REQD length 3 | L1623-1629 |
+| 21 | `Phone Number 1` | 1260-EDIT-US-PHONE-NUM | L1632-1637 |
+| 22 | `Phone Number 2` | 1260-EDIT-US-PHONE-NUM | L1640-1645 |
+| 23 | `EFT Account Id` | 1245-EDIT-NUM-REQD length 10 | L1648-1654 |
+| 24 | `Primary Card Holder` | 1220-EDIT-YESNO | L1657-1662 |
+| 25 | state + zip | 1280-EDIT-US-STATE-ZIP-CD, only if both passed | L1665-1667 |
+
+Edit paragraphs:
+
+| Paragraph | Rule | Message suffix | Source |
+|---|---|---|---|
+| 1215-EDIT-MANDATORY | Low-values, spaces or trimmed length 0. | ` must be supplied.` | L1824-1851 |
+| 1220-EDIT-YESNO | Blank / zeros: | ` must be supplied.` | L1856-1872 |
+| 1220-EDIT-YESNO | Not `Y` / `N` (FLG-YES-NO-ISVALID, upper case only; prior-work-lessons L29). | ` must be Y or N.` | L1878-1889 |
+| 1225-EDIT-ALPHA-REQD | Blank: ` must be supplied.`; A-Z and a-z converted to spaces, anything left (digits, apostrophe, hyphen, period): | ` can have alphabets only.` | L1898-1950 |
+| 1235-EDIT-ALPHA-OPT | Blank is valid; otherwise as above. | ` can have alphabets only.` | L2012-2056 |
+| 1245-EDIT-NUM-REQD | Blank: ` must be supplied.`; not NUMERIC: ` must be all numeric.`; NUMVAL = 0: | ` must not be zero.` | L2109-2175 |
+| 1230-EDIT-ALPHANUM-REQD, 1240-EDIT-ALPHANUM-OPT | Same pattern with A-Z, a-z, 0-9 allowed; ` can have numbers or alphabets only.` Not performed by 1200-EDIT-MAP-INPUTS. | ` can have numbers or alphabets only.` | L1955-2008, L2061-2104 |
+| 1250-EDIT-SIGNED-9V2 | Blank: ` must be supplied.`; `TEST-NUMVAL-C` not 0 (accepts sign, `$`, commas, decimal point; negative values are accepted): | ` is not valid` | L2180-2219 |
+| 1260-EDIT-US-PHONE-NUM | All three parts blank = valid (phone optional). **Source quirk:** the blank test checks the area code twice and the line number only for low-values (L2238); prior-work-lessons L30 keeps it. | - | L2225-2245 |
+| EDIT-AREA-CODE | Required, numeric, non-zero, and in the NANP general-purpose list (`app/cpy/CSLKPCDY.cpy:521`). | `: Area code must be supplied.` / `: Area code must be A 3 digit number.` / `: Area code cannot be zero` / `: Not valid North America general purpose area code` | L2246-2315 |
+| EDIT-US-PHONE-PREFIX | Required, numeric, non-zero. | `: Prefix code must be supplied.` / `: Prefix code must be A 3 digit number.` / `: Prefix code cannot be zero` | L2316-2368 |
+| EDIT-US-PHONE-LINENUM | Required, numeric, non-zero. | `: Line number code must be supplied.` / `: Line number code must be A 4 digit number.` / `: Line number code cannot be zero` | L2370-2422 |
+| 1265-EDIT-US-SSN | Part 1 (`SSN: First 3 chars`) numeric, non-zero, not 000, 666 or 900-999 (INVALID-SSN-PART1, L121); part 2 (`SSN 4th & 5th chars`) 2 digits; part 3 (`SSN Last 4 chars`) 4 digits, each via 1245. | `: should not be 000, 666, or between 900 and 999` | L2431-2488 |
+| 1270-EDIT-US-STATE-CD | Must be in VALID-US-STATE-CODE (`app/cpy/CSLKPCDY.cpy:1013`). | `: is not a valid state code` | L2493-2510 |
+| 1275-EDIT-FICO-SCORE | 300-850 (FICO-RANGE-IS-VALID, L848). | `: should be between 300 and 850` | L2514-2530 |
+| 1280-EDIT-US-STATE-ZIP-CD | State + first two zip digits must be in VALID-US-STATE-ZIP-CD2-COMBO (`app/cpy/CSLKPCDY.cpy:1073`). | `Invalid zip code for state` | L2536-2557 |
+
+- No cross-field rules exist (no expiry >= open, cash <= credit, non-negative limits); do not add them (prior-work-lessons L29).
+
+### Decide action
+
+| Paragraph | Rule | Source |
+|---|---|---|
+| 2000-DECIDE-ACTION | Not fetched or PF12 with a valid account: 9000-READ-ACCT; customer found = `S`. | L2568-2584 |
+| 2000-DECIDE-ACTION | `S` with valid changes = `N`; error or no change stays. | L2585-2595 |
+| 2000-DECIDE-ACTION | `N` + PF5: 9600-WRITE-PROCESSING; lock error `L`, update failed `F`, changed by someone else `S`, else `C`. | L2602-2619 |
+| 2000-DECIDE-ACTION | `C`: back to `S`; with no FROM-TRANID the account, card and status in the commarea are cleared. | L2625-2632 |
+| 2000-DECIDE-ACTION | Any other state: ABEND-CODE `0001`, message `UNEXPECTED DATA SCENARIO`, ABEND-ROUTINE. | L2633-2639 |
+
+### File access
+
+| Paragraph | Rule | Message | Source |
+|---|---|---|---|
+| 9000-READ-ACCT | Read xref, then account, then customer; stop at the first not found. | - | L3608-3644 |
+| 9200-GETCARDXREF-BYACCT | `EXEC CICS READ DATASET(LIT-CARDXREFNAME-ACCT-PATH)` (alternate path by account id, L581). Gives customer id and card number. NOTFND: `Account:` + id + ` not found in` + ` Cross ref file. Resp:` + RESP + ` Reas:` + RESP2. | ` Cross ref file. Resp:` | L3650-3697 |
+| 9300-GETACCTDATA-BYACCT | `READ DATASET(ACCTDAT)` by account id. NOTFND: `Account:` id ` not found in` ` Acct Master file.Resp:` ... | ` Acct Master file.Resp:` | L3701-3747 |
+| 9400-GETCUSTDATA-BYCUST | `READ DATASET(CUSTDAT)` by customer id from the xref. NOTFND: `CustId:` id ` not found` ` in customer master.Resp: ` ... ` REAS:` ... | ` in customer master.Resp: ` | L3752-3796 |
+| 9500-STORE-FETCHED-DATA | Account, customer, names, status and card number into CARDDEMO-COMMAREA; every field into ACUP-OLD-DETAILS (DOB stored as `YYYYMMDD`, L746). | - | L3801-3884 |
+| 9600-WRITE-PROCESSING | `READ FILE(ACCTDAT) UPDATE` by the account id on the screen; not NORMAL: | `Could not lock account record for update` | L3888-3912 |
+| 9600-WRITE-PROCESSING | `READ FILE(CUSTDAT) UPDATE` by CDEMO-CUST-ID; not NORMAL: | `Could not lock customer record for update` | L3919-3939 |
+| 9700-CHECK-CHANGE-IN-REC | Both records compared with the fetched values (group id lower-cased, customer text upper-cased, DOB `YYYY-MM-DD` slices vs the `YYYYMMDD` copy). Any difference: values refreshed, no rewrite; locks held until the task ends. | `Record changed by some one else. Please review` | L4109-4192, L3947-3950 |
+| 9600-WRITE-PROCESSING | ACCT-UPDATE-RECORD built from the new values; dates `YYYY-MM-DD` by STRING. `REWRITE FILE(ACCTDAT)`; not NORMAL: message, exit (nothing written). | `Update of record failed` | L3956-4083 |
+| 9600-WRITE-PROCESSING | CUST-UPDATE-RECORD: phones rebuilt as `(AAA)BBB-CCCC`, DOB `YYYY-MM-DD`. `REWRITE FILE(CUSTDAT)`; not NORMAL: message and `EXEC CICS SYNCPOINT ROLLBACK`, which also backs out the account rewrite. | `Update of record failed` | L4007-4103 |
+
+- **Source defect (prior-work-lessons L31):** ACCT-UPDATE-RECORD (L418-433) has no ACCT-ADDR-ZIP, unlike `app/cpy/CVACT01Y.cpy:15-16`, so the new group id is written into the zip bytes and the real group-id bytes become spaces. Reported, not reproduced.
+- Two-record unit of work: both rewrites commit together at task end (prior-work-lessons L17).
+
+### Screen
+
+| Paragraph | Rule | Source |
+|---|---|---|
+| 3100-SCREEN-INIT | Map cleared; titles, transaction and program name, current date and time `HH:MM:SS`. | L2668-2692 |
+| 3200-SETUP-SCREEN-VARS | Account id echoed (zero shows blank). Not fetched or account 0: 3201-SHOW-INITIAL-VALUES; `S`: 3202; changes made: 3203; other: 3202. | L2698-2726 |
+| 3201-SHOW-INITIAL-VALUES | All detail fields low-values. | L2731-2781 |
+| 3202-SHOW-ORIGINAL-VALUES | Fetched values; money edited through WS-EDIT-CURRENCY-9-2-F `PIC +ZZZ,ZZZ,ZZZ.99` (L371). | L2787-2865 |
+| 3203-SHOW-UPDATED-VALUES | New values; a money field that passed its edit is shown formatted, otherwise the text as typed. | L2870-2949 |
+| 3390-SETUP-INFOMSG-ATTRS | Info line dark when empty; F12 hint bright once changes are made (not after `C`); F5 and F12 bright while confirmation is pending. | L3566-3583 |
+| 3250-SETUP-INFOMSG | Info line: `Enter or update id of account to update` (no details), `Update account details presented above.` (`S`/`E`), `Changes validated.Press F5 to save` (`N`), `Changes committed to database` (`C`), `Changes unsuccessful. Please try again` (`L`/`F`). Error line = WS-RETURN-MSG. | L2955-2982, L466-477 |
+| 3300-SETUP-SCREEN-ATTRS | Not fetched: only the account id is enterable. `S`/`E`: account protected, detail fields unprotected (3320-UNPROTECT-FEW-ATTRS, including balance and cycle fields). `N`/`C`: all protected (3310-PROTECT-ALL-ATTRS). Fields in error red, blank required fields show `*`. | L2986-3561 |
+| 3400-SEND-SCREEN | SEND MAP CURSOR ERASE FREEKB. | L3589-3602 |
+
+### Abend
+
+| Paragraph | Rule | Source |
+|---|---|---|
+| ABEND-ROUTINE | Default message `UNEXPECTED ABEND OCCURRED.`, culprit `COACTUPC`, SEND ABEND-DATA (CSMSG02Y, `app/cpy/CSMSG02Y.cpy:21-29`) NOHANDLE ERASE, HANDLE ABEND CANCEL, `ABEND ABCODE('9999')`. | L4203-4225 |
 
 <!-- BEGIN GENERATED SOURCE FACTS: do not edit below this line -->
 
