@@ -25,6 +25,11 @@ class DataLoaderCliTest {
         assertThat(run("--bogus")).isEqualTo(DataLoaderCli.USAGE);
         assertThat(run("--source=ASCII", "--sample-users")).isEqualTo(DataLoaderCli.USAGE);
         assertThat(run("--help")).isEqualTo(DataLoaderCli.OK);
+        ByteArrayOutputStream text = new ByteArrayOutputStream();
+        PrintStream err = new PrintStream(text, true, StandardCharsets.UTF_8);
+        assertThat(DataLoaderCli.run(new String[] {"--jdbc_url=jdbc:postgresql://u:s3cret@h/db"}, k -> null, err, err))
+                .isEqualTo(DataLoaderCli.USAGE);
+        assertThat(text.toString(StandardCharsets.UTF_8)).contains("u:***@h").doesNotContain("s3cret");
     }
 
     @Test

@@ -92,7 +92,7 @@ public final class DataLoaderCli {
                 dataDir = findDataDir(Path.of("").toAbsolutePath());
             }
         } catch (IllegalArgumentException | NullPointerException e) {
-            err.println("data-loader: " + (e.getMessage() == null ? "bad option value" : e.getMessage()));
+            err.println("data-loader: " + (e.getMessage() == null ? "bad option value" : ReconciliationReport.mask(e.getMessage())));
             err.print(USAGE_TEXT);
             return USAGE;
         }
