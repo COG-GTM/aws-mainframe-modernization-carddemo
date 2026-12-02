@@ -12,6 +12,7 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.math.BigDecimal;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -422,6 +423,143 @@ class GoldenSetIT {
         assertThat(report).contains("g-harness OK: 4 datasets").doesNotContain("MISMATCH");
     }
 
+    /**
+     * Two business days (s4.3): day 1 is the sample DALYTRAN, day 2 the same records under new TRAN-IDs, staged with
+     * {@code data-loader --dataset=DALYTRAN.PS} next to day 1. Each new POSTTRAN instance posts the latest staging no
+     * instance completed: balances, TCATBALF and TRANSACT accumulate, and day 1 is not posted again. A rerun of a
+     * completed staging, a CODEPAGE other than the staging's, and a TRAN-ID repeated within one DALYTRAN (CBTRN02C
+     * {@code 2900-WRITE-TRANSACTION-FILE}, status 22) abend, and the repeated record changes nothing.
+     */
+    @Test
+    void posttranPostsTwoBusinessDaysAndAbendsOnARepeatedTranId() throws Exception {
+        Path root = TARGET.resolve("POSTTRAN-TWO-DAYS");
+        deleteTree(root);
+        Path work = Files.createDirectories(root.resolve("work"));
+        Path samples = DATA.resolve("ASCII/dailytran.txt");
+        dataLoader("--source=ASCII", "--replace", "--data-dir=" + DATA);
+        long day1 = latestStaging();
+        Path day2Data = editedData(root.resolve("day2"),
+                Map.of("dailytran.txt", r -> r.isEmpty() ? r : "2" + r.substring(1)), null);
+        Map<String, String> env = batchEnv(work);
+        List<Process> started = new ArrayList<>();
+        try {
+            startServices(List.of("account", "transaction"), root, started, env);
+
+            GnuCobol.Run run = postTranDay(env, work, root, "1", "2022-07-18");
+            assertThat(run.exitCode()).as("day 1:\n" + tail(run.output())).isEqualTo(4);
+            long staged1 = count("batch", "select count(*) from batch.dalytran_input where job_instance_id = " + day1);
+            long posted1 = staged1 - Files.size(root.resolve("DALYREJS.1")) / 430;
+            assertThat(count("transaction", "select count(*) from transaction.transactions")).isEqualTo(posted1);
+            String day1Rows = transactRows("tran_id not like '2%'");
+            long bal1 = cents("account", "curr_bal", "account.accounts");
+            long cyc1 = cents("account", "curr_cyc_credit + curr_cyc_debit", "account.accounts");
+            long cat1 = cents("transaction", "balance", "transaction.tran_cat_balances");
+
+            dataLoader("--source=ASCII", "--dataset=DALYTRAN.PS", "--data-dir=" + day2Data);
+            long day2 = latestStaging();
+            assertThat(day2).as("day 2 is a new staging instance").isNotEqualTo(day1);
+            run = postTranDay(env, work, root, "2", "2022-07-19");
+            assertThat(run.exitCode()).as("day 2:\n" + tail(run.output())).isIn(0, 4);
+            long staged2 = count("batch", "select count(*) from batch.dalytran_input where job_instance_id = " + day2);
+            long posted2 = staged2 - Files.size(root.resolve("DALYREJS.2")) / 430;
+            assertThat(posted2).isPositive();
+            assertThat(count("transaction", "select count(*) from transaction.transactions where tran_id like '2%'"))
+                    .isEqualTo(posted2);
+            assertThat(count("transaction", "select count(*) from transaction.posting_outbox"))
+                    .isEqualTo(posted1 + posted2);
+            assertThat(count("account", "select count(*) from account.account_postings")).isEqualTo(posted1 + posted2);
+            assertThat(transactRows("tran_id not like '2%'")).as("day 1 is not posted again").isEqualTo(day1Rows);
+            long amt2 = cents("transaction", "amt", "transaction.transactions where tran_id like '2%'");
+            assertThat(cents("account", "curr_bal", "account.accounts") - bal1).as("ACCT-CURR-BAL accumulates")
+                    .isEqualTo(amt2);
+            assertThat(cents("account", "curr_cyc_credit + curr_cyc_debit", "account.accounts") - cyc1)
+                    .as("cycle credit/debit accumulate").isEqualTo(amt2);
+            assertThat(cents("transaction", "balance", "transaction.tran_cat_balances") - cat1)
+                    .as("TRAN-CAT-BAL accumulates").isEqualTo(amt2);
+
+            String after2 = postingState();
+            run = postTranDay(env, work, root, "2", "2022-07-19");
+            assertThat(run.exitCode()).as("the completed day 2 instance is not run again").isNotIn(0, 4);
+            run = postTranDay(env, work, root, "1-AGAIN", "2022-07-18", "--param=DALYTRAN-INSTANCE=" + day1);
+            assertThat(run.exitCode()).as("day 1 was posted by a completed instance:\n" + tail(run.output()))
+                    .isNotIn(0, 4);
+            assertThat(run.output()).contains("was already posted by POSTTRAN job instance");
+            run = postTranDay(env, work, root, "NOTHING", "2022-07-20");
+            assertThat(run.exitCode()).as("no staging is left to post").isNotIn(0, 4);
+            assertThat(postingState()).as("refused runs post nothing").isEqualTo(after2);
+
+            // the day-1 posting whose account has the most room left, so the repeat passes 1500-VALIDATE-TRAN again
+            Map<Long, BigDecimal> room = new HashMap<>();
+            for (List<String> a : rows("account", "select acct_id, credit_limit - (curr_cyc_credit - curr_cyc_debit) "
+                    + "from account.accounts")) {
+                room.put(Long.parseLong(a.get(0)), new BigDecimal(a.get(1)));
+            }
+            String first = rows("transaction", "select tran_id, acct_id, amt from transaction.posting_outbox "
+                    + "where tran_id not like '2%'").stream()
+                    .max(java.util.Comparator.comparing((List<String> t) -> room.get(Long.parseLong(t.get(1)))
+                            .subtract(new BigDecimal(t.get(2))))).orElseThrow().get(0);
+            String line = Files.readAllLines(samples, StandardCharsets.ISO_8859_1).stream()
+                    .filter(l -> l.startsWith(first)).findFirst().orElseThrow().replace("\r", "");
+            String repeated = "3" + line.substring(1);
+            Path day3Data = editedData(root.resolve("day3"), Map.of(), null);
+            Files.write(day3Data.resolve("ASCII/dailytran.txt"), List.of(repeated, repeated),
+                    StandardCharsets.ISO_8859_1);
+            dataLoader("--source=ASCII", "--dataset=DALYTRAN.PS", "--data-dir=" + day3Data);
+            run = postTranDay(env, work, root, "3-EBCDIC", "2022-07-20", "--param=CODEPAGE=EBCDIC");
+            assertThat(run.exitCode()).as("CODEPAGE other than the staging's:\n" + tail(run.output()))
+                    .isNotIn(0, 4);
+            assertThat(postingState()).as("the code page is checked before posting").isEqualTo(after2);
+
+            long bal3 = cents("account", "curr_bal", "account.accounts");
+            long cat3 = cents("transaction", "balance", "transaction.tran_cat_balances");
+            run = postTranDay(env, work, root, "3", "2022-07-20");
+            assertThat(run.exitCode()).as("TRAN-ID repeated within DALYTRAN:\n" + tail(run.output())).isNotIn(0, 4);
+            assertThat(run.output()).contains("2900-WRITE-TRANSACTION-FILE");
+            String id = repeated.substring(0, 16);
+            assertThat(count("transaction", "select count(*) from transaction.transactions where tran_id = '" + id
+                    + "'")).as("the first record is posted").isOne();
+            long amt = cents("transaction", "amt", "transaction.transactions where tran_id = '" + id + "'");
+            assertThat(cents("account", "curr_bal", "account.accounts") - bal3).as("the repeat changes nothing")
+                    .isEqualTo(amt);
+            assertThat(cents("transaction", "balance", "transaction.tran_cat_balances") - cat3).isEqualTo(amt);
+        } finally {
+            stopAll(started);
+        }
+    }
+
+    private static GnuCobol.Run postTranDay(Map<String, String> env, Path work, Path root, String day, String date,
+                                            String... args) throws Exception {
+        List<String> command = new ArrayList<>(List.of(JAVA, "-jar", jar("batch-service").toString(),
+                "--job=POSTTRAN", "--param=GOLDEN=TWO-DAYS-" + day, "--param=CURRENT-DATE=" + date + "T00:00:00",
+                "--dd=DALYREJS=" + root.resolve("DALYREJS." + day)));
+        command.addAll(List.of(args));
+        GnuCobol.Run run = GnuCobol.exec(command, env, null, work);
+        Files.writeString(root.resolve("java-" + day + ".log"), run.output(), StandardCharsets.UTF_8);
+        return run;
+    }
+
+    private static long latestStaging() throws Exception {
+        return count("batch", "select job_instance_id from batch.dalytran_staging "
+                + "order by loaded_at desc, job_instance_id desc limit 1");
+    }
+
+    private static long cents(String service, String expression, String from) throws Exception {
+        return count(service, "select (coalesce(sum(" + expression + "), 0) * 100)::bigint from " + from);
+    }
+
+    private static String transactRows(String where) throws Exception {
+        return scalar("transaction", "select md5(string_agg(tran_id || proc_ts || amt, ',' order by tran_id)) "
+                + "from transaction.transactions where " + where);
+    }
+
+    private static String postingState() throws Exception {
+        return transactRows("true") + scalar("transaction", "select count(*) || ':' || coalesce(sum(balance), 0) "
+                + "|| ':' || (select count(*) from transaction.posting_outbox) from transaction.tran_cat_balances")
+                + scalar("account", "select coalesce(sum(curr_bal), 0) || ':' || coalesce(sum(curr_cyc_credit), 0) "
+                + "|| ':' || coalesce(sum(curr_cyc_debit), 0) || ':' || (select count(*) from account.account_postings)"
+                + " from account.accounts");
+    }
+
     @Test
     void cbtrn01cSysoutMatchesUnderGnuCobol() throws Exception {
         assertThat(cbtrn01c("CBTRN01C", Map.of())).anyMatch(l -> l.equals("SUCCESSFUL READ OF ACCOUNT FILE"));
@@ -555,8 +693,8 @@ class GoldenSetIT {
     /**
      * {@code restart}: account-service is primed to refuse the first valid TRAN-ID (a conflicting posting row), so the
      * Java job abends after transaction-service posted it; the row is removed, the job restarted with the same
-     * parameters, then run again as a new instance on the same staged DALYTRAN. The services' tables must still equal
-     * GnuCOBOL's single run, with one posting per TRAN-ID.
+     * parameters, then a new instance is refused (no staged DALYTRAN is left that no instance completed). The services'
+     * tables must still equal GnuCOBOL's single run, with one posting per TRAN-ID.
      */
     static String goldenSet(GoldenJob job, boolean restart) throws Exception {
         Path spec = GOLDEN.resolve(job.job() + ".tsv");
@@ -663,30 +801,11 @@ class GoldenSetIT {
         }
         job.outputs().forEach(dd -> batch.add("--dd=" + dd + "=" + javaOut.resolve(dd)));
         batch.addAll(job.javaArgs());
-        Map<String, String> batchEnv = new HashMap<>(Map.of(
-                "SPRING_DATASOURCE_URL", ENV.get("CARDDEMO_DB_URL"),
-                "SPRING_DATASOURCE_USERNAME", CarddemoPostgres.username("batch"),
-                "SPRING_DATASOURCE_PASSWORD", CarddemoPostgres.password("batch"),
-                "CARDDEMO_BATCH_DATASETS_ROOT", work.resolve("datasets").toString()));
+        Map<String, String> batchEnv = batchEnv(work);
         List<Process> started = new ArrayList<>();
         GnuCobol.Run javaRun;
         try {
-            Map<String, String> serviceEnv = new HashMap<>();
-            if (!job.services().isEmpty()) {
-                // /internal/v1 needs a service JWT (ADR-0008 / architecture §10): auth-service with a generated key and
-                // batch-service client secret, both passed through env as Compose and CI do.
-                String batchSecret = ServiceTokenFixture.clientSecret();
-                String auth = startService("auth", root.resolve("auth-service.log"), started, Map.of(
-                        "CARDDEMO_AUTH_SIGNINGKEY", ServiceTokenFixture.signingKeyPem(),
-                        "CARDDEMO_AUTH_CLIENTS_BATCH_SECRET", batchSecret));
-                serviceEnv.put("CARDDEMO_INTERNALAUTH_JWKSURI", auth + "/.well-known/jwks.json");
-                batchEnv.put("CARDDEMO_INTERNALAUTH_TOKENURI", auth + "/oauth2/token");
-                batchEnv.put("CARDDEMO_INTERNALAUTH_CLIENTSECRET", batchSecret);
-            }
-            for (String service : job.services()) {
-                String url = startService(service, root.resolve(service + "-service.log"), started, serviceEnv);
-                batchEnv.put("CARDDEMO_BATCH_" + service.toUpperCase(Locale.ROOT) + "_SERVICE_URL", url);
-            }
+            startServices(job.services(), root, started, batchEnv);
             if (restart) {
                 String first = firstPosted(sequential.get("DALYTRAN"), reference.resolve("DALYREJS"));
                 execute("account", "INSERT INTO account.account_postings (tran_id, acct_id, amt, curr_bal_before,"
@@ -709,17 +828,15 @@ class GoldenSetIT {
                 replay.replaceAll(a -> a.equals("--param=GOLDEN=" + job.name())
                         ? "--param=GOLDEN=" + job.name() + "-REPLAY" : a);
                 byte[] restarted = Files.readAllBytes(javaOut.resolve("DALYREJS"));
-                javaRun = GnuCobol.exec(replay, batchEnv, null, work);
-                assertThat(javaOut.resolve("DALYREJS")).as("the restart's DALYREJS equals the replay's")
+                GnuCobol.Run again = GnuCobol.exec(replay, batchEnv, null, work);
+                Files.writeString(root.resolve("java-replay.log"), again.output(), StandardCharsets.UTF_8);
+                assertThat(again.exitCode()).as("a new instance finds no staged DALYTRAN left to post:\n"
+                        + tail(again.output())).isNotIn(0, job.returnCode());
+                assertThat(javaOut.resolve("DALYREJS")).as("the refused replay leaves the restart's DALYREJS")
                         .hasBinaryContent(restarted);
             }
         } finally {
-            for (Process p : started) {
-                p.destroy();
-                if (!p.waitFor(30, java.util.concurrent.TimeUnit.SECONDS)) {
-                    p.destroyForcibly();
-                }
-            }
+            stopAll(started);
         }
         Files.writeString(root.resolve("java.log"), javaRun.output(), StandardCharsets.UTF_8);
         assertThat(javaRun.exitCode()).as("Java " + job.job() + " RC:\n" + tail(javaRun.output()))
@@ -852,6 +969,69 @@ class GoldenSetIT {
              ResultSet rs = st.executeQuery(sql)) {
             rs.next();
             return rs.getLong(1);
+        }
+    }
+
+    private static Map<String, String> batchEnv(Path work) {
+        return new HashMap<>(Map.of(
+                "SPRING_DATASOURCE_URL", ENV.get("CARDDEMO_DB_URL"),
+                "SPRING_DATASOURCE_USERNAME", CarddemoPostgres.username("batch"),
+                "SPRING_DATASOURCE_PASSWORD", CarddemoPostgres.password("batch"),
+                "CARDDEMO_BATCH_DATASETS_ROOT", work.resolve("datasets").toString()));
+    }
+
+    /** Starts auth-service (when any service is needed), then each service; their URLs go into {@code batchEnv}. */
+    private static void startServices(List<String> services, Path root, List<Process> started,
+                                      Map<String, String> batchEnv) throws Exception {
+        Map<String, String> serviceEnv = new HashMap<>();
+        if (!services.isEmpty()) {
+            // /internal/v1 needs a service JWT (ADR-0008 / architecture §10): auth-service with a generated key and
+            // batch-service client secret, both passed through env as Compose and CI do.
+            String batchSecret = ServiceTokenFixture.clientSecret();
+            String auth = startService("auth", root.resolve("auth-service.log"), started, Map.of(
+                    "CARDDEMO_AUTH_SIGNINGKEY", ServiceTokenFixture.signingKeyPem(),
+                    "CARDDEMO_AUTH_CLIENTS_BATCH_SECRET", batchSecret));
+            serviceEnv.put("CARDDEMO_INTERNALAUTH_JWKSURI", auth + "/.well-known/jwks.json");
+            batchEnv.put("CARDDEMO_INTERNALAUTH_TOKENURI", auth + "/oauth2/token");
+            batchEnv.put("CARDDEMO_INTERNALAUTH_CLIENTSECRET", batchSecret);
+        }
+        for (String service : services) {
+            String url = startService(service, root.resolve(service + "-service.log"), started, serviceEnv);
+            batchEnv.put("CARDDEMO_BATCH_" + service.toUpperCase(Locale.ROOT) + "_SERVICE_URL", url);
+        }
+    }
+
+    private static void stopAll(List<Process> started) throws InterruptedException {
+        for (Process p : started) {
+            p.destroy();
+            if (!p.waitFor(30, java.util.concurrent.TimeUnit.SECONDS)) {
+                p.destroyForcibly();
+            }
+        }
+    }
+
+    private static List<List<String>> rows(String service, String sql) throws Exception {
+        List<List<String>> rows = new ArrayList<>();
+        try (Connection c = DriverManager.getConnection(ENV.get("CARDDEMO_DB_URL"), CarddemoPostgres.username(service),
+                CarddemoPostgres.password(service)); Statement st = c.createStatement();
+             ResultSet rs = st.executeQuery(sql)) {
+            while (rs.next()) {
+                List<String> row = new ArrayList<>();
+                for (int i = 1; i <= rs.getMetaData().getColumnCount(); i++) {
+                    row.add(rs.getString(i));
+                }
+                rows.add(row);
+            }
+        }
+        return rows;
+    }
+
+    private static String scalar(String service, String sql) throws Exception {
+        try (Connection c = DriverManager.getConnection(ENV.get("CARDDEMO_DB_URL"), CarddemoPostgres.username(service),
+                CarddemoPostgres.password(service)); Statement st = c.createStatement();
+             ResultSet rs = st.executeQuery(sql)) {
+            rs.next();
+            return rs.getString(1);
         }
     }
 
