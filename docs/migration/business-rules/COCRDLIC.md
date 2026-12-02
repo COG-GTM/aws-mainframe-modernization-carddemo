@@ -1,8 +1,73 @@
 # COCRDLIC business rules
 
+Credit card list (transaction `CCLI`, mapset `COCRDLI` map `CCRDLIA`, L179-186). Browses the card file
+`CARDDAT` 7 rows per page, optionally filtered by account and/or card number, and hands a selected row to
+card view (`COCRDSLC`, action `S`) or card update (`COCRDUPC`, action `U`). Read-only: no READ UPDATE,
+REWRITE, WRITE or DELETE.
+
 ## Business rules
 
-_Not written yet._
+### Entry, keys and navigation
+
+| Paragraph | Rule | Source |
+|---|---|---|
+| 0000-MAIN | No commarea (EIBCALEN 0): initialise CARDDEMO-COMMAREA and the program commarea, user type set to USER, first page, last-page-not-shown. Otherwise split DFHCOMMAREA into CARDDEMO-COMMAREA and WS-THIS-PROGCOMMAREA (last/first card key, page number, next-page flag). | L315-332 |
+| 0000-MAIN | Arriving from another program (PGM-ENTER and FROM-PROGRAM not COCRDLIC) resets the program commarea and starts at page 1. | L336-343 |
+| 0000-MAIN | The map is received and edited only when this program sent it (EIBCALEN > 0 and FROM-PROGRAM = COCRDLIC). | L357-362 |
+| 0000-MAIN | Valid keys: ENTER, PF3, PF7, PF8. **Any other key is silently treated as ENTER** (no "invalid key" message). | L370-380 |
+| 0000-MAIN | PF3 from this screen: XCTL to `COMEN01C` (menu) with the commarea; message `PF03 PRESSED.EXITING` is set but not shown. | L384-407 |
+| 0000-MAIN | Any key other than PF8 resets the last-page-shown flag. | L410-414 |
+| 0000-MAIN | Input error: redisplay; the browse is re-run from the start key only when neither filter is in error. | L419-438 |
+| 0000-MAIN | PF7 on page 1, PF3 re-entry or arrival from another program: browse forward from WS-CA-FIRST-CARD-NUM (page 1 starts at the lowest key). | L439-485 |
+| 0000-MAIN | PF8 when a next page exists: browse forward from WS-CA-LAST-CARD-NUM, page number + 1. PF8 with no next page falls to WHEN OTHER and re-shows the current page. | L486-500, L572-585 |
+| 0000-MAIN | PF7 not on page 1: page number - 1, browse backwards from WS-CA-FIRST-CARD-NUM. | L501-516 |
+| 0000-MAIN | ENTER with `S` on row *n*: CDEMO-ACCT-ID / CDEMO-CARD-NUM = row *n*, XCTL `COCRDSLC`. ENTER with `U`: same, XCTL `COCRDUPC`. | L517-571 |
+| COMMON-RETURN | `EXEC CICS RETURN TRANSID('CCLI')` with CARDDEMO-COMMAREA + program commarea (pseudo-conversational). | L604-620 |
+
+### Input edits (in order)
+
+| Paragraph | Field | Rule | Message | Source |
+|---|---|---|---|---|
+| 2200-EDIT-INPUTS | - | Reset to INPUT-OK and selection rows unprotected, then account, card, selection edits. | - | L985-1000 |
+| 2210-EDIT-ACCOUNT | ACCTSID (CC-ACCT-ID `X(11)`) | Low-values, spaces or all zeros = no filter (CDEMO-ACCT-ID 0). Not NUMERIC = error, selection rows protected, CDEMO-ACCT-ID 0. Otherwise the filter is valid. | `ACCOUNT FILTER,IF SUPPLIED MUST BE A 11 DIGIT NUMBER` | L1003-1033 |
+| 2220-EDIT-CARD | CARDSID (CC-CARD-NUM `X(16)`) | Same rules; the message is set only if no earlier message (account error wins). | `CARD ID FILTER,IF SUPPLIED MUST BE A 16 DIGIT NUMBER` | L1036-1070 |
+| 2250-EDIT-ARRAY | CRDSEL1-7 | Skipped if a filter is in error. More than one `S`/`U` across the 7 rows = error; every row holding S or U is flagged. | `PLEASE SELECT ONLY ONE RECORD TO VIEW OR UPDATE` | L1073-1096 |
+| 2250-EDIT-ARRAY | CRDSEL1-7 | Each row: `S` or `U` selects that row (I-SELECTED); space/low-values is blank; any other character = error on that row. Lower-case `s`/`u` are not accepted. | `INVALID ACTION CODE` | L1097-1120 |
+
+- **Assumption:** a NUMERIC test on a partly filled field fails on its trailing spaces, so a filter with fewer than 11 (16) digits is rejected; that is what the message wording says.
+
+### Browse (file CARDDAT, key card number)
+
+| Paragraph | Rule | Source |
+|---|---|---|
+| 9000-READ-FORWARD | STARTBR CARDDAT GTEQ on WS-CARD-RID-CARDNUM, READNEXT until 7 rows kept. NORMAL and DUPREC are both treated as a record. | L1123-1160 |
+| 9500-FILTER-RECORDS | A record is kept unless the account filter is valid and CARD-ACCT-ID differs, or the card filter is valid and CARD-NUM differs. The filter is applied while scanning the whole file by card number; the alternate path `CARDAIX` (L215-217) is never used. | L1382-1410 |
+| 9000-READ-FORWARD | Row = account id, card number, active status. Row 1 is saved as the page's first key; page number 0 becomes 1. After the 7th row one more READNEXT decides whether a next page exists and that record's key becomes WS-CA-LAST-CARD-NUM; **this look-ahead record is not filtered**, so with a filter "next page" can be offered when no further match exists. | L1162-1214 |
+| 9000-READ-FORWARD | ENDFILE: no next page, message `NO MORE RECORDS TO SHOW` if none set; on page 1 with no row kept the message becomes `NO RECORDS FOUND FOR THIS SEARCH CONDITION.`. Other RESP: stop and show the file error message. ENDBR at the end. | L1215-1262 |
+| 9100-READ-BACKWARDS | STARTBR GTEQ on the current first key, one READPREV to step over it, then READPREV filling rows 7 down to 1 (filtered by 9500), the last one read becomes the new first key. | L1264-1379 |
+| (all browse paragraphs) 9000-READ-FORWARD, 9100-READ-BACKWARDS | File error text: `File Error:` + operation (`READ`) + ` on ` + file + ` returned RESP ` + RESP + `,RESP2 ` + RESP2. | L1226-1230, L154-171 |
+
+- WS-CA-SCREEN-NUM is `PIC 9(1)` (L237): ADD 1 on page 9 truncates to 0 (no ON SIZE ERROR, L492); the page number displayed wraps. **Assumption:** never reached with the sample data (fewer than 64 cards).
+
+### Screen rules
+
+| Paragraph | Rule | Source |
+|---|---|---|
+| 1000-SEND-MAP | Builds the screen in order: init, rows, row attributes, filter attributes, message, send. | L624-641 |
+| 1100-SCREEN-INIT | Clears the map, titles from COTTL01Y, transaction `CCLI`, program `COCRDLIC`, date `MM/DD/YY`, time `HH:MM:SS`, page number, info message cleared. | L642-676 |
+| 1200-SCREEN-ARRAY-INIT | Rows 1-7: selection, account, card number, status; empty rows stay blank. | L678-747 |
+| 1250-SETUP-ARRAY-ATTRIBS | Selection field protected when the row is empty or a filter is in error; otherwise unprotected with FSET. A flagged row is red; row 1 also shows `*` when its selection is blank, rows 2-7 get the cursor instead. | L748-836 |
+| 1300-SETUP-SCREEN-ATTRS | Filters are echoed back (valid or invalid); a bad filter is red with the cursor on it; when input is OK the cursor goes to the account filter. | L837-893 |
+| 1400-SETUP-MESSAGE | PF7 on page 1: `NO PREVIOUS PAGES TO DISPLAY`. PF8 with no next page after the last page was shown: `NO MORE PAGES TO DISPLAY`. Otherwise the info line `TYPE S FOR DETAIL, U TO UPDATE ANY RECORD` (neutral colour) unless there were no records. | L895-936 |
+| 1500-SEND-SCREEN | SEND MAP `CCRDLIA` ERASE CURSOR FREEKB. | L938-949 |
+| 2000-RECEIVE-MAP, 2100-RECEIVE-SCREEN | RECEIVE MAP into CCRDLIAI, then edit. | L951-983 |
+| SEND-PLAIN-TEXT, SEND-LONG-TEXT | Debug helpers: SEND TEXT then RETURN; not reached in the normal flow. | L1422-1453 |
+
+- BMS: ACCTSID is unprotected with the initial cursor (`app/bms/COCRDLI.bms:89`), CARDSID unprotected (`app/bms/COCRDLI.bms:101`), selection fields defined protected and opened by the program (`app/bms/COCRDLI.bms:140`). Field lengths and positions are in the source facts below.
+
+### Abend and RESP handling
+
+- No HANDLE ABEND and no ABEND calls: every CICS error is shown on the screen as the file error text; the transaction never abends on its own.
 
 <!-- BEGIN GENERATED SOURCE FACTS: do not edit below this line -->
 
