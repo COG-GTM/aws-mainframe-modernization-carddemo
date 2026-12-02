@@ -195,7 +195,7 @@ public class PostTranJobConfiguration {
 
         /**
          * The staging this job instance posts: {@code DALYTRAN-INSTANCE}; else the one it claimed before (a restart);
-         * else the latest staging no instance has claimed. A claim stays with its instance until it completes, so a
+         * else the latest staging not yet posted. A claim stays with its instance until it completes, so a
          * failed run is finished by restarting it: a staging another instance claimed or completed is refused, and so
          * is an explicit {@code CODEPAGE} other than the staging's. The claim commits at once, before any posting.
          */
@@ -213,7 +213,7 @@ public class PostTranJobConfiguration {
             } else {
                 found = jdbc.queryForList(columns + "where posttran_job_instance_id = ?", jobInstance);
                 if (found.isEmpty()) {
-                    found = jdbc.queryForList(columns + "where posted_at is null and posttran_job_instance_id is null "
+                    found = jdbc.queryForList(columns + "where posted_at is null "
                             + "order by loaded_at desc, job_instance_id desc limit 1");
                 }
                 if (found.isEmpty()) {
