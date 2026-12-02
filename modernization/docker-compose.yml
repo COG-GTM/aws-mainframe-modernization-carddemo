@@ -11,6 +11,8 @@ x-service: &service
   depends_on:
     postgres:
       condition: service_healthy
+      # postgres's entrypoint rewrites the DB passwords and service secrets; services read them only at startup
+      restart: true
 
 services:
   postgres:
