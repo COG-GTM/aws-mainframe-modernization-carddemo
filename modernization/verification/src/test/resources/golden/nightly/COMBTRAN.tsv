@@ -1,0 +1,4 @@
+# s6.1 NIGHTLY full-chain golden set (NightlyChainGoldenSetIT), compared per business day. Columns: dataset, file, RECFM, LRECL, layout source, records.
+# COMBTRAN STEP05R SORT + STEP10 REPRO: the combined file, and TRANSACT as CREASTMT and TRANREPT read it
+AWS.M2.CARDDEMO.TRANSACT.COMBINED(+1)	SORTOUT	FB	350	app/cpy/CVTRA05Y.cpy	TRAN-RECORD
+AWS.M2.CARDDEMO.TRANSACT.VSAM.KSDS	TRANSACT.txt	LS	350	app/cpy/CVTRA05Y.cpy	TRAN-RECORD

@@ -1,0 +1,5 @@
+# s6.1 NIGHTLY full-chain golden set (NightlyChainGoldenSetIT), compared per business day. Columns: dataset, file, RECFM, LRECL, layout source, records.
+# POSTTRAN on the monthly cycle date: also ACCTDATA and TCATBALF as POSTTRAN hands them to INTCALC
+AWS.M2.CARDDEMO.DALYREJS(+1)	DALYREJS	FB	430	app/cbl/CBTRN02C.cbl	FD-REJS-RECORD
+AWS.M2.CARDDEMO.ACCTDATA.VSAM.KSDS	ACCTDATA.txt	LS	300	app/cpy/CVACT01Y.cpy	ACCOUNT-RECORD
+AWS.M2.CARDDEMO.TCATBALF.VSAM.KSDS	TCATBALF.txt	LS	50	app/cpy/CVTRA01Y.cpy	TRAN-CAT-BAL-RECORD

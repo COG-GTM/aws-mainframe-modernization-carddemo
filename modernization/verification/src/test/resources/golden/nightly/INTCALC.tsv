@@ -1,0 +1,4 @@
+# s6.1 NIGHTLY full-chain golden set (NightlyChainGoldenSetIT), compared per business day. Columns: dataset, file, RECFM, LRECL, layout source, records.
+# INTCALC STEP15 (CBACT04C, PARM cycle date): SYSTRAN, and ACCTDATA as INTCALC hands it to CREASTMT
+AWS.M2.CARDDEMO.SYSTRAN(+1)	SYSTRAN	FB	350	app/cpy/CVTRA05Y.cpy	TRAN-RECORD
+AWS.M2.CARDDEMO.ACCTDATA.VSAM.KSDS	ACCTDATA.txt	LS	300	app/cpy/CVACT01Y.cpy	ACCOUNT-RECORD

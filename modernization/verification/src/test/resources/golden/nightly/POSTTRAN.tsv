@@ -1,0 +1,3 @@
+# s6.1 NIGHTLY full-chain golden set (NightlyChainGoldenSetIT), compared per business day. Columns: dataset, file, RECFM, LRECL, layout source, records.
+# POSTTRAN STEP15 (CBTRN02C) on a day INTCALC does not run: its state is compared after the day (END-OF-DAY.tsv)
+AWS.M2.CARDDEMO.DALYREJS(+1)	DALYREJS	FB	430	app/cbl/CBTRN02C.cbl	FD-REJS-RECORD

@@ -1,0 +1,5 @@
+# s6.1 NIGHTLY full-chain golden set (NightlyChainGoldenSetIT), compared per business day. Columns: dataset, file, RECFM, LRECL, layout source, records.
+# State carried to the next day: the GnuCOBOL KSDSs vs the tables unloaded with --unload-outputs
+AWS.M2.CARDDEMO.ACCTDATA.VSAM.KSDS	ASCII/acctdata.txt	LS	300	app/cpy/CVACT01Y.cpy	ACCOUNT-RECORD
+AWS.M2.CARDDEMO.TCATBALF.VSAM.KSDS	ASCII/tcatbal.txt	LS	50	app/cpy/CVTRA01Y.cpy	TRAN-CAT-BAL-RECORD
+AWS.M2.CARDDEMO.TRANSACT.VSAM.KSDS	ASCII/transact.txt	LS	350	app/cpy/CVTRA05Y.cpy	TRAN-RECORD

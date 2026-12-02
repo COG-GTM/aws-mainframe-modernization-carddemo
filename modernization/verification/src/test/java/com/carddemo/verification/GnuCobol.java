@@ -91,8 +91,14 @@ final class GnuCobol {
 
     /** Runs a compiled program; {@code dds} binds each DD name to a path, {@code sysin} feeds ACCEPT FROM SYSIN. */
     static Run run(Path exe, Map<String, Path> dds, String sysin) throws IOException, InterruptedException {
+        return run(exe, dds, sysin, CURRENT_DATE);
+    }
+
+    /** As {@link #run(Path, Map, String)} with the clock at {@code currentDate} ({@code yyyy/MM/dd HH:mm:ss.SS}). */
+    static Run run(Path exe, Map<String, Path> dds, String sysin, String currentDate)
+            throws IOException, InterruptedException {
         Map<String, String> env = new java.util.HashMap<>();
-        env.put("COB_CURRENT_DATE", CURRENT_DATE);
+        env.put("COB_CURRENT_DATE", currentDate);
         // LINE SEQUENTIAL records keep their trailing spaces, as the app/data/ASCII files and the s3.4 unloader do
         env.put("COB_LS_FIXED", "TRUE");
         dds.forEach((dd, path) -> env.put("DD_" + dd, path.toString()));
