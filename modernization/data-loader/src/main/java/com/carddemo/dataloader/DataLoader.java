@@ -401,22 +401,28 @@ public final class DataLoader {
         Object[] row = new Object[columns.size() + table.constants().size()];
         for (int c = 0; c < columns.size(); c++) {
             Column column = columns.get(c);
-            String field = column.field();
-            row[c] = switch (column.rule()) {
-                case TEXT -> column.key() ? FieldRules.key(decoded.getString(field), field)
-                        : FieldRules.text(decoded.getString(field), field);
-                case NUMBER -> FieldRules.number(decoded, field);
-                case MONEY -> FieldRules.money(decoded, field);
-                case DATE -> FieldRules.date(decoded.getString(field), field, key);
-                case PASSWORD -> password(decoded.getString(field), field, key);
-                case TIMESTAMP -> decoded.getString(field);
-            };
+            row[c] = column.rule() == Column.Rule.PASSWORD
+                    ? password(decoded.getString(column.field()), column.field(), key) : value(column, decoded, key);
         }
         int c = columns.size();
         for (Object constant : table.constants().values()) {
             row[c++] = constant;
         }
         return row;
+    }
+
+    /** The stored value of a non-password column (rules K, T, N, M, D, S). */
+    static Object value(Column column, DecodedRecord decoded, String key) {
+        String field = column.field();
+        return switch (column.rule()) {
+            case TEXT -> column.key() ? FieldRules.key(decoded.getString(field), field)
+                    : FieldRules.text(decoded.getString(field), field);
+            case NUMBER -> FieldRules.number(decoded, field);
+            case MONEY -> FieldRules.money(decoded, field);
+            case DATE -> FieldRules.date(decoded.getString(field), field, key);
+            case TIMESTAMP -> decoded.getString(field);
+            case PASSWORD -> throw new IllegalArgumentException("a password is hashed, not read back");
+        };
     }
 
     private String password(String clearText, String field, String key) {

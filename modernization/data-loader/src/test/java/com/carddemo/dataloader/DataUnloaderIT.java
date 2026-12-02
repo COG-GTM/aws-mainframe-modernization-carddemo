@@ -98,6 +98,12 @@ class DataUnloaderIT {
         put(records.get(7), accounts.layout(), "ACCT-CURR-CYC-CREDIT", "000000012345", CodePage.EBCDIC);
         Files.write(acct, FixedLengthFile.join(records));
         Files.write(data.resolve("EBCDIC/AWS.M2.CARDDEMO.ACCDATA.PS"), FixedLengthFile.join(records));
+        Path trantype = data.resolve("EBCDIC/AWS.M2.CARDDEMO.TRANTYPE.PS");
+        RecordCodec types = codec("CVTRA03Y", "TRAN-TYPE-RECORD", CodePage.EBCDIC);
+        List<byte[]> typeRecords = FixedLengthFile.split(Files.readAllBytes(trantype), 60);
+        put(typeRecords.get(0), types.layout(), "TRAN-TYPE-DESC", String.format("%-50s", "Purchase\t"),
+                CodePage.EBCDIC);
+        Files.write(trantype, FixedLengthFile.join(typeRecords));
         Path ascii = data.resolve("ASCII/acctdata.txt");
         String text = Files.readString(ascii, StandardCharsets.ISO_8859_1);
         Files.writeString(ascii, text.substring(0, 68) + "\0".repeat(10) + text.substring(78),
@@ -112,6 +118,29 @@ class DataUnloaderIT {
             String file = format.equals("EBCDIC") ? "EBCDIC/AWS.M2.CARDDEMO.ACCTDATA.PS" : "ASCII/acctdata.txt";
             assertThat(Files.readAllBytes(out.resolve(file))).isEqualTo(Files.readAllBytes(data.resolve(file)));
         }
+    }
+
+    /** A source form that only matches the loaded value is dropped once the value changes. */
+    @Test
+    void aChangedAmountUnloadsCanonicallyNotAsItsLoadedForm(@TempDir Path dir) throws Exception {
+        Path data = copyOfSampleData(dir);
+        Path acct = data.resolve("EBCDIC/AWS.M2.CARDDEMO.ACCTDATA.PS");
+        RecordCodec accounts = codec("CVACT01Y", "ACCOUNT-RECORD", CodePage.EBCDIC);
+        List<byte[]> records = FixedLengthFile.split(Files.readAllBytes(acct), 300);
+        put(records.get(0), accounts.layout(), "ACCT-CURR-CYC-CREDIT", "000000012345", CodePage.EBCDIC);
+        Files.write(acct, FixedLengthFile.join(records));
+        Files.write(data.resolve("EBCDIC/AWS.M2.CARDDEMO.ACCDATA.PS"), FixedLengthFile.join(records));
+        long acctId = accounts.decode(records.get(0)).getLong("ACCT-ID");
+        assertThat(DataLoaderIT.load("--source=EBCDIC", "--replace", "--data-dir=" + data).exitCode()).isZero();
+        try (Connection c = DataLoaderIT.connect("account"); Statement s = c.createStatement()) {
+            s.execute("UPDATE account.accounts SET curr_cyc_credit = 0 WHERE acct_id = " + acctId);
+        }
+
+        DataLoaderIT.load("--source=EBCDIC", "--data-dir=" + data, "--unload=" + dir.resolve("out"));
+
+        byte[] unloaded = FixedLengthFile.split(
+                Files.readAllBytes(dir.resolve("out/EBCDIC/AWS.M2.CARDDEMO.ACCTDATA.PS")), 300).get(0);
+        assertThat(accounts.decode(unloaded).getDecimal("ACCT-CURR-CYC-CREDIT")).isEqualByComparingTo("0");
     }
 
     /** EBCDIC sorts letters before digits: the KSDS order of USRSEC keys survives a COLLATE "C" table. */

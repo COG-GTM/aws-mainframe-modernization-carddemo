@@ -1,6 +1,5 @@
 package com.carddemo.dataloader;
 
-import com.carddemo.common.cobol.record.DecodeMode;
 import com.carddemo.common.cobol.record.DecodedRecord;
 import com.carddemo.common.cobol.record.FieldLayout;
 import com.carddemo.common.cobol.record.RecordCodec;
@@ -12,6 +11,7 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -50,7 +50,7 @@ final class TableImage {
                 continue;
             }
             byte[] bytes = SourceForms.bytes(form, field.length(), codec.codePage());
-            if (applies(field, row) || sameNumber(field, row, out, bytes)) {
+            if (applies(field, row, form) || sameValue(field, row, recordKey, out, bytes)) {
                 System.arraycopy(bytes, 0, out, field.offset(), field.length());
             }
         }
@@ -58,8 +58,8 @@ final class TableImage {
     }
 
     /**
-     * The forms {@code source} needs on top of the columns of {@code row}: for every field whose form can apply to the
-     * row, {@link SourceForms#ENCODED} or the source's form. Any other difference would be lost, so it fails the load.
+     * The forms {@code source} needs on top of the columns of {@code row}: {@link SourceForms#ENCODED} or the source's
+     * form for every field. A form that neither applies nor decodes to the stored value would be lost: it fails the load.
      */
     Map<String, String> observe(Object[] row, String recordKey, byte[] source) {
         byte[] encoded = encodeColumns(row);
@@ -68,18 +68,18 @@ final class TableImage {
             if (excepted.contains(field.key())) {
                 continue;
             }
-            boolean same = Arrays.equals(encoded, field.offset(), field.offset() + field.length(),
-                    source, field.offset(), field.offset() + field.length());
-            if (applies(field, row)) {
-                forms.put(field.key(), same ? SourceForms.ENCODED
-                        : SourceForms.classify(source, field.offset(), field.length(), codec.codePage()));
-            } else if (!same && isNumber(field)) {
-                // e.g. a positive amount without an overpunch: same value, so kept only while the value is unchanged
-                forms.put(field.key(), SourceForms.classify(source, field.offset(), field.length(), codec.codePage()));
-            } else if (!same) {
+            if (Arrays.equals(encoded, field.offset(), field.offset() + field.length(),
+                    source, field.offset(), field.offset() + field.length())) {
+                forms.put(field.key(), SourceForms.ENCODED);
+                continue;
+            }
+            String form = SourceForms.classify(source, field.offset(), field.length(), codec.codePage());
+            byte[] bytes = SourceForms.bytes(form, field.length(), codec.codePage());
+            if (!applies(field, row, form) && !sameValue(field, row, recordKey, encoded, bytes)) {
                 throw new LoadException("key " + recordKey + " field " + field.key()
                         + ": the stored value cannot be unloaded to the same bytes (g-roundtrip)");
             }
+            forms.put(field.key(), form);
         }
         return forms;
     }
@@ -139,39 +139,42 @@ final class TableImage {
         return key.toByteArray();
     }
 
-    private boolean isNumber(FieldLayout field) {
+    /**
+     * Whether {@code bytes} in {@code field} load as the row's value: e.g. a positive amount without an overpunch, or a
+     * text with a trailing tab. Such a form is kept only while the stored value is unchanged.
+     */
+    private boolean sameValue(FieldLayout field, Object[] row, String recordKey, byte[] record, byte[] bytes) {
         Integer c = columnOfField.get(field.key());
-        return c != null && Set.of(Column.Rule.NUMBER, Column.Rule.MONEY).contains(table.columns().get(c).rule());
-    }
-
-    /** Whether {@code bytes} in {@code field} of {@code record} decode to the row's (non-zero) number. */
-    private boolean sameNumber(FieldLayout field, Object[] row, byte[] record, byte[] bytes) {
-        if (!isNumber(field)) {
+        if (c == null || table.columns().get(c).rule() == Column.Rule.PASSWORD) {
             return false;
         }
         byte[] candidate = record.clone();
         System.arraycopy(bytes, 0, candidate, field.offset(), field.length());
         try {
-            BigDecimal decoded = codec.decode(candidate, DecodeMode.LENIENT).getDecimal(field.key());
-            Object value = row[columnOfField.get(field.key())];
-            BigDecimal stored = value instanceof BigDecimal d ? d : BigDecimal.valueOf(((Number) value).longValue());
-            return decoded != null && decoded.compareTo(stored) == 0;
+            Object loaded = DataLoader.value(table.columns().get(c), codec.decode(candidate), recordKey);
+            Object stored = row[c];
+            return loaded instanceof BigDecimal l && stored instanceof BigDecimal v ? l.compareTo(v) == 0
+                    : Objects.equals(loaded, stored);
         } catch (RuntimeException e) {
             return false;
         }
     }
 
-    /** A form applies to a field with no column, a NULL text or date column, or a zero number or money column. */
-    private boolean applies(FieldLayout field, Object[] row) {
+    /**
+     * A form applies to a field with no column, a NULL column, or a zero number or money column whose source was
+     * uniform (blank, LOW-VALUES, zeros): bytes the stored value cannot tell apart.
+     */
+    private boolean applies(FieldLayout field, Object[] row, String form) {
         Integer c = columnOfField.get(field.key());
         if (c == null) {
             return true;
         }
         Object value = row[c];
+        boolean uniform = Set.of(SourceForms.SPACES, SourceForms.LOW_VALUES, SourceForms.ZEROS).contains(form);
         return switch (table.columns().get(c).rule()) {
             case TEXT, DATE, TIMESTAMP -> value == null;
-            case NUMBER -> value == null || ((Number) value).longValue() == 0;
-            case MONEY -> value == null || ((BigDecimal) value).signum() == 0;
+            case NUMBER -> value == null || uniform && ((Number) value).longValue() == 0;
+            case MONEY -> value == null || uniform && ((BigDecimal) value).signum() == 0;
             case PASSWORD -> false;
         };
     }
