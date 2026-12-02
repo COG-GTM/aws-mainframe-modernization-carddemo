@@ -16,12 +16,15 @@ ADR_DIR = Path("docs/adr")
 INVENTORY = Path("docs/migration/inventory.json")
 ADR_SECTIONS = ("Status", "Context", "Decision", "Consequences")
 PARA_REFS = (
-    re.compile(r"\b([A-Z][A-Z0-9]{7}) `([0-9A-Z][0-9A-Z-]*)`"),  # COSGN00C `READ-USER-SEC-FILE`
+    # COSGN00C `READ-USER-SEC-FILE`, also grouped: CBTRN02C `A`, `B` and `C` (may wrap lines)
+    re.compile(r"\b([A-Z][A-Z0-9]{7})\s+(`[0-9A-Z][0-9A-Z-]*`(?:(?:\s*,\s*|\s+and\s+|\s+then\s+|\s+)`[0-9A-Z][0-9A-Z-]*`)*)"),
     re.compile(r'program = "([A-Z0-9]+)", paragraph = "([0-9A-Z-]+)"'),  # @CobolSource(...)
     re.compile(r"@cobol ([A-Z0-9]+) ([0-9A-Z][0-9A-Z-]*)"),  # React screen header
     re.compile(r'"program": "([A-Z0-9]+)",\s*"paragraph": "([0-9A-Z-]+)"'),  # error envelope
 )
 PROGRAM_NAME = re.compile(r"^C[BOS](?=[A-Z0-9]*[0-9])[A-Z0-9]{6}$")  # COSGN00C-like, not COMMAREA
+GROUP_PARA = re.compile(r"`([0-9A-Z][0-9A-Z-]*)`")
+MAX_LINK_TARGET_BYTES = 1_000_000
 LINK = re.compile(r"\]\(([^)\s#]*)(?:#([^)\s]*))?\)")
 
 
@@ -53,7 +56,15 @@ def slug(heading):
 
 
 def anchors(text):
-    return {slug(m.group(1)) for m in re.finditer(r"^#+ (.*)$", text, re.M)}
+    """GitHub anchors of every heading; repeated headings get -1, -2, ... suffixes."""
+    seen = {}
+    out = set()
+    for m in re.finditer(r"^#+ (.*)$", text, re.M):
+        base = slug(m.group(1))
+        n = seen.get(base, 0)
+        out.add(base if n == 0 else f"{base}-{n}")
+        seen[base] = n + 1
+    return out
 
 
 def first_table(body):
@@ -101,12 +112,13 @@ def check(root=ROOT):
 
     kind = {p["name"]: p["kind"].split()[0] for p in inv["programs"]}
     map_program = {m["name"]: m["programs"][0] for m in inv["maps"] if m["programs"]}
+    map_names = {m["name"]: m["maps"][0] for m in inv["maps"] if len(m["maps"]) == 1}
     tran_program = {t["transid"]: t["program"] for t in inv["csd"]["transactions"]}
     vsam_copybook = {d["dsn"]: d.get("record_copybook") for d in inv["datasets"]["vsam"]}
     # label, section, key column, inventory keys, (column, expected value per key) pairs checked on each row
     tables = [
         ("programs", "6. Program allocation", 0, list(kind), [(1, kind)]),
-        ("BMS mapsets", "7. Screens", 0, list(map_program), [(3, map_program)]),
+        ("BMS mapsets", "7. Screens", 0, list(map_program), [(1, map_names), (3, map_program)]),
         ("CICS transactions", "7. Screens", 2, list(tran_program), [(3, tran_program)]),
         ("VSAM datasets", "5.1", 0, list(vsam_copybook), [(1, vsam_copybook)]),
         ("JCL members", "11.1", 0,
@@ -139,22 +151,28 @@ def check(root=ROOT):
         text = doc.read_text()
         rel = doc.relative_to(root)
         for i, pattern in enumerate(PARA_REFS):
-            for program, para in pattern.findall(text):
+            for program, para_group in pattern.findall(text):
+                paras = GROUP_PARA.findall(para_group) if i == 0 else [para_group]
                 if program not in paragraphs:
                     # Only the first pattern can match non-program words (copybooks, maps, jobs).
                     if i > 0 or (PROGRAM_NAME.match(program) and program not in other_names):
-                        errors.append(f"{rel}: unknown program {program} (paragraph {para})")
+                        errors.append(f"{rel}: unknown program {program} (paragraph {paras[0]})")
                     continue
-                refs += 1
-                if para not in paragraphs[program]:
-                    errors.append(f"{rel}: {program} has no paragraph {para}")
+                for para in paras:
+                    refs += 1
+                    if para not in paragraphs[program]:
+                        errors.append(f"{rel}: {program} has no paragraph {para}")
         for target, fragment in LINK.findall(text):
             if "://" in target or target.startswith("mailto:"):
                 continue
-            dest = doc.parent / target if target else doc
-            if not dest.exists():
+            dest = (doc.parent / target).resolve() if target else doc
+            if not dest.is_relative_to(root.resolve()):
+                errors.append(f"{rel}: link {target} points outside the repository")
+            elif not dest.exists():
                 errors.append(f"{rel}: broken link {target}")
-            elif fragment and dest.suffix == ".md" and fragment not in anchors(dest.read_text()):
+            elif (fragment and dest.suffix == ".md" and dest.is_file()
+                  and dest.stat().st_size <= MAX_LINK_TARGET_BYTES
+                  and fragment not in anchors(dest.read_text())):
                 errors.append(f"{rel}: broken link {target}#{fragment} (no such heading)")
     summary["paragraph references"] = (refs, refs)
 
@@ -162,7 +180,7 @@ def check(root=ROOT):
     adrs = sorted(p for p in (root / ADR_DIR).glob("[0-9][0-9][0-9][0-9]-*.md"))
     for adr in adrs:
         text = adr.read_text()
-        if f"]({adr.name})" not in index:
+        if not re.search(rf"^\|\s*\[[^\]]*\]\({re.escape(adr.name)}\)\s*\|", index, re.M):
             errors.append(f"docs/adr/README.md: {adr.name} is not indexed")
         if not text.startswith(f"# ADR-{adr.name[:4]}: "):
             errors.append(f"{adr.name}: title must start with '# ADR-{adr.name[:4]}: '")

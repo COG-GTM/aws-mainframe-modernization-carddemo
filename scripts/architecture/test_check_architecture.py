@@ -80,6 +80,40 @@ class CheckArchitectureTest(unittest.TestCase):
         self.assertIn("docs/migration/architecture.md: broken link inventory.md#no-such-heading (no such heading)",
                       errors)
 
+    def test_grouped_and_wrapped_paragraphs_are_checked(self):
+        self.edit(ca.ARCH, "`2800-UPDATE-ACCOUNT-REC`, `2900-WRITE-TRANSACTION-FILE`",
+                  "`2800-UPDATE-ACCOUNT-REC`, `2901-NOPE`")
+        rel = ca.ADR_DIR / "0006-optimistic-locking-for-read-update-rewrite.md"
+        self.edit(rel, "COCRDUPC `9300-CHECK-CHANGE-IN-REC`", "COCRDUPC\n`9301-NOPE`")
+        errors, _ = ca.check(self.tmp)
+        self.assertIn("docs/migration/architecture.md: CBTRN02C has no paragraph 2901-NOPE", errors)
+        self.assertIn(f"{rel}: COCRDUPC has no paragraph 9301-NOPE", errors)
+
+    def test_wrong_bms_map_is_reported(self):
+        self.edit(ca.ARCH, "| COSGN00 | COSGN0A |", "| COSGN00 | COMEN1A |")
+        errors, _ = ca.check(self.tmp)
+        self.assertIn("BMS mapsets: COSGN00 is paired with 'COMEN1A', inventory says 'COSGN0A'", errors)
+
+    def test_repeated_heading_anchor_is_accepted(self):
+        (self.tmp / "docs/migration/dup.md").write_text("# A\n## Notes\n## Notes\n")
+        self.edit(ca.ARCH, "[`inventory.md`](inventory.md)", "[`inventory.md`](inventory.md) [d](dup.md#notes-1)")
+        errors, _ = ca.check(self.tmp)
+        self.assertEqual(errors, [])
+
+    def test_link_outside_repository_is_reported(self):
+        self.edit(ca.ARCH, "[`inventory.md`](inventory.md)", "[`inventory.md`](../../../../etc/passwd)")
+        errors, _ = ca.check(self.tmp)
+        self.assertIn("docs/migration/architecture.md: link ../../../../etc/passwd points outside the repository",
+                      errors)
+
+    def test_prose_link_is_not_an_index_entry(self):
+        rel = ca.ADR_DIR / "README.md"
+        self.edit(rel, "| [0013](0013-verification-golden-set-and-flow-tests.md) |", "| 0013 |")
+        path = self.tmp / rel
+        path.write_text(path.read_text() + "\nSee [0013](0013-verification-golden-set-and-flow-tests.md).\n")
+        errors, _ = ca.check(self.tmp)
+        self.assertIn("docs/adr/README.md: 0013-verification-golden-set-and-flow-tests.md is not indexed", errors)
+
     def test_adr_needs_index_and_sections(self):
         (self.tmp / ca.ADR_DIR / "0099-unlisted.md").write_text("# ADR-0099: Unlisted\n\n## Status\nDraft\n")
         errors, _ = ca.check(self.tmp)
