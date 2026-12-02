@@ -118,6 +118,9 @@ class HousekeepingJobsIT {
     @Autowired
     GdgCatalog catalog;
 
+    @Autowired
+    org.springframework.jdbc.core.JdbcTemplate jdbc;
+
     /** A DALYTRAN sample line (the same 350-byte layout as TRAN-RECORD) under transaction id {@code id}. */
     static byte[] tran(int sample, String id) throws IOException {
         List<String> lines = Files.readAllLines(CarddemoPaths.find("app/data/ASCII/dailytran.txt"),
@@ -216,5 +219,25 @@ class HousekeepingJobsIT {
         assertThat(window.closedFiles()).containsExactlyInAnyOrderElementsOf(BatchWindow.FILES);
         assertThat(run("OPENFIL").returnCode()).isZero();
         assertThat(window.closedFiles()).isEmpty();
+    }
+
+    @Test
+    void anAbandonedInstanceNoLongerHoldsItsFilesClosed() {
+        BatchRunResult close = run("CLOSEFIL");
+        assertThat(window.closedFiles()).isNotEmpty();
+        jdbc.update("update batch.batch_job_execution set status = 'ABANDONED' where job_execution_id = ?",
+                close.execution().getId());
+        assertThat(window.closedFiles()).isEmpty();
+        assertThat(run("OPENFIL").returnCode()).isZero();
+    }
+
+    @Test
+    void waitstepWaitsTheSysinHundredths() throws IOException {
+        Path sysin = DATASETS.resolve("waitstep.sysin");
+        Files.writeString(sysin, "00000020\n");
+        long start = System.nanoTime();
+        BatchRunResult wait = run("WAITSTEP", "--sysin=" + sysin);
+        assertThat(wait.returnCode()).isZero();
+        assertThat(System.nanoTime() - start).isGreaterThanOrEqualTo(200_000_000L);
     }
 }
