@@ -62,8 +62,12 @@ public final class CarddemoPostgres {
         return PASSWORDS.get(service);
     }
 
-    /** Points a service's datasource at the container, logged in as the service's own role. */
+    /**
+     * Points a service's datasource at the container, logged in as the service's own role, and gives it the per-JVM
+     * service-token keys ({@link ServiceTokenFixture}).
+     */
     public static void register(DynamicPropertyRegistry registry, String service) {
+        ServiceTokenFixture.register(registry);
         registry.add("spring.datasource.url", () -> container().getJdbcUrl());
         registry.add("spring.datasource.username", () -> username(service));
         registry.add("spring.datasource.password", () -> password(service));

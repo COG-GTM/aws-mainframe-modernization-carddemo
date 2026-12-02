@@ -37,6 +37,40 @@ class CheckArchitectureTest(unittest.TestCase):
             self.assertEqual(ok, total, label)
             self.assertGreater(total, 0, label)
 
+    def write(self, rel, text):
+        path = self.tmp / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text)
+
+    def test_web_proxy_without_internal_routes_passes(self):
+        self.write("modernization/frontend/nginx.conf.template",
+                   "server {\n  location /api/v1/auth/ { proxy_pass http://auth-service:8081; }\n"
+                   "  location / { try_files $uri /index.html; }\n}\n")
+        errors, summary = ca.check(self.tmp)
+        self.assertEqual(errors, [])
+        self.assertEqual(summary["web proxy configs"], (1, 1))
+
+    def test_nginx_proxying_internal_routes_is_reported(self):
+        self.write("modernization/frontend/nginx.conf",
+                   "server {\n  location /internal/v1/ { proxy_pass http://account-service:8082; }\n}\n")
+        errors, _ = ca.check(self.tmp)
+        self.assertEqual(errors, ["modernization/frontend/nginx.conf:2: web must never proxy internal routes "
+                                  "(ADR-0008 / architecture §10)"])
+
+    def test_vite_proxy_of_internal_routes_is_reported(self):
+        self.write("modernization/frontend/vite.config.ts",
+                   "export default { server: { proxy: { '/internal': 'http://localhost:8082' } } }\n")
+        errors, _ = ca.check(self.tmp)
+        self.assertEqual(len(errors), 1)
+        self.assertIn("vite.config.ts:1: web must never proxy internal routes", errors[0])
+
+    def test_catch_all_proxy_is_reported(self):
+        self.write("modernization/frontend/nginx.conf",
+                   "server {\n  location / {\n    proxy_pass http://gateway;\n  }\n}\n")
+        errors, _ = ca.check(self.tmp)
+        self.assertEqual(errors, ["modernization/frontend/nginx.conf: catch-all 'location /' proxies everything, "
+                                  "/internal/v1/** included"])
+
     def test_missing_program_is_reported(self):
         self.edit(ca.ARCH, "| CBTRN01C | batch |", "| XXTRN01C | batch |")
         errors, _ = ca.check(self.tmp)

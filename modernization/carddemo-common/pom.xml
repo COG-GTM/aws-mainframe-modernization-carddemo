@@ -11,7 +11,7 @@
 
   <artifactId>carddemo-common</artifactId>
   <name>CardDemo common</name>
-  <description>@CobolSource traceability, error envelope, keyset paging, COBOL data types (record codec, decimals, dates) shared by every service.</description>
+  <description>@CobolSource traceability, error envelope, service-to-service auth, keyset paging, COBOL data types (record codec, decimals, dates) shared by every service.</description>
 
   <dependencies>
     <dependency>
@@ -25,6 +25,11 @@
     <dependency>
       <groupId>org.springframework</groupId>
       <artifactId>spring-tx</artifactId>
+    </dependency>
+    <!-- ADR-0008 / architecture §10: service JWTs (Nimbus) on /internal/v1/**, without Spring Security's web filter chain. -->
+    <dependency>
+      <groupId>org.springframework.security</groupId>
+      <artifactId>spring-security-oauth2-jose</artifactId>
     </dependency>
     <dependency>
       <groupId>org.springframework</groupId>

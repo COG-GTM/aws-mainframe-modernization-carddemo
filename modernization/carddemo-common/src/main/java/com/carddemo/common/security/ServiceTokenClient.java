@@ -1,0 +1,94 @@
+package com.carddemo.common.security;
+
+import com.carddemo.common.traceability.NoCobolSource;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Map;
+import java.util.OptionalLong;
+import java.util.concurrent.ConcurrentHashMap;
+import org.springframework.http.MediaType;
+import org.springframework.util.LinkedMultiValueMap;
+import org.springframework.util.MultiValueMap;
+import org.springframework.web.client.RestClient;
+
+/**
+ * Fetches, caches and refreshes service JWTs from auth-service's client-credentials endpoint (ADR-0008 / architecture
+ * §10). A token is reused until {@link #REFRESH_MARGIN} before it expires; {@link #invalidate} drops one after a 401.
+ */
+@NoCobolSource(reason = "ADR-0008 / architecture §10: service token client for internal callers")
+public class ServiceTokenClient {
+
+    static final Duration REFRESH_MARGIN = Duration.ofSeconds(30);
+
+    @NoCobolSource(reason = "ADR-0008 / architecture §10: token cache key")
+    private record Key(String audience, Long jobExecution) {
+    }
+
+    @NoCobolSource(reason = "ADR-0008 / architecture §10: cached service token")
+    private record Cached(String token, Instant refreshAt) {
+    }
+
+    private final RestClient http;
+    private final String clientId;
+    private final String clientSecret;
+    private final Clock clock;
+    private final Map<Key, Cached> cache = new ConcurrentHashMap<>();
+
+    public ServiceTokenClient(String tokenUri, String clientId, String clientSecret) {
+        this(RestClient.builder().baseUrl(tokenUri), clientId, clientSecret, Clock.systemUTC());
+    }
+
+    ServiceTokenClient(RestClient.Builder http, String clientId, String clientSecret, Clock clock) {
+        if (clientId == null || clientId.isBlank() || clientSecret == null || clientSecret.isBlank()) {
+            throw new IllegalStateException("carddemo.internal-auth.client-id and client-secret are required");
+        }
+        this.http = http.build();
+        this.clientId = clientId;
+        this.clientSecret = clientSecret;
+        this.clock = clock;
+    }
+
+    public String clientId() {
+        return clientId;
+    }
+
+    /** A valid token for {@code audience}; a {@code BATCH} token when {@code jobExecution} is present. */
+    public String token(String audience, OptionalLong jobExecution) {
+        Key key = new Key(audience, jobExecution.isPresent() ? jobExecution.getAsLong() : null);
+        Cached cached = cache.get(key);
+        if (cached == null || !clock.instant().isBefore(cached.refreshAt())) {
+            cached = fetch(key);
+            cache.put(key, cached);
+        }
+        return cached.token();
+    }
+
+    public void invalidate(String audience, OptionalLong jobExecution) {
+        cache.remove(new Key(audience, jobExecution.isPresent() ? jobExecution.getAsLong() : null));
+    }
+
+    private Cached fetch(Key key) {
+        MultiValueMap<String, String> form = new LinkedMultiValueMap<>();
+        form.add("grant_type", "client_credentials");
+        form.add("audience", key.audience());
+        if (key.jobExecution() != null) {
+            form.add("identity", ServiceTokens.BATCH);
+            form.add("job_execution_id", key.jobExecution().toString());
+        }
+        Instant requested = clock.instant();
+        Map<?, ?> body = http.post()
+                .headers(h -> h.setBasicAuth(clientId, clientSecret))
+                .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                .body(form)
+                .retrieve()
+                .body(Map.class);
+        if (body == null || !(body.get("access_token") instanceof String token)
+                || !(body.get("expires_in") instanceof Number expiresIn)) {
+            throw new IllegalStateException("Client-credentials response without access_token/expires_in");
+        }
+        Duration ttl = Duration.ofSeconds(expiresIn.longValue());
+        Duration margin = ttl.compareTo(REFRESH_MARGIN.multipliedBy(2)) > 0 ? REFRESH_MARGIN : ttl.dividedBy(2);
+        return new Cached(token, requested.plus(ttl).minus(margin));
+    }
+}

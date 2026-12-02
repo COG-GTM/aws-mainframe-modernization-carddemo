@@ -2,6 +2,8 @@ package com.carddemo.batch;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.carddemo.batch.framework.BatchJobIdentity;
+import com.carddemo.common.security.ServiceCallerIdentity;
 import com.carddemo.common.testsupport.CarddemoPostgres;
 import com.carddemo.common.testsupport.ServiceSchemaAssertions;
 import org.junit.jupiter.api.Test;
@@ -31,6 +33,14 @@ class BatchServiceApplicationIT {
 
     @Autowired
     Environment environment;
+
+    @Autowired
+    ServiceCallerIdentity callerIdentity;
+
+    @Test
+    void outgoingInternalCallsTakeTheirIdentityFromTheRunningJob() {
+        assertThat(callerIdentity).isInstanceOf(BatchJobIdentity.class);
+    }
 
     @Test
     void healthIsUp() {

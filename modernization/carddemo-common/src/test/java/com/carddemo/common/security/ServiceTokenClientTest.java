@@ -1,0 +1,109 @@
+package com.carddemo.common.security;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.sun.net.httpserver.HttpServer;
+import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
+import java.security.SecureRandom;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.Base64;
+import java.util.HexFormat;
+import java.util.List;
+import java.util.OptionalLong;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.web.client.RestClient;
+
+/** The shared caller client fetches, caches and refreshes service tokens (ADR-0008 / architecture §10). */
+class ServiceTokenClientTest {
+
+    private final String secret = HexFormat.of().formatHex(new SecureRandom().generateSeed(24));
+    private final AtomicInteger issued = new AtomicInteger();
+    private final List<String> forms = new ArrayList<>();
+    private final List<String> authorizations = new ArrayList<>();
+    private final AtomicReference<Instant> now = new AtomicReference<>(Instant.parse("2026-01-01T00:00:00Z"));
+    private HttpServer server;
+
+    @BeforeEach
+    void start() throws Exception {
+        server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/oauth2/token", exchange -> {
+            authorizations.add(exchange.getRequestHeaders().getFirst("Authorization"));
+            forms.add(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
+            byte[] body = ("{\"access_token\":\"t" + issued.incrementAndGet()
+                    + "\",\"token_type\":\"Bearer\",\"expires_in\":300}").getBytes(StandardCharsets.UTF_8);
+            exchange.getResponseHeaders().add("Content-Type", "application/json");
+            exchange.sendResponseHeaders(200, body.length);
+            exchange.getResponseBody().write(body);
+            exchange.close();
+        });
+        server.start();
+    }
+
+    @AfterEach
+    void stop() {
+        server.stop(0);
+    }
+
+    private ServiceTokenClient client() {
+        Clock clock = new Clock() {
+            @Override
+            public ZoneOffset getZone() {
+                return ZoneOffset.UTC;
+            }
+
+            @Override
+            public Clock withZone(java.time.ZoneId zone) {
+                return this;
+            }
+
+            @Override
+            public Instant instant() {
+                return now.get();
+            }
+        };
+        return new ServiceTokenClient(RestClient.builder()
+                .baseUrl("http://127.0.0.1:" + server.getAddress().getPort() + "/oauth2/token"),
+                "batch-service", secret, clock);
+    }
+
+    @Test
+    void cachesUntilShortlyBeforeExpiryThenRefreshes() {
+        ServiceTokenClient client = client();
+        assertThat(client.token("account-service", OptionalLong.empty())).isEqualTo("t1");
+        now.set(now.get().plus(Duration.ofSeconds(260)));
+        assertThat(client.token("account-service", OptionalLong.empty())).isEqualTo("t1");
+        now.set(now.get().plus(Duration.ofSeconds(15)));
+        assertThat(client.token("account-service", OptionalLong.empty())).isEqualTo("t2");
+        assertThat(authorizations.get(0)).isEqualTo("Basic " + Base64.getEncoder()
+                .encodeToString(("batch-service:" + secret).getBytes(StandardCharsets.UTF_8)));
+        assertThat(forms.get(0)).contains("grant_type=client_credentials", "audience=account-service")
+                .doesNotContain("identity");
+    }
+
+    @Test
+    void batchJobTokensAreCachedPerJobExecutionAndAudience() {
+        ServiceTokenClient client = client();
+        assertThat(client.token("account-service", OptionalLong.of(7))).isEqualTo("t1");
+        assertThat(client.token("account-service", OptionalLong.of(7))).isEqualTo("t1");
+        assertThat(client.token("account-service", OptionalLong.of(8))).isEqualTo("t2");
+        assertThat(client.token("card-service", OptionalLong.of(7))).isEqualTo("t3");
+        assertThat(forms.get(0)).contains("identity=BATCH", "job_execution_id=7");
+    }
+
+    @Test
+    void invalidateForcesANewToken() {
+        ServiceTokenClient client = client();
+        client.token("account-service", OptionalLong.empty());
+        client.invalidate("account-service", OptionalLong.empty());
+        assertThat(client.token("account-service", OptionalLong.empty())).isEqualTo("t2");
+    }
+}

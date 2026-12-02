@@ -23,7 +23,8 @@ import org.springframework.stereotype.Component;
  * Applied to every CardDemo job and step by {@link JclJobs}: freezes the run timestamp per job instance (reused on
  * restart, L15), records each step's {@code RETURN-CODE} ({@code RC0004}) or abend in its exit description, and ends
  * the job with MAXCC over the latest execution of every step of the instance, so a restart keeps the codes of the
- * steps it skipped. Abends are logged with their code, program, paragraph and step.
+ * steps it skipped. Abends are logged with their code, program, paragraph and step. While the job runs, internal calls
+ * from its thread carry the {@code BATCH} identity ({@link BatchJobIdentity}).
  */
 @Component
 @NoCobolSource(reason = "JES job/step termination: condition codes, MAXCC and abend messages")
@@ -55,6 +56,7 @@ public class JclJobListener implements JobExecutionListener, StepExecutionListen
                 .findFirst()
                 .orElseGet(() -> LocalDateTime.now(clock).toString());
         job.getExecutionContext().putString(RUN_TIMESTAMP, frozen);
+        BatchJobIdentity.enter(job.getId());
         log.info("JOB {} STARTED instance={} execution={} parameters={}", job.getJobInstance().getJobName(),
                 job.getJobInstanceId(), job.getId(), job.getJobParameters());
     }
@@ -76,6 +78,7 @@ public class JclJobListener implements JobExecutionListener, StepExecutionListen
 
     @Override
     public void afterJob(JobExecution job) {
+        BatchJobIdentity.leave();
         String name = job.getJobInstance().getJobName();
         if (job.getStatus() == BatchStatus.COMPLETED) {
             int maxcc = latestStepExecutions(job).values().stream()
