@@ -1059,13 +1059,14 @@ class GoldenSetIT {
                     .isRegularFile().hasBinaryContent(in.getValue());
         }
         dataLoader(8, "--source=ASCII", "--data-dir=" + data, "--unload=" + javaOut);
-        // ACCTDATA and TCATBALF are canonical outputs only of the posting services; other jobs keep their source forms
+        // TCATBALF is always canonical (its reviewed FILLER row expects spaces); ACCTDATA only when the posting services
+        // rewrite it, so other jobs (CBIMPORT) keep its source forms
         Path canonical = root.resolve("java-outputs");
         dataLoader("--source=ASCII", "--data-dir=" + data, "--unload=" + canonical, "--unload-outputs");
         try (java.util.stream.Stream<Path> files = Files.walk(canonical)) {
             for (Path file : files.filter(Files::isRegularFile).toList()) {
                 String name = file.getFileName().toString();
-                if (services || !(name.equals("acctdata.txt") || name.equals("tcatbal.txt"))) {
+                if (services || !name.equals("acctdata.txt")) {
                     Path target = javaOut.resolve(canonical.relativize(file));
                     Files.createDirectories(target.getParent());
                     Files.copy(file, target, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
