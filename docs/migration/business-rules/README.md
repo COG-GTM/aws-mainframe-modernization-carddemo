@@ -4,6 +4,9 @@ Plan step s1.3. One file per in-scope COBOL program (31, `d-scope`), plus one pe
 rules at paragraph level, then the generated source facts. Ports in phases 4-5 are built and tested
 against these files. Facts cite source lines; interpretations are marked **Assumption**.
 
+Spec errors found after this baseline merged are fixed by the port tickets (s4.x/s5.x). Each port
+must check every rule it implements against the cited source and correct this file when they differ.
+
 Regenerate the source facts and this index with `python3 scripts/business_rules/build_rules.py`;
 CI runs it with `--check` (stale facts, missing paragraphs, broken citations and unknown messages fail).
 
