@@ -28,6 +28,7 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Statement;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -75,6 +76,8 @@ public final class DataUnloader {
     }
 
     /** Writes every selected dataset; throws {@link LoadException} if a read or write fails. */
+    static final String LOCK_TIMEOUT = "30s";
+
     @CobolSource(program = "TRANBKP")
     public List<Unloaded> run() {
         Map<String, Connection> open = new LinkedHashMap<>();
@@ -90,6 +93,10 @@ public final class DataUnloader {
                     connection.setTransactionIsolation(Connection.TRANSACTION_REPEATABLE_READ);
                     connection.setReadOnly(true);
                     open.put(schema, connection);
+                    // a --replace holds truncate locks across schemas: give up rather than wait on it forever
+                    try (Statement set = connection.createStatement()) {
+                        set.execute("SET lock_timeout = '" + LOCK_TIMEOUT + "'");
+                    }
                 }
                 unloaded.add(unload(dataset, connection));
             }
