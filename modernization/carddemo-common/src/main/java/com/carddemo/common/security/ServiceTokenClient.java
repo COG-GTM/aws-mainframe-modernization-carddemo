@@ -22,6 +22,7 @@ import org.springframework.web.client.RestClient;
 public class ServiceTokenClient {
 
     static final Duration REFRESH_MARGIN = Duration.ofSeconds(30);
+    static final Duration REFRESH_RETRY_BACKOFF = Duration.ofSeconds(10);
 
     @NoCobolSource(reason = "ADR-0008 / architecture §10: token cache key")
     private record Key(String audience, ServiceCallerIdentity.BatchJob job) {
@@ -76,7 +77,11 @@ public class ServiceTokenClient {
                 cached = fetch(key);
             } catch (RuntimeException e) {
                 // an early refresh that fails keeps a still-valid token in use instead of failing the caller
-                if (cached != null && clock.instant().isBefore(cached.expiresAt())) {
+                Instant failed = clock.instant();
+                if (cached != null && failed.isBefore(cached.expiresAt())) {
+                    Instant retryAt = failed.plus(REFRESH_RETRY_BACKOFF);
+                    cache.put(key, new Cached(cached.token(),
+                            retryAt.isBefore(cached.expiresAt()) ? retryAt : cached.expiresAt(), cached.expiresAt()));
                     return cached.token();
                 }
                 throw e;

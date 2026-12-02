@@ -34,12 +34,14 @@ class ServiceTokenClientTest {
     private final List<String> authorizations = new ArrayList<>();
     private final AtomicReference<Instant> now = new AtomicReference<>(Instant.parse("2026-01-01T00:00:00Z"));
     private final AtomicBoolean authDown = new AtomicBoolean();
+    private final AtomicInteger refreshAttempts = new AtomicInteger();
     private HttpServer server;
 
     @BeforeEach
     void start() throws Exception {
         server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         server.createContext("/oauth2/token", exchange -> {
+            refreshAttempts.incrementAndGet();
             if (authDown.get()) {
                 exchange.sendResponseHeaders(503, -1);
                 exchange.close();
@@ -103,8 +105,15 @@ class ServiceTokenClientTest {
         ServiceTokenClient client = client();
         assertThat(client.token("account-service", Optional.empty())).isEqualTo("t1");
         authDown.set(true);
-        now.set(now.get().plus(Duration.ofSeconds(290)));
+        now.set(now.get().plus(Duration.ofSeconds(275)));
         assertThat(client.token("account-service", Optional.empty())).isEqualTo("t1");
+        int attempts = refreshAttempts.get();
+        now.set(now.get().plus(Duration.ofSeconds(5)));
+        assertThat(client.token("account-service", Optional.empty())).isEqualTo("t1");
+        assertThat(refreshAttempts).as("no new refresh within the backoff").hasValue(attempts);
+        now.set(now.get().plus(Duration.ofSeconds(10)));
+        assertThat(client.token("account-service", Optional.empty())).isEqualTo("t1");
+        assertThat(refreshAttempts).hasValue(attempts + 1);
         now.set(now.get().plus(Duration.ofSeconds(10)));
         assertThatThrownBy(() -> client.token("account-service", Optional.empty()))
                 .isInstanceOf(RestClientException.class);
