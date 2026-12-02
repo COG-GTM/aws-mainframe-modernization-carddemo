@@ -100,6 +100,14 @@ class CarddemoExceptionHandlerTest {
     }
 
     @Test
+    void htmlOnlyClientStillGetsTheJsonEnvelope() throws Exception {
+        mvc.perform(get("/notfnd").accept(MediaType.TEXT_HTML))
+                .andExpect(status().isNotFound())
+                .andExpect(header().string("Content-Type", "application/json"))
+                .andExpect(jsonPath("$.code").value("NOTFND"));
+    }
+
+    @Test
     void COTRN02C_VALIDATE_INPUT_DATA_FIELDS_firstErrorIsTheMessage() throws Exception {
         mvc.perform(get("/edit"))
                 .andExpect(status().isBadRequest())

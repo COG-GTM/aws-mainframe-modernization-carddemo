@@ -48,7 +48,7 @@ public final class ServiceSchemaAssertions {
     }
 
     public static void assertNotFoundEnvelope(int port) {
-        JsonNode body = get(port, "/no-such-resource", 404);
+        JsonNode body = get(port, "/no-such-resource", 404, "text/html");
         assertThat(body.path("status").asInt()).isEqualTo(404);
         assertThat(body.path("code").asString()).isEqualTo("NOTFND");
         assertThat(body.path("traceId").asString()).hasSize(32);
@@ -56,7 +56,11 @@ public final class ServiceSchemaAssertions {
     }
 
     private static JsonNode get(int port, String path, int expectedStatus) {
-        return RestClient.create("http://localhost:" + port).get().uri(path).exchange((request, response) -> {
+        return get(port, path, expectedStatus, "application/json");
+    }
+
+    private static JsonNode get(int port, String path, int expectedStatus, String accept) {
+        return RestClient.create("http://localhost:" + port).get().uri(path).header("Accept", accept).exchange((request, response) -> {
             assertThat(response.getStatusCode().value()).as("HTTP status of %s", path).isEqualTo(expectedStatus);
             return JsonMapper.builder().build().readTree(response.getBody());
         });

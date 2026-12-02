@@ -14,6 +14,7 @@ import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
+import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -105,8 +106,10 @@ public class CarddemoExceptionHandler extends ResponseEntityExceptionHandler {
         if (status.is5xxServerError()) {
             log.error("{} {} program={} paragraph={} traceId={}", status.value(), code, program, paragraph, traceId, ex);
         }
+        // Explicit JSON: the envelope is returned even when the client only accepts text/html.
         return ResponseEntity.status(status)
                 .headers(headers)
+                .contentType(MediaType.APPLICATION_JSON)
                 .body(new ErrorEnvelope(status.value(), code, message, program, paragraph, fieldErrors, traceId));
     }
 
