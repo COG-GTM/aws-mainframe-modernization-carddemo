@@ -1,8 +1,34 @@
 # CORPT00C business rules
 
+Online report request (transaction `CR00`, program `CORPT00C`, L37-38; mapset `CORPT00` map `CORPT0A`). Builds an in-program
+JCL deck (`//TRNRPT00 JOB ...`, `//STEP10 EXEC PROC=TRANREPT`, L81-127) with start/end dates and writes it line by line to the
+`JOBS` TD queue (internal reader). The report itself is CBTRN03C.
+
 ## Business rules
 
-_Not written yet._
+| Paragraph | Rule | Message | Source |
+|---|---|---|---|
+| MAIN-PARA | No commarea: XCTL to `COSGN00C`. First entry: send blank screen. ENTER processes; PF3 XCTL to `COMEN01C`; other keys: | `Invalid key pressed. Please see below...` (app/cpy/CSMSG01Y.cpy:20-21) | L172-195 |
+| MAIN-PARA | `RETURN TRANSID('CR00')` with the commarea. | - | L199-203 |
+| PROCESS-ENTER-KEY | First non-blank of Monthly, Yearly, Custom wins. **Monthly:** start = first day of the current month; end = first day of next month minus one day (`DATE-OF-INTEGER(INTEGER-OF-DATE(..) - 1)`), December rolls the year. | - | L212-238 |
+| PROCESS-ENTER-KEY | **Yearly:** start `YYYY-01-01`, end `YYYY-12-31` of the current year. | - | L239-255 |
+| PROCESS-ENTER-KEY | **Custom:** required in order start month, day, year, end month, day, year. | `Start Date - Month can NOT be empty...` / `Start Date - Day can NOT be empty...` / `Start Date - Year can NOT be empty...` / `End Date - Month can NOT be empty...` / `End Date - Day can NOT be empty...` / `End Date - Year can NOT be empty...` | L256-300 |
+| PROCESS-ENTER-KEY | Each part re-formatted via `NUMVAL-C` into `99` / `9999`. Then: month not numeric or > `12`, day not numeric or > `31`, year not numeric (each start then end; later failures overwrite earlier messages). | `Start Date - Not a valid Month...` / `Start Date - Not a valid Day...` / `Start Date - Not a valid Year...` / `End Date - Not a valid Month...` / `End Date - Not a valid Day...` / `End Date - Not a valid Year...` | L301-379 |
+| PROCESS-ENTER-KEY | Start and end validated by `CALL 'CSUTLDTC'` (format `YYYY-MM-DD`); severity `0000` or message number `2513` accepted. | `Start Date - Not a valid date...` / `End Date - Not a valid date...` | L381-427 |
+| PROCESS-ENTER-KEY | No start <= end check. Dates go into both PARM pairs; report name `Custom`; submit if no error. | - | L429-436 |
+| PROCESS-ENTER-KEY | No option chosen: | `Select a report type to print report...` | L437-443 |
+| PROCESS-ENTER-KEY | Submitted: fields cleared, green name + ` report submitted for printing ...`. | ` report submitted for printing ...` | L445-456 |
+| SUBMIT-JOB-TO-INTRDR | Confirm blank: `Please confirm to print the ` + name + ` report...`. `Y`/`y` submit; `N`/`n` clear; other: `"` + value + `" is not a valid value to confirm...`. | `Please confirm to print the ` / `" is not a valid value to confirm...` | L462-494 |
+| SUBMIT-JOB-TO-INTRDR | Write JOB-LINES 1..1000 (`X(80)`) until a line is `/*EOF` or blank; that terminating line is also written. | - | L496-510 |
+| WIRTE-JOBSUB-TDQ | `EXEC CICS WRITEQ TD QUEUE('JOBS')`. Error: DISPLAY RESP/REAS and | `Unable to Write TDQ (JOBS)...` | L515-538 |
+| RETURN-TO-PREV-SCREEN | XCTL to CDEMO-TO-PROGRAM (default `COSGN00C`). | - | L540-554 |
+| SEND-TRNRPT-SCREEN | SEND MAP (ERASE when SEND-ERASE-YES), then GO TO RETURN-TO-CICS. | - | L556-583 |
+| RETURN-TO-CICS | `RETURN TRANSID('CR00')`. | - | L585-594 |
+| RECEIVE-TRNRPT-SCREEN | RECEIVE MAP. | - | L596-607 |
+| POPULATE-HEADER-INFO | Titles, tran/program, date, time. | - | L609-631 |
+| INITIALIZE-ALL-FIELDS | All selections, dates, confirm and message cleared. | - | L633-648 |
+
+- **Assumption:** the port (Spring Batch, plan decision d-scheduler) replaces the TDQ with a job launch carrying the same start/end parameters; CBTRN03C's window rules then apply.
 
 <!-- BEGIN GENERATED SOURCE FACTS: do not edit below this line -->
 

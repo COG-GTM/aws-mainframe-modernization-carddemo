@@ -33,7 +33,7 @@ Citation format: `Lnnn` or `Lnnn-mmm` is a line range of the program's own sourc
 | [COCRDSLC](COCRDSLC.md) | online (CICS) | `app/cbl/COCRDSLC.cbl` | 887 | 34 | 20 | 2 | 0 | incomplete |
 | [COCRDUPC](COCRDUPC.md) | online (CICS) | `app/cbl/COCRDUPC.cbl` | 1560 | 45 | 32 | 3 | 0 | curated |
 | [COMEN01C](COMEN01C.md) | online (CICS) | `app/cbl/COMEN01C.cbl` | 308 | 7 | 8 | 0 | 0 | curated |
-| [CORPT00C](CORPT00C.md) | online (CICS) | `app/cbl/CORPT00C.cbl` | 649 | 10 | 24 | 0 | 9 | incomplete |
+| [CORPT00C](CORPT00C.md) | online (CICS) | `app/cbl/CORPT00C.cbl` | 649 | 10 | 24 | 0 | 9 | curated |
 | [COSGN00C](COSGN00C.md) | online (CICS) | `app/cbl/COSGN00C.cbl` | 260 | 6 | 7 | 1 | 0 | curated |
 | [COTRN00C](COTRN00C.md) | online (CICS) | `app/cbl/COTRN00C.cbl` | 699 | 16 | 15 | 4 | 5 | incomplete |
 | [COTRN01C](COTRN01C.md) | online (CICS) | `app/cbl/COTRN01C.cbl` | 330 | 9 | 6 | 1 | 0 | curated |
