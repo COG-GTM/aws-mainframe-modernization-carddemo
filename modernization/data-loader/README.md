@@ -9,10 +9,13 @@ TRANTYPE, TRANCATG, TRANFILE and DUSRSECJ. Records are decoded with the carddemo
 ```bash
 cd modernization
 JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 mvn -B -pl data-loader -am package -DskipTests
-# against the compose stack (services must have run their Flyway migrations first):
-docker compose cp postgres:/run/secrets/carddemo ./.secrets   # or export AUTH_DB_PASSWORD=... etc.
-java -jar data-loader/target/data-loader.jar --source=EBCDIC --replace --sample-users --secrets-dir=./.secrets
-java -jar data-loader/target/data-loader.jar --source=ASCII --replace --secrets-dir=./.secrets
+# against the compose stack (services must have run their Flyway migrations first). Copy only the five service
+# passwords, outside the checkout, and delete them afterwards (or export AUTH_DB_PASSWORD=... etc. instead):
+secrets=$(mktemp -d)
+for s in auth account card transaction batch; do docker compose cp "postgres:/run/secrets/carddemo/$s" "$secrets/"; done
+java -jar data-loader/target/data-loader.jar --source=EBCDIC --replace --sample-users --secrets-dir="$secrets"
+java -jar data-loader/target/data-loader.jar --source=ASCII --replace --secrets-dir="$secrets"
+rm -rf "$secrets"
 ```
 
 | Option | Meaning |
