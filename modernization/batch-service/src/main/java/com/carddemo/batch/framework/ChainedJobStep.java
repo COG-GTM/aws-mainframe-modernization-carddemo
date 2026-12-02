@@ -39,13 +39,25 @@ public class ChainedJobStep extends AbstractStep {
     private final Job job;
     private final JobOperator jobOperator;
     private final Function<StepExecution, BatchCommandLine> command;
+    private final Function<StepExecution, String> notScheduled;
 
     /**
      * @param command the job's EXEC/DD statements for this chain execution; their {@code PARM} and {@code --param}
      *                values must be the same on every rerun of the chain, so they identify the same job instance
      */
     public ChainedJobStep(JclJobs jcl, JobOperator jobOperator, Job job, Function<StepExecution, BatchCommandLine> command) {
+        this(jcl, jobOperator, job, command, step -> null);
+    }
+
+    /**
+     * @param notScheduled why the job is not scheduled in this chain execution (its calendar condition is false), or
+     *                     null when it is: an unscheduled job is not run and the step ends RC 0, as CA-7 skips a job
+     *                     not scheduled that day without holding its successors
+     */
+    public ChainedJobStep(JclJobs jcl, JobOperator jobOperator, Job job, Function<StepExecution, BatchCommandLine> command,
+                          Function<StepExecution, String> notScheduled) {
         super(jcl.jobRepository());
+        this.notScheduled = notScheduled;
         setName(job.getName());
         this.job = job;
         this.jobOperator = jobOperator;
@@ -55,6 +67,12 @@ public class ChainedJobStep extends AbstractStep {
 
     @Override
     protected void doExecute(StepExecution step) throws Exception {
+        String skip = notScheduled.apply(step);
+        if (skip != null) {
+            log.info("CHAIN {} job {} not scheduled: {}; skipped RC=0000", stepJob(step), job.getName(), skip);
+            ReturnCode.set(step, ReturnCode.NORMAL);
+            return;
+        }
         ExecutionContext context = step.getExecutionContext();
         BatchCommandLine base = command.apply(step);
         int attempt = context.getInt(ATTEMPT_KEY, 1);

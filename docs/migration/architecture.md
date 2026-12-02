@@ -326,7 +326,7 @@ Flows (from `app/scheduler/CardDemo.controlm` and `CardDemo.ca7`):
 
 | Flow | Steps | Default trigger |
 |---|---|---|
-| `NIGHTLY` (s4.7, job `com.carddemo.batch.schedule`) | CLOSEFIL → TRANBKP → DISCGRP → POSTTRAN → INTCALC → COMBTRAN → CREASTMT → TRANREPT → WAITSTEP → OPENFIL, one window for the whole cycle | cron `carddemo.batch.schedule.nightly.cron` (off by default) or CLI `--job=NIGHTLY` |
+| `NIGHTLY` (s4.7, job `com.carddemo.batch.schedule`) | CLOSEFIL → TRANBKP → DISCGRP → POSTTRAN → INTCALC (monthly cycle date) → COMBTRAN → CREASTMT (monthly cycle date) → TRANREPT → WAITSTEP → OPENFIL, one window for the whole cycle | cron `carddemo.batch.schedule.nightly.cron` (off by default) or CLI `--job=NIGHTLY` |
 | `dailyTransactionBackup` | CLOSEFIL → TRANBKP → WAITSTEP → OPENFIL | cron, daily 23:00 |
 | `dailyPosting` (CA-7) | CLOSEFIL → POSTTRAN → WAITSTEP → OPENFIL | cron, daily |
 | `weeklyDisclosureGroupsRefresh` | CLOSEFIL → DISCGRP → WAITSTEP → OPENFIL | cron, Saturday 23:00 |
@@ -342,7 +342,10 @@ weekly and monthly rows above when they run as one nightly cycle. Its identity i
 is `yyyymmdd00` of it), `DALYTRAN-INSTANCE` and any other `--param` given (a rerun repeats them all; a refused new
 cycle names the failed one's), with POSTTRAN given `DALYTRAN-INSTANCE` explicitly and TRANREPT the cycle's month to date
 unless `START-DATE`/`END-DATE` are passed (the cron trigger names the latest
-staging not yet posted). A job that abends or ends above RC 4 fails the cycle with the CICS files still closed;
+staging not yet posted). INTCALC and CREASTMT run only when `CYCLE-DATE` is the monthly cycle date
+(`carddemo.batch.schedule.monthly-cycle`: `MONTH-END-BUSINESS-DAY`, the default, `MONTH-END` or a day of the month);
+on other nights they are skipped with RC 0 and logged, as CA-7 skips a job not scheduled that day, and COMBTRAN
+restores TRANBKP's backup with an empty SORTIN2. A job that abends or ends above RC 4 fails the cycle with the CICS files still closed;
 launching the same parameters again reruns the cycle from that job through the job's own restart (INTCALC from STEP15
 and its TCATBALF snapshot, TRANBKP from its STEP05 delete). A job that ended above RC 4 without abending is complete,
 so the rerun resubmits it as a new instance (`CHAIN-ATTEMPT=2`, ...). OPENFIL runs only after every job ended RC 4

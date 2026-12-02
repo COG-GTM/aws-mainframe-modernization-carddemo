@@ -54,15 +54,16 @@ import org.springframework.scheduling.annotation.EnableScheduling;
  * TRANBKP   TRANSACT -> TRANSACT.BKUP(+1), TRANSACT emptied
  * DISCGRP   disclosure groups refreshed from DD DISCGRP
  * POSTTRAN  the DALYTRAN staging DALYTRAN-INSTANCE (explicit) posted; rejects -> DALYREJS(+1)
- * INTCALC   PARM-DATE = CYCLE-DATE; TCATBALF / ACCTFILE as POSTTRAN left them -> SYSTRAN(+1)
- * COMBTRAN  BKUP(0) + SYSTRAN(0) -> TRANSACT.COMBINED(+1) -> TRANSACT
- * CREASTMT  statements of the combined TRANSACT
+ * INTCALC   monthly cycle date only; PARM-DATE = CYCLE-DATE; TCATBALF / ACCTFILE as POSTTRAN left them -> SYSTRAN(+1)
+ * COMBTRAN  BKUP(0) + SYSTRAN(0) (DUMMY when INTCALC did not run) -> TRANSACT.COMBINED(+1) -> TRANSACT
+ * CREASTMT  monthly cycle date only; statements of the combined TRANSACT
  * TRANREPT  transaction report for START-DATE..END-DATE
  * WAITSTEP  POSTTRAN -> WAITSTEP -> OPENFIL (CardDemo.ca7)
  * OPCIFIL   OPENFIL: only after every job ended RC 4 or less
  * </pre>
  * Each job runs as its own job instance ({@link ChainedJobStep}); a job that abends or ends above RC 4 stops the chain
- * with the files still closed. Launching the same {@code CYCLE-DATE} and {@code DALYTRAN-INSTANCE} again reruns the
+ * with the files still closed. INTCALC and CREASTMT run only when {@code CYCLE-DATE} is the {@link MonthlyCycleCalendar}
+ * cycle date; on other nights they are skipped with RC 0 (INTCALC charges interest once per cycle month). Launching the same {@code CYCLE-DATE} and {@code DALYTRAN-INSTANCE} again reruns the
  * cycle from the failed job through that job's own restart. A new cycle is refused while an earlier one is failed, and
  * {@link BatchCycleLock} keeps two cycles from running at once.
  * <p>
@@ -95,13 +96,13 @@ public class NightlyCycleJobConfiguration {
 
     @Bean
     Job nightlyJob(JclJobs jcl, JobOperator jobOperator, BatchWindow window, SystemOfRecord tables, GdgCatalog catalog,
-                   JdbcTemplate jdbc,
+                   JdbcTemplate jdbc, MonthlyCycleCalendar calendar,
                    @Value("${carddemo.batch.datasets-root}") Path datasetsRoot,
                    @Qualifier("tranBkpJob") Job tranbkp, @Qualifier("discGrpJob") Job discgrp,
                    @Qualifier("postTranJob") Job posttran, @Qualifier("intCalcJob") Job intcalc,
                    @Qualifier("combTranJob") Job combtran, @Qualifier("creastmtJob") Job creastmt,
                    @Qualifier("tranreptJob") Job tranrept, @Qualifier("waitStepJob") Job waitstep) {
-        Cycle cycle = new Cycle(datasetsRoot, tables, jcl.jobRepository(), catalog);
+        Cycle cycle = new Cycle(datasetsRoot, tables, jcl.jobRepository(), catalog, calendar);
         return jcl.job(JOB)
                 .validator(parameters -> validate(jcl, jdbc, parameters))
                 .start(BatchWindowJobConfiguration.closeFiles(jcl, window))
@@ -109,10 +110,10 @@ public class NightlyCycleJobConfiguration {
                 .next(new ChainedJobStep(jcl, jobOperator, discgrp, s -> cycle.discgrp(s, discgrp)))
                 .next(new ChainedJobStep(jcl, jobOperator, posttran, s -> cycle.posttran(s, posttran)))
                 .next(jcl.tasklet("INTCALCI", (contribution, context) -> cycle.intcalcInputs(contribution)).build())
-                .next(new ChainedJobStep(jcl, jobOperator, intcalc, s -> cycle.intcalc(s, intcalc)))
+                .next(new ChainedJobStep(jcl, jobOperator, intcalc, s -> cycle.intcalc(s, intcalc), cycle::notMonthly))
                 .next(new ChainedJobStep(jcl, jobOperator, combtran, s -> cycle.combtran(s, combtran)))
                 .next(jcl.tasklet("CREASTMI", (contribution, context) -> cycle.statementInputs(contribution)).build())
-                .next(new ChainedJobStep(jcl, jobOperator, creastmt, s -> cycle.creastmt(s, creastmt)))
+                .next(new ChainedJobStep(jcl, jobOperator, creastmt, s -> cycle.creastmt(s, creastmt), cycle::notMonthly))
                 .next(new ChainedJobStep(jcl, jobOperator, tranrept, s -> cycle.tranrept(s, tranrept)))
                 .next(new ChainedJobStep(jcl, jobOperator, waitstep, s -> cycle.waitstep(s, waitstep)))
                 .next(BatchWindowJobConfiguration.openFiles(jcl, window))
@@ -222,7 +223,15 @@ public class NightlyCycleJobConfiguration {
     /** The jobs' EXEC/DD statements for one cycle, and the cycle's unloads. */
     @CobolSource(program = "INTCALC", note = "DD TCATBALF/ACCTFILE/XREFFILE/DISCGRP of the cycle")
     @CobolSource(program = "CREASTMT", note = "DD TRNXFILE/XREFFILE/CUSTFILE/ACCTFILE of the cycle")
-    record Cycle(Path datasetsRoot, SystemOfRecord tables, JobRepository repository, GdgCatalog catalog) {
+    record Cycle(Path datasetsRoot, SystemOfRecord tables, JobRepository repository, GdgCatalog catalog,
+                 MonthlyCycleCalendar calendar) {
+
+        /** Why INTCALC and CREASTMT do not run this cycle, or null on the monthly cycle date. */
+        String notMonthly(StepExecution step) {
+            LocalDate date = LocalDate.parse(param(step, CYCLE_DATE));
+            return calendar.isCycleDate(date) ? null : CYCLE_DATE + " " + date + " is not the monthly cycle date "
+                    + calendar.cycleDate(java.time.YearMonth.from(date)) + " (" + calendar.rule() + ")";
+        }
 
         Path dir(StepExecution step) {
             return datasetsRoot.resolve(JOB).resolve("I" + step.getJobExecution().getJobInstanceId());
@@ -260,13 +269,26 @@ public class NightlyCycleJobConfiguration {
         /**
          * COMBTRAN.jcl SORTIN {@code TRANSACT.BKUP(0)} and {@code SYSTRAN(0)}: the generations this cycle's TRANBKP and
          * INTCALC cataloged, bound by path so a job run outside the cycle cannot become the {@code (0)} it restores.
+         * SORTIN2 is an empty file (DD DUMMY) on a night INTCALC is not scheduled.
          */
         @CobolSource(program = "COMBTRAN", note = "STEP05R SORTIN TRANSACT.BKUP(0), SYSTRAN(0) of this cycle")
         BatchCommandLine combtran(StepExecution step, Job job) {
             Map<String, String> dds = new LinkedHashMap<>();
             dds.put("SORTIN", generation(step, "TRANBKP", "AWS.M2.CARDDEMO.TRANSACT.BKUP"));
-            dds.put("SORTIN2", generation(step, "INTCALC", "AWS.M2.CARDDEMO.SYSTRAN"));
+            dds.put("SORTIN2", ran(step, "INTCALC") ? generation(step, "INTCALC", "AWS.M2.CARDDEMO.SYSTRAN")
+                    : dummy(step));
             return new BatchCommandLine(job.getName(), null, params(step), dds, null);
+        }
+
+        private boolean ran(StepExecution step, String chainStep) {
+            return repository.getLastStepExecution(step.getJobExecution().getJobInstance(), chainStep)
+                    .getExecutionContext().containsKey(ChainedJobStep.JOB_INSTANCE);
+        }
+
+        private String dummy(StepExecution step) {
+            Path empty = dir(step).resolve("SYSTRAN.DUMMY");
+            JobFiles.write(empty, new byte[0]);
+            return empty.toString();
         }
 
         private String generation(StepExecution step, String chainStep, String base) {
@@ -336,10 +358,13 @@ public class NightlyCycleJobConfiguration {
         @CobolSource(program = "INTCALC", note = "STEP15 DD TCATBALF, ACCTFILE: the KSDSs POSTTRAN updated")
         RepeatStatus intcalcInputs(StepContribution contribution) {
             StepExecution step = contribution.getStepExecution();
+            ReturnCode.set(contribution, ReturnCode.NORMAL);
+            if (notMonthly(step) != null) {
+                return RepeatStatus.FINISHED;
+            }
             Path dir = dir(step);
             unload(Datasets.TRAN_CAT_BALANCES, 50, dir.resolve("TCATBALF.txt"));
             unload(Datasets.ACCOUNTS, 300, dir.resolve("ACCTDATA.INTCALC.txt"));
-            ReturnCode.set(contribution, ReturnCode.NORMAL);
             return RepeatStatus.FINISHED;
         }
 

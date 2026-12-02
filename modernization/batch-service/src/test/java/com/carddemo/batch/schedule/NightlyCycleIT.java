@@ -85,6 +85,8 @@ class NightlyCycleIT {
     static void properties(DynamicPropertyRegistry registry) {
         CarddemoPostgres.register(registry, "batch");
         registry.add("carddemo.batch.datasets-root", DATASETS::toString);
+        // CYCLE_DATE is the monthly cycle date: INTCALC and CREASTMT run
+        registry.add("carddemo.batch.schedule.monthly-cycle", () -> "18");
     }
 
     @TestConfiguration(proxyBeanMethods = false)
@@ -314,8 +316,12 @@ class NightlyCycleIT {
     }
 
     BatchRunResult cycle(long staging) {
+        return cycle(staging, CYCLE_DATE);
+    }
+
+    BatchRunResult cycle(long staging, String cycleDate) {
         Map<String, String> params = new LinkedHashMap<>();
-        params.put(NightlyCycleJobConfiguration.CYCLE_DATE, CYCLE_DATE);
+        params.put(NightlyCycleJobConfiguration.CYCLE_DATE, cycleDate);
         params.put(NightlyCycleJobConfiguration.DALYTRAN_INSTANCE, Long.toString(staging));
         params.put("CURRENT-DATE", "2022-07-18T00:00:00");
         params.put("RUN-TIMESTAMP", "2022-07-18T01:00:00");
@@ -392,6 +398,40 @@ class NightlyCycleIT {
                 .getString(NightlyCycleJobConfiguration.DALYTRAN_INSTANCE))))
                 .isEqualTo(repository.getLastStepExecution(cycle, "POSTTRAN").getExecutionContext()
                         .getLong(ChainedJobStep.JOB_INSTANCE));
+    }
+
+    @Test
+    void intcalcAndCreastmtRunOnTheMonthlyCycleDateOnlyAndAreSkippedWithRc0OnLaterNights() throws IOException {
+        BatchRunResult monthly = cycle(stage());
+
+        assertThat(monthly.returnCode()).as(String.valueOf(monthly.notRunReason()))
+                .isLessThanOrEqualTo(ReturnCode.WARNING);
+        JobInstance first = monthly.execution().getJobInstance();
+        for (String job : List.of("INTCALC", "CREASTMT")) {
+            assertThat(repository.getLastStepExecution(first, job).getExecutionContext()
+                    .containsKey(ChainedJobStep.JOB_INSTANCE)).as(job + " ran").isTrue();
+        }
+        assertThat(services.cycles).isNotEmpty();
+
+        services.reset();
+        BatchRunResult later = cycle(stage(), "2022-07-19");
+
+        assertThat(later.returnCode()).as(String.valueOf(later.notRunReason())).isLessThanOrEqualTo(ReturnCode.WARNING);
+        JobInstance next = later.execution().getJobInstance();
+        for (String job : List.of("INTCALC", "CREASTMT")) {
+            StepExecution step = repository.getLastStepExecution(next, job);
+            assertThat(step.getStatus()).as(job).isEqualTo(BatchStatus.COMPLETED);
+            assertThat(ReturnCode.of(step)).as(job + " RC").isEqualTo(ReturnCode.NORMAL);
+            assertThat(step.getExecutionContext().containsKey(ChainedJobStep.JOB_INSTANCE)).as(job + " ran").isFalse();
+        }
+        assertThat(services.interestCalls).isZero();
+        assertThat(services.cycles).isEmpty();
+        assertThat(services.postedAccounts).hasSize(POSTED);
+        @SuppressWarnings("unchecked")
+        List<String> transact = (List<String>) services.state().get(Datasets.TRANSACTIONS.qualified());
+        assertThat(transact).hasSize(5 + POSTED);
+        assertThat(repository.getLastStepExecution(next, "TRANREPT").getStatus()).isEqualTo(BatchStatus.COMPLETED);
+        assertThat(window.closedFiles()).isEmpty();
     }
 
     @Test
