@@ -117,7 +117,7 @@ public final class DataUnloader {
 
     private Unloaded unload(Dataset dataset, Connection connection) throws SQLException {
         RecordCodec codec = DataLoader.codec(dataset, options.dataDir(), options.format(), layouts);
-        SourceForms forms = forms(connection, formsDataset(dataset));
+        SourceForms forms = forms(connection, dataset);
         String loaded = forms.form(SourceForms.DATASET, SourceForms.SOURCE_FORMAT);
         if (loaded.equals(SourceForms.ENCODED)) {
             throw new LoadException(dataset.name() + ": no source forms recorded (loaded before s3.4?):"
@@ -224,7 +224,7 @@ public final class DataUnloader {
         }
     }
 
-    /** ACCDATA is a copy of ACCTDATA: it unloads from the same rows with ACCTDATA's forms. */
+    /** ACCDATA is a copy of ACCTDATA: it unloads from the same rows and reviewed exceptions (its own forms). */
     private static Dataset formsDataset(Dataset dataset) {
         if (dataset.kind() != Kind.ALIAS) {
             return dataset;

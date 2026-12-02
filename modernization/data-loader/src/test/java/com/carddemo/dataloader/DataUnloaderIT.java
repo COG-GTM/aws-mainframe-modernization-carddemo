@@ -97,6 +97,7 @@ class DataUnloaderIT {
         put(records.get(6), accounts.layout(), "FILLER", "x".repeat(178), CodePage.EBCDIC);
         put(records.get(7), accounts.layout(), "ACCT-CURR-CYC-CREDIT", "000000012345", CodePage.EBCDIC);
         Files.write(acct, FixedLengthFile.join(records));
+        put(records.get(8), accounts.layout(), "FILLER", "y".repeat(178), CodePage.EBCDIC);
         Files.write(data.resolve("EBCDIC/AWS.M2.CARDDEMO.ACCDATA.PS"), FixedLengthFile.join(records));
         Path trantype = data.resolve("EBCDIC/AWS.M2.CARDDEMO.TRANTYPE.PS");
         RecordCodec types = codec("CVTRA03Y", "TRAN-TYPE-RECORD", CodePage.EBCDIC);

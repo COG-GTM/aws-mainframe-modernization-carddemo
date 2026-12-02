@@ -486,10 +486,8 @@ public final class DataLoader {
                     case ALIAS, NOT_DATA -> {
                     }
                 }
-                if (p.dataset().kind() != Kind.ALIAS) {
-                    insertForms(open.get(p.dataset().kind() == Kind.TABLE || p.dataset().kind() == Kind.NOT_DATA
-                            ? p.dataset().table().schema() : "batch"), p);
-                }
+                insertForms(open.get(p.dataset().table() != null && p.dataset().kind() != Kind.STAGING
+                        && p.dataset().kind() != Kind.WORK ? p.dataset().table().schema() : "batch"), p);
             }
             List<String> committed = new ArrayList<>();
             for (Map.Entry<String, Connection> entry : open.entrySet()) {
