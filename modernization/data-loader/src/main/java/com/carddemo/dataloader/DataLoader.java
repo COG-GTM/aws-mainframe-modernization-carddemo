@@ -235,6 +235,9 @@ public final class DataLoader {
                 DecodedRecord decoded = codec.decode(record);
                 accumulate(work, i + 1, decoded, keys, totals);
                 String type = work.discarded().isEmpty() ? null : decoded.getString(VIEW_FIELD);
+                if (type != null && !work.views().containsKey(type)) {
+                    throw new IllegalArgumentException(VIEW_FIELD + " '" + type + "' is not a known record type");
+                }
                 if (type != null && work.discarded().containsKey(type)) {
                     FieldLayout field = codec.layout().field(work.discarded().get(type), Set.of(work.views().get(type)));
                     record = record.clone();
