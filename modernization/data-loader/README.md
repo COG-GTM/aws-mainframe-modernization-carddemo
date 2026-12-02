@@ -28,8 +28,8 @@ rm -rf "$secrets"
 | `--sample-users` | Also loads USRSEC into `auth.users` (local only: the demo users have well-known passwords). EBCDIC only: USRSEC has no ASCII copy. |
 
 Each schema is written as its own role `carddemo_<service>` (override with `<SERVICE>_DB_USER`), so the loader needs no
-cross-schema grants. Exit codes: 0 loaded and reconciled, 8 reconciliation mismatch, 12 load stopped (nothing is
-committed), 16 usage error.
+cross-schema grants. Exit codes: 0 loaded and reconciled, 8 reconciliation mismatch, 12 load stopped (stderr says
+whether nothing was committed or some schemas were and the load must be rerun with `--replace`), 16 usage error.
 
 ## What goes where
 
