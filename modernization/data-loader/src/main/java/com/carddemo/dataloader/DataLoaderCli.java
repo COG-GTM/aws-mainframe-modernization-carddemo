@@ -63,7 +63,15 @@ public final class DataLoaderCli {
         try {
             for (String arg : args) {
                 String value = arg.contains("=") ? arg.substring(arg.indexOf('=') + 1) : null;
-                switch (arg.contains("=") ? arg.substring(0, arg.indexOf('=')) : arg) {
+                String name = arg.contains("=") ? arg.substring(0, arg.indexOf('=')) : arg;
+                boolean flag = List.of("--replace", "--sample-users", "--help", "-h").contains(name);
+                if (flag && value != null) {
+                    throw new IllegalArgumentException(name + " takes no value");
+                }
+                if (!flag && (value == null || value.isEmpty())) {
+                    throw new IllegalArgumentException(name + " needs a value (" + name + "=...)");
+                }
+                switch (name) {
                     case "--source" -> format = SourceFormat.valueOf(value.toUpperCase(Locale.ROOT));
                     case "--data-dir" -> dataDir = Path.of(value);
                     case "--jdbc-url" -> url = value;
@@ -113,8 +121,8 @@ public final class DataLoaderCli {
     static String passwordFor(String schema, Function<String, String> env, Path secretsDir) {
         if (secretsDir != null) {
             try {
-                return Files.readString(secretsDir.resolve(schema).resolve("spring.datasource.password"),
-                        StandardCharsets.UTF_8).strip();
+                return trimTrailingNewLine(Files.readString(
+                        secretsDir.resolve(schema).resolve("spring.datasource.password"), StandardCharsets.UTF_8));
             } catch (IOException e) {
                 throw new LoadException("cannot read the " + schema + " password from " + secretsDir, e);
             }
@@ -125,6 +133,12 @@ public final class DataLoaderCli {
                     + schema.toUpperCase(Locale.ROOT) + "_DB_PASSWORD or --secrets-dir");
         }
         return password;
+    }
+
+    /** As Spring's config tree and the role init script read the file: only one trailing line end is dropped. */
+    static String trimTrailingNewLine(String value) {
+        String trimmed = value.endsWith("\n") ? value.substring(0, value.length() - 1) : value;
+        return value.endsWith("\r\n") ? trimmed.substring(0, trimmed.length() - 1) : trimmed;
     }
 
     static Path findDataDir(Path start) {
