@@ -161,8 +161,8 @@ public final class GoldenSetCheck {
                 b.forEach(l -> got.add(l.record()));
             }
             default -> {
-                expected.addAll(variable(reference, false, differences, "reference"));
-                got.addAll(variable(actual, true, differences, "Java"));
+                expected.addAll(variable(reference, false, output.lrecl(), differences, "reference"));
+                got.addAll(variable(actual, true, output.lrecl(), differences, "Java"));
             }
         }
         if (expected.size() != got.size()) {
@@ -194,7 +194,7 @@ public final class GoldenSetCheck {
     }
 
     /** Splits a variable-length file: GnuCOBOL framing (data length) or a z/OS RDW (length includes the RDW). */
-    static List<byte[]> variable(byte[] bytes, boolean rdw, List<String> differences, String side) {
+    static List<byte[]> variable(byte[] bytes, boolean rdw, int lrecl, List<String> differences, String side) {
         List<byte[]> records = new ArrayList<>();
         int at = 0;
         while (at < bytes.length) {
@@ -206,6 +206,10 @@ public final class GoldenSetCheck {
             if (length < 0 || at + 4 + length > bytes.length) {
                 differences.add(side + " file: record at byte " + (at + 1) + " runs past the end");
                 return records;
+            }
+            if (length > lrecl) {
+                differences.add(side + " file: record at byte " + (at + 1) + " is " + length
+                        + " bytes, over LRECL " + lrecl);
             }
             records.add(Arrays.copyOfRange(bytes, at + 4, at + 4 + length));
             at += 4 + length;
