@@ -3,6 +3,7 @@ package com.carddemo.common.cobol;
 import com.carddemo.common.traceability.CobolSource;
 import java.math.BigDecimal;
 import java.math.BigInteger;
+import java.util.Locale;
 
 /**
  * Signed zoned decimal ({@code S9(n)V9(m)} DISPLAY) in the ASCII sample files: the last byte carries the sign as an
@@ -47,7 +48,7 @@ public final class ZonedDecimal {
     /** Encodes into {@code digits} total digits with {@code scale} decimals, truncating extra decimals (L1). */
     public static String encode(BigDecimal value, int digits, int scale) {
         BigDecimal stored = CobolDecimal.store(value, digits - scale, scale);
-        String text = String.format("%0" + digits + "d", stored.unscaledValue().abs());
+        String text = String.format(Locale.ROOT, "%0" + digits + "d", stored.unscaledValue().abs());
         int last = text.charAt(text.length() - 1) - '0';
         char sign = stored.signum() < 0 ? NEGATIVE.charAt(last) : POSITIVE.charAt(last);
         return text.substring(0, text.length() - 1) + sign;

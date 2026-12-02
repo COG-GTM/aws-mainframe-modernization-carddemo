@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.util.Locale;
 import org.junit.jupiter.api.Test;
 
 class CobolValuesTest {
@@ -49,6 +50,18 @@ class CobolValuesTest {
         assertThatThrownBy(() -> CobolNumericId.parse("000000000012", 11)).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> CobolNumericId.parse("-1", 11)).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> CobolNumericId.parse(" 1", 11)).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void formattingIgnoresTheDefaultLocale() {
+        Locale saved = Locale.getDefault(Locale.Category.FORMAT);
+        try {
+            Locale.setDefault(Locale.Category.FORMAT, Locale.forLanguageTag("th-TH-u-nu-thai"));
+            assertThat(CobolNumericId.format(42, 11)).isEqualTo("00000000042");
+            assertThat(ZonedDecimal.encode(new BigDecimal("-504.71"), 11, 2)).isEqualTo("0000005047J");
+        } finally {
+            Locale.setDefault(Locale.Category.FORMAT, saved);
+        }
     }
 
     @Test

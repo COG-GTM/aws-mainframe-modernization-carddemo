@@ -1,6 +1,7 @@
 package com.carddemo.common.cobol;
 
 import com.carddemo.common.traceability.CobolSource;
+import java.util.Locale;
 
 /**
  * {@code PIC 9(n)} keys: stored as numbers, serialized zero-padded to n digits, range-checked at the edge (L3).
@@ -22,7 +23,7 @@ public final class CobolNumericId {
         if (id < 0 || id > max(digits)) {
             throw new IllegalArgumentException(id + " is outside PIC 9(" + digits + ")");
         }
-        return String.format("%0" + digits + "d", id);
+        return String.format(Locale.ROOT, "%0" + digits + "d", id);
     }
 
     /** Parses up to n ASCII digits; anything else (sign, blanks, too long) is rejected. */
