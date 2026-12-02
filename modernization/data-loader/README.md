@@ -69,7 +69,10 @@ sequential, read as the same per-schema roles.
 
 ```bash
 out=$(mktemp -d)   # the files hold the sample PII: owner-only, outside the checkout, never app/data
+# a dataset unloads in the --source it was loaded from, so each unload follows its own load
+java -jar data-loader/target/data-loader.jar --source=EBCDIC --replace --sample-users --secrets-dir="$secrets"
 java -jar data-loader/target/data-loader.jar --source=EBCDIC --sample-users --secrets-dir="$secrets" --unload="$out"
+java -jar data-loader/target/data-loader.jar --source=ASCII --replace --secrets-dir="$secrets"
 java -jar data-loader/target/data-loader.jar --source=ASCII --secrets-dir="$secrets" --unload="$out"
 ```
 
