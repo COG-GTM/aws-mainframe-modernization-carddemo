@@ -5,6 +5,14 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+# Port overrides may live in .env (read by Compose); the environment wins, as in compose-health.sh.
+if [[ -f .env ]]; then
+  while IFS='=' read -r key value; do
+    value="${value%$'\r'}"; value="${value#[\"\']}"; value="${value%[\"\']}"
+    [[ "$key" =~ ^[A-Z_]+_PORT$ && -n "$value" && -z "${!key:-}" ]] && export "$key=$value"
+  done < <(grep -E '^[A-Z_]+_PORT=' .env)
+fi
+
 auth="http://127.0.0.1:${AUTH_SERVICE_PORT:-8081}"
 account="http://127.0.0.1:${ACCOUNT_SERVICE_PORT:-8082}"
 card="http://127.0.0.1:${CARD_SERVICE_PORT:-8083}"
@@ -15,25 +23,32 @@ expect() { # label expected-status actual-status
   if [[ "$2" == "$3" ]]; then echo "ok   $1 -> $3"; else echo "FAIL $1 -> $3 (expected $2)"; fail=1; fi
 }
 
-status() { curl -s -o /dev/null -w '%{http_code}' "$@"; }
+# Credentials and tokens reach curl as a config on stdin, never in its arguments (visible to other host users).
+with() { # curl-config-line curl-args...
+  local config="$1"; shift
+  printf '%s\n' "$config" | curl -K - "$@"
+}
+bearer() { printf 'header = "Authorization: Bearer %s"' "$1"; }
+basic() { printf 'user = "batch-service:%s"' "$1"; }
+status() { with "$1" -s -o /dev/null -w '%{http_code}' "${@:2}"; }
 
 token() { # audience [extra form fields]
-  curl -fsS -u "batch-service:$secret" -d grant_type=client_credentials -d "audience=$1" ${2:+-d "$2"} \
+  with "$(basic "$secret")" -fsS -d grant_type=client_credentials -d "audience=$1" ${2:+-d "$2"} \
     "$auth/oauth2/token" | sed -E 's/.*"access_token":"([^"]+)".*/\1/'
 }
 
-expect "no token on account-service /internal/v1" 401 "$(status "$account/internal/v1/smoke")"
+expect "no token on account-service /internal/v1" 401 "$(status "" "$account/internal/v1/smoke")"
 body="$(curl -s "$account/internal/v1/smoke")"
 [[ "$body" == *'"code":"NOTAUTH"'* ]] && echo "ok   401 body is the error envelope" || { echo "FAIL envelope: $body"; fail=1; }
-expect "wrong client secret" 401 "$(status -u "batch-service:wrong-$RANDOM" -d grant_type=client_credentials \
+expect "wrong client secret" 401 "$(status "$(basic "wrong-$RANDOM")" -d grant_type=client_credentials \
   -d audience=account-service "$auth/oauth2/token")"
 account_token="$(token account-service)"
 expect "service token, right audience (passes auth, no such endpoint)" 404 \
-  "$(status -H "Authorization: Bearer $account_token" "$account/internal/v1/smoke")"
+  "$(status "$(bearer "$account_token")" "$account/internal/v1/smoke")"
 expect "service token, wrong audience on card-service" 401 \
-  "$(status -H "Authorization: Bearer $account_token" "$card/internal/v1/smoke")"
-expect "service token on /api/v1" 401 "$(status -H "Authorization: Bearer $account_token" "$account/api/v1/smoke")"
+  "$(status "$(bearer "$account_token")" "$card/internal/v1/smoke")"
+expect "service token on /api/v1" 401 "$(status "$(bearer "$account_token")" "$account/api/v1/smoke")"
 batch_token="$(token account-service "identity=BATCH&job_execution_id=1")"
 expect "BATCH token for a job execution" 404 \
-  "$(status -H "Authorization: Bearer $batch_token" "$account/internal/v1/smoke")"
+  "$(status "$(bearer "$batch_token")" "$account/internal/v1/smoke")"
 exit "$fail"
