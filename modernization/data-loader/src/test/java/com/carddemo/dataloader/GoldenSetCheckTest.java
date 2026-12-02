@@ -83,7 +83,7 @@ class GoldenSetCheckTest {
         Path layout = Files.writeString(dir.resolve("TWO.cpy"), "       01  TWO-REC  PIC X(2).\n");
 
         assertThat(check(spec("LS\tLS\tLS\t2\t" + layout + "\tTWO-REC"))).isEqualTo(DataLoaderCli.MISMATCH);
-        assertThat(report).contains("Java file: a line is longer than LRECL 2");
+        assertThat(report).contains("Java file: line 1 is 3 bytes, LRECL 2 (no record of this file is compared)");
     }
 
     @Test

@@ -179,7 +179,7 @@ public final class GoldenSetCheck {
         try {
             return LineSequentialFile.read(bytes, lrecl);
         } catch (IllegalArgumentException e) {
-            differences.add(side + " file: a line is longer than LRECL " + lrecl);
+            differences.add(side + " file: " + e.getMessage() + " (no record of this file is compared)");
             return List.of();
         }
     }
