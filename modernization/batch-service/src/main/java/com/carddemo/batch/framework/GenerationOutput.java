@@ -50,6 +50,10 @@ public class GenerationOutput implements ItemStream, StepExecutionListener {
             Files.createDirectories(generation.path().getParent());
             channel = FileChannel.open(generation.path(), StandardOpenOption.CREATE, StandardOpenOption.WRITE);
             long committed = context.getLong(offsetKey, 0L);
+            if (channel.size() < committed) {
+                throw new ItemStreamException(generation.dsn() + " has " + channel.size() + " bytes but "
+                        + committed + " were committed; it cannot be resumed");
+            }
             channel.truncate(committed);
             channel.position(committed);
         } catch (IOException e) {
