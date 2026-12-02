@@ -13,7 +13,8 @@ function token(sub: string, typ: 'A' | 'U') {
 async function stubSignon(page: Page) {
   await page.route('**/api/v1/auth/signon', async (route) => {
     const { userId, password } = route.request().postDataJSON() as { userId: string; password: string };
-    if (userId === 'ADMIN001' && password === 'PASSWORD') {
+    // A migrated USRSEC row: auth-service compares it case-folded (ADR-0008).
+    if (userId === 'ADMIN001' && password.toUpperCase() === 'PASSWORD') {
       await route.fulfill({ json: { token: token(userId, 'A'), userId, userType: 'A', expiresAt: '2030-01-01T00:00:00Z' } });
     } else {
       await route.fulfill({

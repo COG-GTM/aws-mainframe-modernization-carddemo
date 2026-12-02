@@ -31,14 +31,14 @@ describe('COSGN00C', () => {
     expect(screen.getByLabelText('Password')).toHaveFocus();
   });
 
-  it('READ-USER-SEC-FILE: upper-cases credentials and XCTLs admins to COADM01C', async () => {
+  it('READ-USER-SEC-FILE: upper-cases the user id (password as typed) and XCTLs admins to COADM01C', async () => {
     const fetch = mockFetch(200, { token: fakeToken('ADMIN001', 'A'), userId: 'ADMIN001', userType: 'A', expiresAt: '2030-01-01T00:00:00Z' });
     const router = renderAt();
     await userEvent.type(screen.getByLabelText('User ID'), 'admin001');
     await userEvent.type(screen.getByLabelText('Password'), 'password{Enter}');
     await waitFor(() => expect(router.state.location.pathname).toBe('/admin'));
     const request = fetch.mock.calls[0]![0] as Request;
-    expect(await request.json()).toEqual({ userId: 'ADMIN001', password: 'PASSWORD' });
+    expect(await request.json()).toEqual({ userId: 'ADMIN001', password: 'password' });
   });
 
   it('READ-USER-SEC-FILE: regular users go to COMEN01C', async () => {

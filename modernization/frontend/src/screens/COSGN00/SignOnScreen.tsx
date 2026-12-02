@@ -59,8 +59,9 @@ export function SignOnScreen() {
 
   /** @cobol COSGN00C READ-USER-SEC-FILE */
   async function readUserSecFile() {
-    // MOVE FUNCTION UPPER-CASE(USERIDI / PASSWDI): the key and password are compared in upper case.
-    const body = { userId: userId.toUpperCase(), password: password.toUpperCase() };
+    // MOVE FUNCTION UPPER-CASE(USERIDI) TO WS-USER-ID. The password goes as typed: auth-service folds it only
+    // for migrated USRSEC rows (ADR-0008, d-password-case).
+    const body = { userId: userId.toUpperCase(), password };
     let result;
     try {
       result = await authApi.POST('/api/v1/auth/signon', { body });
