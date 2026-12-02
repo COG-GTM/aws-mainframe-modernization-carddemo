@@ -76,7 +76,11 @@ public class IntCalcJobConfiguration {
                                 + parameters.getString(CODEPAGE));
                     }
                     try {
-                        explicitRunTime(parameters);
+                        LocalDateTime runTime = explicitRunTime(parameters);
+                        if (runTime != null && (runTime.getYear() < 0 || runTime.getYear() > 9999)) {
+                            throw new InvalidJobParametersException(RUN_TIMESTAMP
+                                    + " year must fit the 4-digit DB2 timestamp: " + runTime);
+                        }
                     } catch (DateTimeParseException e) {
                         throw new InvalidJobParametersException(RUN_TIMESTAMP + " must be an ISO local date-time: "
                                 + parameters.getString(RUN_TIMESTAMP));
@@ -183,6 +187,9 @@ public class IntCalcJobConfiguration {
         private static Path open(Path path) {
             try {
                 Path parent = path.toAbsolutePath().getParent();
+                if (Files.isDirectory(path)) {
+                    throw new IllegalArgumentException("TRANSACT names a directory: " + path);
+                }
                 Files.createDirectories(parent);
                 return Files.createTempFile(parent, ".TRANSACT", ".tmp",
                         PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")));
