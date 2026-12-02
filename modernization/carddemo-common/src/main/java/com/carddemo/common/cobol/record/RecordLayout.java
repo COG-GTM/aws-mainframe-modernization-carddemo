@@ -64,6 +64,7 @@ public final class RecordLayout {
             }
         }
         return fieldsByView.computeIfAbsent(Set.copyOf(view), v -> {
+            checkOneAlternativePerFamily(root, v);
             Map<String, FieldLayout> byKey = new LinkedHashMap<>();
             flatten(root, 0, "", v, byKey);
             return List.copyOf(byKey.values());
@@ -120,6 +121,19 @@ public final class RecordLayout {
                 out.put(key, new FieldLayout(key, "FILLER", offset, extent - used,
                         Picture.parse("X(" + (extent - used) + ")"), Usage.DISPLAY));
             }
+        }
+    }
+
+    private static void checkOneAlternativePerFamily(CopybookItem item, Set<String> view) {
+        Map<String, String> chosen = new LinkedHashMap<>();
+        for (CopybookItem child : item.children()) {
+            if (child.redefines() != null && view.contains(child.name())) {
+                String other = chosen.putIfAbsent(child.redefines(), child.name());
+                if (other != null) {
+                    throw new IllegalArgumentException(other + " and " + child.name() + " both redefine " + child.redefines());
+                }
+            }
+            checkOneAlternativePerFamily(child, view);
         }
     }
 
