@@ -68,15 +68,18 @@ dataset the same options would load is written back in its copybook's layout, EB
 sequential, read as the same per-schema roles.
 
 ```bash
+secrets=$(mktemp -d)
+for s in auth account card transaction batch; do docker compose cp "postgres:/run/secrets/carddemo/$s" "$secrets/"; done
 out=$(mktemp -d)   # the files hold the sample PII: owner-only, outside the checkout, never app/data
 # a dataset unloads in the --source it was loaded from, so each unload follows its own load
 java -jar data-loader/target/data-loader.jar --source=EBCDIC --replace --sample-users --secrets-dir="$secrets"
 java -jar data-loader/target/data-loader.jar --source=EBCDIC --sample-users --secrets-dir="$secrets" --unload="$out"
 java -jar data-loader/target/data-loader.jar --source=ASCII --replace --secrets-dir="$secrets"
 java -jar data-loader/target/data-loader.jar --source=ASCII --secrets-dir="$secrets" --unload="$out"
+rm -rf "$secrets"
 ```
 
-- Table rows are written in key order (text keys are `COLLATE "C"`, so byte order as in the KSDS) through the shared
+- Table rows are written in key order (the key fields' bytes in the output code page, as the KSDS orders them) through the shared
   `RecordCodec`; ACCDATA from `account.accounts`; DALYTRAN.PS.INIT as its LOW-VALUES placeholder while
   `transaction.transactions` is empty, its rows once it is not; DALYTRAN.PS from the staged POSTTRAN input and
   EXPORT.DATA from the work dataset, both raw, in record order.
