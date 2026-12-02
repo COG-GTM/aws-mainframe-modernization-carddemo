@@ -61,5 +61,7 @@ class DataLoaderCliTest {
         assertThat(ReconciliationReport.mask("violates check constraint\n  Detail: Failing row contains (1, SECRET)."))
                 .isEqualTo("violates check constraint   Detail: (failing row withheld)");
         assertThat(ReconciliationReport.mask("key A\r\nforged")).isEqualTo("key A  forged");
+        assertThat(ReconciliationReport.mask("Batch entry 3 INSERT INTO account.customers VALUES ('JOHN', '123456789')"
+                + " was aborted: ERROR: duplicate key")).isEqualTo("Batch entry 3 (statement withheld) was aborted: ERROR: duplicate key");
     }
 }
