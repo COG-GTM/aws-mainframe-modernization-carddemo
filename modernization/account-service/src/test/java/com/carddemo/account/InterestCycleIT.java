@@ -102,7 +102,8 @@ class InterestCycleIT {
     void missingAccountAndInvalidInputAreRejected() {
         assertThat(post(2L, "2022071800", "1.00").status()).isEqualTo(404);
         for (List<String> bad : List.of(List.of("2022131800", "1.00"), List.of("20220718", "1.001"),
-                List.of("2022071800", "1000000000.00"), List.of("JULY", "1.00"))) {
+                List.of("2022071800", "1000000000.00"), List.of("2022071800", "1E+999999999"),
+                List.of("JULY", "1.00"))) {
             assertThat(post(1L, bad.get(0), bad.get(1)).status()).as(bad.toString()).isEqualTo(400);
         }
         assertThat(jdbc.queryForObject("select count(*) from interest_cycles", Long.class)).isZero();

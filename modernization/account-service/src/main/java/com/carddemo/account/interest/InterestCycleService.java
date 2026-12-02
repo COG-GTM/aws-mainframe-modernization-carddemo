@@ -50,6 +50,7 @@ public class InterestCycleService {
                     "CBACT04C", "1050-UPDATE-ACCOUNT");
         }
         if (totalInterest == null || totalInterest.scale() > 2
+                || totalInterest.precision() - totalInterest.scale() > 9
                 || !CobolDecimal.fits(totalInterest, 9, 2)) {
             throw new CicsRespException(CicsResp.VALIDATION, "totalInterest must fit WS-TOTAL-INT S9(09)V99",
                     "CBACT04C", "1050-UPDATE-ACCOUNT");
