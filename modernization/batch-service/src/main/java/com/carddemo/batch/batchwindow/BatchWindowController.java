@@ -8,7 +8,8 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * Online services read the closed files ({@code /internal/v1/batch-window/closed-files}). Files open and close only
- * through the CLOSEFIL/OPENFIL jobs ({@code --job=CLOSEFIL} / {@code --job=OPENFIL}), as on z/OS.
+ * through the CLOSEFIL/OPENFIL jobs, as on z/OS: {@code --job=CLOSEFIL --param=WINDOW=<id>} and
+ * {@code --job=OPENFIL --param=WINDOW=<id>}, with a fresh id per window.
  */
 @RestController
 @CobolSource(program = "CLOSEFIL")
