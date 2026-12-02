@@ -75,9 +75,15 @@ public record BatchCommandLine(String job, String parm, Map<String, String> para
         }
     }
 
-    /** True when the process was started to run one job and exit with its return code. */
+    /** True when any batch option is given: the process runs one job (or rejects the launch) and exits. */
     public static boolean isJobLaunch(String[] args) {
-        return Arrays.stream(args).anyMatch(a -> a.startsWith("--job=") || a.equals("--job"));
+        return Arrays.stream(args).anyMatch(a -> OPTIONS.stream()
+                .anyMatch(o -> a.equals("--" + o) || a.startsWith("--" + o + "=")));
+    }
+
+    /** True when the parsed arguments contain any batch option. */
+    public static boolean isJobLaunch(ApplicationArguments args) {
+        return OPTIONS.stream().anyMatch(args::containsOption);
     }
 
     /** Parses the Spring Boot option arguments; {@code --sysin} names a file whose content becomes {@code SYSIN}. */

@@ -52,6 +52,8 @@ class BatchCommandLineTest {
     void jobLaunchIsDetectedFromTheRawArguments() {
         assertThat(BatchCommandLine.isJobLaunch(new String[] {"--job=POSTTRAN"})).isTrue();
         assertThat(BatchCommandLine.isJobLaunch(new String[] {"--server.port=0"})).isFalse();
+        assertThat(BatchCommandLine.isJobLaunch(new String[] {"--dd=DALYTRAN=/x"})).as("no --job: still a launch")
+                .isTrue();
     }
 
     @Test

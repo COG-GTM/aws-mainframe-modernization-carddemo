@@ -11,7 +11,7 @@ import org.springframework.stereotype.Component;
 /**
  * {@code java -jar batch-service.jar --job=NAME ...}: runs one job and hands its return code to
  * {@code SpringApplication.exit}, which {@code BatchServiceApplication.main} passes to {@code System.exit}.
- * Does nothing unless {@code --job} is given; the CLI relies on host access (L38).
+ * Does nothing unless a batch option ({@code --job}, {@code --parm}, {@code --param}, {@code --dd}, {@code --sysin}) is given; the CLI relies on host access (L38).
  */
 @Component
 @NoCobolSource(reason = "Batch CLI trigger (ADR-0010)")
@@ -28,7 +28,7 @@ public class BatchCliRunner implements ApplicationRunner, ExitCodeGenerator {
 
     @Override
     public void run(ApplicationArguments args) {
-        if (!args.containsOption("job")) {
+        if (!BatchCommandLine.isJobLaunch(args)) {
             exitCode = ReturnCode.NORMAL;
             return;
         }
