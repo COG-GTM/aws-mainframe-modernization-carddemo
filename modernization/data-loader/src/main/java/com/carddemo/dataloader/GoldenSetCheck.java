@@ -207,9 +207,10 @@ public final class GoldenSetCheck {
                 differences.add(side + " file: record at byte " + (at + 1) + " runs past the end");
                 return records;
             }
-            if (length > lrecl) {
+            // a VB LRECL counts the 4-byte record descriptor
+            if (length > lrecl - 4) {
                 differences.add(side + " file: record at byte " + (at + 1) + " is " + length
-                        + " bytes, over LRECL " + lrecl);
+                        + " bytes, over LRECL " + lrecl + " less the 4-byte descriptor");
             }
             records.add(Arrays.copyOfRange(bytes, at + 4, at + 4 + length));
             at += 4 + length;

@@ -66,9 +66,11 @@ class GoldenSetCheckTest {
                 .contains("bytes differ").doesNotContain("record data identical");
 
         write("actual/VBRCFILE", concat(new byte[] {0, 16, 0, 0}, vb1));
-        assertThat(check(spec("VB\tVBRCFILE\tVB\t11\t" + CBACT01C + "\tVBRC-REC1,VBRC-REC2")))
+        assertThat(check(spec("VB\tVBRCFILE\tVB\t16\t" + CBACT01C + "\tVBRC-REC1,VBRC-REC2")))
+                .isEqualTo(DataLoaderCli.OK);
+        assertThat(check(spec("VB\tVBRCFILE\tVB\t15\t" + CBACT01C + "\tVBRC-REC1,VBRC-REC2")))
                 .isEqualTo(DataLoaderCli.MISMATCH);
-        assertThat(report).contains("record at byte 1 is 12 bytes, over LRECL 11");
+        assertThat(report).contains("record at byte 1 is 12 bytes, over LRECL 15 less the 4-byte descriptor");
     }
 
     @Test
