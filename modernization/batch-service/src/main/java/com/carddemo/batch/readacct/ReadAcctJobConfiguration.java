@@ -28,6 +28,7 @@ import java.util.Set;
 import java.util.UUID;
 import org.springframework.batch.core.job.Job;
 import org.springframework.batch.core.job.parameters.InvalidJobParametersException;
+import org.springframework.batch.core.job.parameters.JobParameters;
 import org.springframework.batch.core.scope.context.ChunkContext;
 import org.springframework.batch.core.step.StepContribution;
 import org.springframework.batch.core.step.StepExecution;
@@ -59,13 +60,28 @@ public class ReadAcctJobConfiguration {
                 .validator(parameters -> {
                     jcl.requiredDds("ACCTFILE").validate(parameters);
                     for (String dd : OUTPUTS) {
-                        if (parameters.getString(BatchCommandLine.DD_PREFIX + dd) == null) {
+                        String reference = parameters.getString(BatchCommandLine.DD_PREFIX + dd);
+                        if (reference == null) {
                             throw new InvalidJobParametersException("output DD " + dd + " is not bound");
                         }
+                        if (GdgCatalog.isRelativeReference(reference)) {
+                            throw new InvalidJobParametersException("output DD " + dd
+                                    + " is a cataloged dataset, not a GDG generation: " + reference);
+                        }
+                    }
+                    try {
+                        codePage(parameters);
+                    } catch (IllegalArgumentException e) {
+                        throw new InvalidJobParametersException(CODEPAGE + " must be ASCII or EBCDIC: "
+                                + parameters.getString(CODEPAGE));
                     }
                 })
                 .start(jcl.tasklet("STEP05", new Step05(resolver)::execute).build())
                 .build();
+    }
+
+    static CodePage codePage(JobParameters parameters) {
+        return CodePage.valueOf(parameters.getString(CODEPAGE, "ASCII").toUpperCase(Locale.ROOT));
     }
 
     /** STEP05 EXEC PGM=CBACT01C, preceded by PREDEL EXEC PGM=IEFBR14 (DD01-DD03 DISP=(MOD,DELETE,DELETE)). */
@@ -83,17 +99,11 @@ public class ReadAcctJobConfiguration {
                 note = "PREDEL, then 2000/3000/4000 opens, the PERFORM UNTIL END-OF-FILE loop and 9000-ACCTFILE-CLOSE")
         RepeatStatus execute(StepContribution contribution, ChunkContext context) {
             StepExecution step = contribution.getStepExecution();
-            CodePage codePage = CodePage.valueOf(step.getJobParameters().getString(CODEPAGE, "ASCII")
-                    .toUpperCase(Locale.ROOT));
+            CodePage codePage = codePage(step.getJobParameters());
             RecordFormat input = codePage == CodePage.ASCII ? RecordFormat.LS : RecordFormat.FB;
             Path acctfile = resolver.resolve(step, "ACCTFILE", null);
             Map<String, Path> outputs = new LinkedHashMap<>();
             for (String dd : OUTPUTS) {
-                String reference = step.getJobParameters().getString(BatchCommandLine.DD_PREFIX + dd);
-                if (reference != null && GdgCatalog.isRelativeReference(reference)) {
-                    throw new IllegalStateException("DD " + dd + " is a cataloged dataset, not a GDG generation: "
-                            + reference);
-                }
                 outputs.put(dd, resolver.resolve(step, dd, null));
             }
             checkDistinct(acctfile, outputs);
