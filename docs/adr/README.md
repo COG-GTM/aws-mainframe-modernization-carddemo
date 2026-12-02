@@ -9,7 +9,7 @@ if an ADR is missing from this index or lacks a required section.
 | ADR | Title | Status |
 |---|---|---|
 | [0001](0001-record-architecture-decisions.md) | Record architecture decisions | Accepted |
-| [0002](0002-backend-stack.md) | Backend stack: Java 21, Spring Boot 3.3, PostgreSQL 16 | Accepted |
+| [0002](0002-backend-stack.md) | Backend stack: Java 21, current supported Spring Boot line, PostgreSQL 16 | Accepted |
 | [0003](0003-frontend-stack.md) | Frontend stack: React 18, TypeScript, Vite, generated API client | Accepted |
 | [0004](0004-domain-services-with-schema-per-service.md) | Domain services with a schema per service | Accepted |
 | [0005](0005-cics-to-rest-mapping.md) | CICS pseudo-conversations become stateless REST and React routes | Accepted |

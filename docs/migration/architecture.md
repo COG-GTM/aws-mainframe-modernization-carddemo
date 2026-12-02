@@ -1,4 +1,4 @@
-# CardDemo target architecture (Java 21 / Spring Boot 3.3 / React 18)
+# CardDemo target architecture (Java 21 / Spring Boot 4.2 / React 18)
 
 Plan step **s2.1** (phase *Set up target architecture*). This file and the ADRs in [`docs/adr/`](../adr/README.md)
 fix the stack and conventions every later ticket on `migrations/carddemo-java-2` follows. A change to anything
@@ -32,11 +32,11 @@ allocated exactly once, and every `PROGRAM` `PARAGRAPH` reference names a paragr
 | Layer | Choice | Version pin | ADR |
 |---|---|---|---|
 | Language / runtime | Java (Eclipse Temurin) | 21 LTS | [0002](../adr/0002-backend-stack.md) |
-| Framework | Spring Boot (Web, Data JPA, Validation, Security, Actuator, Batch) | 3.3.x | [0002](../adr/0002-backend-stack.md) |
-| Batch | Spring Batch (via Boot) | 5.1.x | [0010](../adr/0010-batch-spring-batch-flow-and-triggers.md) |
+| Framework | Spring Boot (Web, Data JPA, Validation, Security, Actuator, Batch) | the current OSS-supported line, pinned to an exact version in s2.2 (Scaffold the backend): 4.2.x as checked on api.spring.io on 2026-12-01 (OSS support to 2027-12-31; needs Java 17+, so Java 21 fits) | [0002](../adr/0002-backend-stack.md) |
+| Batch | Spring Batch (via Boot) | Boot-managed | [0010](../adr/0010-batch-spring-batch-flow-and-triggers.md) |
 | Database | PostgreSQL | 16 | [0004](../adr/0004-domain-services-with-schema-per-service.md), [0012](../adr/0012-data-types-and-persistence-conventions.md) |
 | Migrations | Flyway (one history table per schema) | Boot-managed | [0012](../adr/0012-data-types-and-persistence-conventions.md) |
-| API docs | springdoc-openapi (`/v3/api-docs`), committed spec per service | 2.6.x | [0003](../adr/0003-frontend-stack.md) |
+| API docs | springdoc-openapi (`/v3/api-docs`), committed spec per service | release compatible with the Boot line, pinned in s2.2 | [0003](../adr/0003-frontend-stack.md) |
 | Build | Maven multi-module, `JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64` | 3.9.x | [0002](../adr/0002-backend-stack.md) |
 | Backend tests | JUnit 5, Spring Boot Test, Testcontainers PostgreSQL (never H2), ArchUnit | Testcontainers ≥ 1.21 | [0013](../adr/0013-verification-golden-set-and-flow-tests.md) |
 | Frontend | React + TypeScript + Vite, React Router | React 18.3, TS 5.x, Vite 5.x, Router 6.x | [0003](../adr/0003-frontend-stack.md) |
@@ -76,7 +76,7 @@ flowchart LR
 
 ```
 modernization/
-  pom.xml                     # parent: Java 21, Boot 3.3 BOM, Testcontainers, ArchUnit, springdoc
+  pom.xml                     # parent: Java 21, Spring Boot BOM (s2.2 pin), Testcontainers, ArchUnit, springdoc
   carddemo-common/            # shared library: @CobolSource, error envelope, CICS RESP mapping, money/id/date
                               # types, CSUTLDTC date validation, JWT verification, fixed-width record codec
   auth-service/               # com.carddemo.auth
@@ -273,8 +273,13 @@ as `message`; all field errors found up to that point are in `fieldErrors`.
 
 - **Passwords.** USRSEC `SEC-USR-PWD` is plaintext `PIC X(08)`. The loader hashes it with BCrypt (cost 12) on load;
   plaintext is never stored, logged or copied into seed files. COSGN00C `PROCESS-ENTER-KEY` upper-cases the input, so
-  the hash is of the upper-cased password and sign-on upper-cases before verifying (L33). COUSR02C `UPDATE-USER-INFO`
-  re-hashes only when the password field changed.
+  migrated passwords are hashed upper-cased and keep the mainframe's case-insensitive sign-on. Passwords set after
+  migration (COUSR01C `WRITE-USER-SEC-FILE`, COUSR02C `UPDATE-USER-INFO`) are hashed as typed and are case-sensitive
+  (decision d-password-case). `auth.users.password_case_folded` tells them apart: the loader sets it to `true`, and
+  every later password write sets it to `false`. Sign-on upper-cases the input before verifying only when the flag is
+  `true`. The user id is still upper-cased. COUSR02C re-hashes only when the submitted password does not verify against
+  the stored hash in the row's mode, so a name edit with a lower-case variant of a migrated password keeps the hash (L33).
+  The deviation is logged in [residual-risks.md](residual-risks.md).
 - **Sign-on** issues an RS256 JWT: `sub` = user id, `typ` = `A`|`U`, `tv` = token version, 30-minute expiry, no refresh
   (sign on again). auth-service publishes the public key at `/.well-known/jwks.json`; the other services verify with
   Spring Security's resource server. The private key comes from the environment; non-`local` profiles fail start-up
@@ -378,5 +383,5 @@ requests with different date windows on the same day both run.
   `RoundingMode.DOWN` (L1), columns sized from the landing field (L2), ids `BIGINT` + `CHECK` serialised zero-padded (L3),
   `COLLATE "C"` keys (L11), TRAN-ID sequence (L14).
 - **Tests** are named `PROGRAM_PARAGRAPH_behaviour` (L28) and run on PostgreSQL via Testcontainers.
-- **Kept COBOL defects and open decisions** go in `docs/migration/residual-risks.md` with the decision
+- **Kept COBOL defects, deliberate deviations and open decisions** go in [residual-risks.md](residual-risks.md) with the decision
   (prior-work-lessons §9).
