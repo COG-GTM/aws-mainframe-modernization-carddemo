@@ -62,7 +62,7 @@ public class TranReptJobConfiguration {
     @CobolSource(program = "TRANREPT", note = "STEP05R: IDCAMS REPRO INFILE=TRANSACT")
     DatasetReader tranreptTransact(DatasetResolver resolver,
                                    @Value("#{jobParameters['CODEPAGE'] ?: 'ASCII'}") String codePage) {
-        return new DatasetReader("TRANSACT", null, TranReptDatasets.ksdsFormat(CodePage.valueOf(codePage)),
+        return new DatasetReader("TRANSACT", null, TranReptDatasets.ksdsFormat(TranReptDatasets.codePage(codePage)),
                 TransactionReport.TRAN_LRECL, resolver);
     }
 

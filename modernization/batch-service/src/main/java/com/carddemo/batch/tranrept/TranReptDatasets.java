@@ -32,7 +32,11 @@ public final class TranReptDatasets {
     }
 
     public static CodePage codePage(JobParameters parameters) {
-        return CodePage.valueOf(parameters.getString(CODEPAGE, "ASCII").toUpperCase(Locale.ROOT));
+        return codePage(parameters.getString(CODEPAGE, "ASCII"));
+    }
+
+    public static CodePage codePage(String name) {
+        return CodePage.valueOf(name.toUpperCase(Locale.ROOT));
     }
 
     /** A VSAM KSDS read through its unload: line sequential in ASCII (as GnuCOBOL unloads it), FB in EBCDIC. */

@@ -50,7 +50,7 @@ public class PrtCatBlJobConfiguration {
     @CobolSource(program = "PRTCATBL", note = "STEP05R: IDCAMS REPRO INFILE=TCATBALF")
     DatasetReader prtcatblTcatbalf(DatasetResolver resolver,
                                    @Value("#{jobParameters['CODEPAGE'] ?: 'ASCII'}") String codePage) {
-        return new DatasetReader("TCATBALF", null, TranReptDatasets.ksdsFormat(CodePage.valueOf(codePage)),
+        return new DatasetReader("TCATBALF", null, TranReptDatasets.ksdsFormat(TranReptDatasets.codePage(codePage)),
                 CategoryBalanceSort.IN_LRECL, resolver);
     }
 
