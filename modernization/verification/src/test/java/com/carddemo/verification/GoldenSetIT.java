@@ -13,6 +13,11 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.ResultSet;
+import java.sql.Statement;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -21,6 +26,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.UnaryOperator;
 import java.util.stream.Collectors;
 import org.flywaydb.core.Flyway;
@@ -66,22 +72,57 @@ class GoldenSetIT {
      * the input data and the domain services the Java job calls (started from their jars for the run).
      */
     record GoldenJob(String name, String job, List<Path> sources, List<Ksds> ksds, List<String> outputs,
-                     List<String> javaArgs, Map<String, UnaryOperator<String>> edits, DataStep prepare,
-                     List<String> services) {
+                     List<String> javaArgs, Map<String, UnaryOperator<String>> edits, List<SeqInput> inputs,
+                     Set<String> updated, int returnCode, DataStep prepare, List<String> services, boolean staged) {
 
         GoldenJob(String job, List<Path> sources, List<Ksds> ksds, List<String> outputs, List<String> javaArgs) {
-            this(job, job, sources, ksds, outputs, javaArgs, Map.of(), null, List.of());
+            this(job, job, sources, ksds, outputs, javaArgs, Map.of(), List.of(), Set.of(), 0, null, List.of(), false);
+        }
+
+        /**
+         * A job that also reads sequential input DDs, writes or updates the KSDS named in {@code updated} (OPEN
+         * OUTPUT / I-O), and ends with {@code returnCode} on the sample data.
+         */
+        GoldenJob(String job, List<Path> sources, List<Ksds> ksds, List<String> outputs, List<String> javaArgs,
+                  List<SeqInput> inputs, Set<String> updated, int returnCode) {
+            this(job, job, sources, ksds, outputs, javaArgs, Map.of(), inputs, updated, returnCode, null, List.of(),
+                    false);
+        }
+
+        /**
+         * The job posts through these domain services (started from their jars for the run, architecture.md §5 C2):
+         * its inputs are staged by data-loader, its KSDS are the services' tables, unloaded after the run with
+         * {@code --unload-outputs}.
+         */
+        GoldenJob withServices(String... names) {
+            return new GoldenJob(name, job, sources, ksds, outputs, javaArgs, edits, inputs, updated, returnCode,
+                    prepare, List.of(names), true);
         }
 
         /** The same job on app/data/ASCII with each named file's lines edited (both sides read the edited copy). */
         GoldenJob variant(String suffix, Map<String, UnaryOperator<String>> lineEdits) {
-            return new GoldenJob(job + "-" + suffix, job, sources, ksds, outputs, javaArgs, lineEdits, prepare,
-                    services);
+            return new GoldenJob(job + "-" + suffix, job, sources, ksds, outputs, javaArgs, lineEdits, inputs,
+                    updated, returnCode, prepare, services, staged);
         }
 
+        /** Its input data built by {@code step}; the Java job also calls {@code domainServices} (KSDS still bound). */
         GoldenJob withData(DataStep step, List<String> domainServices) {
-            return new GoldenJob(name, job, sources, ksds, outputs, javaArgs, edits, step, domainServices);
+            return new GoldenJob(name, job, sources, ksds, outputs, javaArgs, edits, inputs, updated, returnCode, step,
+                    domainServices, staged);
         }
+
+        /** {@link #variant} ending with another return code. */
+        GoldenJob variant(String suffix, Map<String, UnaryOperator<String>> lineEdits, int rc) {
+            return new GoldenJob(job + "-" + suffix, job, sources, ksds, outputs, javaArgs, lineEdits, inputs,
+                    updated, rc, prepare, services, staged);
+        }
+    }
+
+    /**
+     * A sequential input DD (RECFM=F): its app/data/ASCII line-sequential source, each line padded to LRECL. Both
+     * sides read the same fixed-length copy.
+     */
+    record SeqInput(String dd, String asciiFile, int lrecl) {
     }
 
     static final List<Ksds> STATE = List.of(
@@ -108,6 +149,54 @@ class GoldenSetIT {
             return debit == null ? record : record.substring(0, 90) + debit + record.substring(102);
         }
     }));
+
+    /**
+     * POSTTRAN STEP15 (CBTRN02C): DALYTRAN in, XREFFILE read, ACCTFILE and TCATBALF updated (OPEN I-O), TRANFILE
+     * written (OPEN OUTPUT), DALYREJS out. FUNCTION CURRENT-DATE is fixed on both sides (COB_CURRENT_DATE). The Java
+     * job reads DALYTRAN from batch.dalytran_input and posts through account-service and transaction-service; their
+     * tables are unloaded after the run and compared with GnuCOBOL's KSDS.
+     */
+    static final GoldenJob POSTTRAN = new GoldenJob("POSTTRAN",
+            List.of(GnuCobol.REPO.resolve("app/cbl/CBTRN02C.cbl"), GnuCobol.SHIMS.resolve("CEE3ABD.c")),
+            List.of(new Ksds("XREFFILE", "CARDXREF", "cardxref.txt", 50, 0, 16),
+                    new Ksds("ACCTFILE", "ACCTDATA", "acctdata.txt", 300, 0, 11),
+                    new Ksds("TCATBALF", "TCATBALF", "tcatbal.txt", 50, 0, 17),
+                    new Ksds("TRANFILE", "TRANSACT", null, 350, 0, 16)),
+            List.of("DALYREJS"), List.of("--param=CURRENT-DATE=2022-07-18T00:00:00"),
+            List.of(new SeqInput("DALYTRAN", "dailytran.txt", 350)), Set.of("ACCTFILE", "TCATBALF", "TRANFILE"), 4)
+            .withServices("account", "transaction");
+
+    /**
+     * Every CBTRN02C reject path on edited samples: the first DALYTRAN record has an unknown card (100), the first
+     * XREF record points at no account (101 for each DALYTRAN on that card), record 2 is dated after its account's
+     * expiration (103), record 3 posts first to a new TCATBALF key (created before any is read), record 4 is over
+     * the limit only (102), record 5 is over the limit and expired (103 overwrites 102).
+     */
+    static final Map<String, UnaryOperator<String>> REJECT_PATHS = Map.of(
+            "dailytran.txt", byKey(0, 16, Map.of(
+                    "0000000000683580", r -> splice(r, 262, "9999999999999999"),
+                    "0000000001774260", r -> splice(r, 278, "2099-01-01"),
+                    "0000000006292564", r -> splice(r, 18, "9999"),
+                    "0000000009101861", r -> splice(r, 132, "9999999999I"),
+                    "0000000010142252", r -> splice(splice(r, 132, "9999999999I"), 278, "2099-01-01"))),
+            "cardxref.txt", byKey(0, 16, Map.of("0500024453765740", r -> splice(r, 25, "99999999999"))));
+
+    static final GoldenJob POSTTRAN_REJECTS = POSTTRAN.variant("REJECTS", REJECT_PATHS);
+
+    /**
+     * High-order truncation (no ON SIZE ERROR): every ACCT-CURR-BAL is S9(10)V99 +9999999999.99 and every
+     * TRAN-CAT-BAL S9(9)V99 +999999999.99, so each credit posted to them wraps.
+     */
+    static final GoldenJob POSTTRAN_OVERFLOW = POSTTRAN.variant("OVERFLOW", Map.of(
+            "acctdata.txt", r -> splice(r, 12, "99999999999I"),
+            "tcatbal.txt", r -> splice(r, 17, "9999999999I")));
+
+    /** CBTRN01C (no JCL member): DALYTRAN in, CUSTFILE/XREFFILE/CARDFILE/ACCTFILE/TRANFILE opened INPUT. */
+    static final List<Ksds> CBTRN01C_KSDS = List.of(new Ksds("CUSTFILE", "CUSTDATA", "custdata.txt", 500, 0, 9),
+            new Ksds("XREFFILE", "CARDXREF", "cardxref.txt", 50, 0, 16),
+            new Ksds("CARDFILE", "CARDDATA", "carddata.txt", 150, 0, 16),
+            new Ksds("ACCTFILE", "ACCTDATA", "acctdata.txt", 300, 0, 11),
+            new Ksds("TRANFILE", "TRANSACT", null, 350, 0, 16));
 
     /**
      * INTCALC (CBACT04C) after POSTTRAN, as the ticket's acceptance and the goldenChain order it (POSTTRAN, TRANBKP,
@@ -194,6 +283,103 @@ class GoldenSetIT {
     }
 
     @Test
+    void posttranMatchesCbtrn02cUnderGnuCobol() throws Exception {
+        String report = goldenSet(POSTTRAN);
+
+        assertThat(report).contains("g-harness OK: 4 datasets").doesNotContain("MISMATCH");
+    }
+
+    @Test
+    void posttranRejectPathsMatchCbtrn02c() throws Exception {
+        String report = goldenSet(POSTTRAN_REJECTS);
+
+        assertThat(report).contains("g-harness OK: 4 datasets").doesNotContain("MISMATCH");
+        byte[] rejects = Files.readAllBytes(TARGET.resolve("POSTTRAN-REJECTS/reference/DALYREJS"));
+        Set<String> codes = new java.util.TreeSet<>();
+        for (int i = 0; i < rejects.length; i += 430) {
+            codes.add(new String(rejects, i + 350, 4, StandardCharsets.ISO_8859_1));
+        }
+        assertThat(codes).as("every CBTRN02C reject reason is exercised").containsExactly("0100", "0101", "0102",
+                "0103");
+    }
+
+    @Test
+    void posttranHighOrderTruncationMatchesCbtrn02c() throws Exception {
+        String report = goldenSet(POSTTRAN_OVERFLOW);
+
+        assertThat(report).contains("g-harness OK: 4 datasets").doesNotContain("MISMATCH");
+    }
+
+    @Test
+    void posttranRestartAndReplayPostNothingTwice() throws Exception {
+        String report = goldenSet(POSTTRAN.variant("RESTART", REJECT_PATHS), true);
+
+        assertThat(report).contains("g-harness OK: 4 datasets").doesNotContain("MISMATCH");
+    }
+
+    @Test
+    void cbtrn01cSysoutMatchesUnderGnuCobol() throws Exception {
+        assertThat(cbtrn01c("CBTRN01C", Map.of())).anyMatch(l -> l.equals("SUCCESSFUL READ OF ACCOUNT FILE"));
+    }
+
+    @Test
+    void cbtrn01cRejectPathsSysoutMatchesUnderGnuCobol() throws Exception {
+        assertThat(cbtrn01c("CBTRN01C-REJECTS", REJECT_PATHS))
+                .anyMatch(l -> l.startsWith("CARD NUMBER 9999999999999999 COULD NOT BE VERIFIED"))
+                .anyMatch(l -> l.equals("ACCOUNT 99999999999 NOT FOUND"))
+                .anyMatch(l -> l.equals("INVALID ACCOUNT NUMBER FOUND"));
+    }
+
+    /** CBTRN01C writes only SYSOUT: GnuCOBOL's DISPLAY lines and the Java job's SYSOUT DD must be identical. */
+    private static List<String> cbtrn01c(String name, Map<String, UnaryOperator<String>> edits) throws Exception {
+        Path root = TARGET.resolve(name);
+        deleteTree(root);
+        Path data = edits.isEmpty() ? DATA : editedData(root.resolve("app"), edits, null);
+        Path work = Files.createDirectories(root.resolve("work"));
+        Path dalytran = fixedLength(data.resolve("ASCII/dailytran.txt"), work.resolve("DALYTRAN.fb"), 350);
+        Path exe = GnuCobol.compile(work, "CBTRN01C", List.of(GnuCobol.REPO.resolve("app/cbl/CBTRN01C.cbl"),
+                GnuCobol.SHIMS.resolve("CEE3ABD.c")));
+        Map<String, Path> dds = new LinkedHashMap<>(Map.of("DALYTRAN", dalytran));
+        for (Ksds k : CBTRN01C_KSDS) {
+            Path source = k.asciiFile() == null ? Files.createFile(work.resolve(k.name() + ".empty"))
+                    : data.resolve("ASCII").resolve(k.asciiFile());
+            Path ksds = work.resolve(k.name() + ".ksds");
+            GnuCobol.loadKsds(work, k.name(), source, ksds, k.lrecl(), k.keyOffset(), k.keyLength());
+            dds.put(k.dd(), ksds);
+        }
+        GnuCobol.Run cobol = GnuCobol.run(exe, dds, null);
+        Files.writeString(root.resolve("reference.sysout"), cobol.output(), StandardCharsets.ISO_8859_1);
+        assertThat(cobol.exitCode()).as("GnuCOBOL CBTRN01C RC:\n" + tail(cobol.output())).isZero();
+
+        dataLoader("--source=ASCII", "--replace", "--data-dir=" + data);
+        Path input = root.resolve("java-input");
+        dataLoader("--source=ASCII", "--data-dir=" + data, "--unload=" + input);
+        Path sysout = root.resolve("java.sysout");
+        List<String> batch = new ArrayList<>(List.of(JAVA, "-jar", jar("batch-service").toString(),
+                "--job=CBTRN01C", "--param=GOLDEN=" + name, "--dd=DALYTRAN=" + dalytran, "--dd=SYSOUT=" + sysout));
+        for (Ksds k : CBTRN01C_KSDS) {
+            if (k.asciiFile() != null) {
+                batch.add("--dd=" + k.dd() + "=" + input.resolve("ASCII").resolve(asciiName(k)));
+            } else {
+                Path empty = Files.write(root.resolve(k.name() + ".empty"), new byte[0]);
+                batch.add("--dd=" + k.dd() + "=" + empty);
+            }
+        }
+        GnuCobol.Run javaRun = GnuCobol.exec(batch, Map.of(
+                "SPRING_DATASOURCE_URL", ENV.get("CARDDEMO_DB_URL"),
+                "SPRING_DATASOURCE_USERNAME", CarddemoPostgres.username("batch"),
+                "SPRING_DATASOURCE_PASSWORD", CarddemoPostgres.password("batch"),
+                "CARDDEMO_BATCH_DATASETS_ROOT", work.resolve("datasets").toString()), null, work);
+        Files.writeString(root.resolve("java.log"), javaRun.output(), StandardCharsets.UTF_8);
+        assertThat(javaRun.exitCode()).as("Java CBTRN01C RC:\n" + tail(javaRun.output())).isZero();
+
+        List<String> expected = cobol.output().lines().toList();
+        assertThat(Files.readAllLines(sysout, StandardCharsets.ISO_8859_1)).as("CBTRN01C SYSOUT")
+                .containsExactlyElementsOf(expected);
+        return expected;
+    }
+
+    @Test
     void intcalcMatchesCbact04cAfterPosttran() throws Exception {
         String report = goldenSet(INTCALC);
 
@@ -230,11 +416,23 @@ class GoldenSetIT {
 
     /** Runs both sides and the comparison; returns the report and fails the test on any unexplained difference. */
     static String goldenSet(GoldenJob job) throws Exception {
+        return goldenSet(job, false);
+    }
+
+    /**
+     * {@code restart}: account-service is primed to refuse the first valid TRAN-ID (a conflicting posting row), so the
+     * Java job abends after transaction-service posted it; the row is removed, the job restarted with the same
+     * parameters, then run again as a new instance on the same staged DALYTRAN. The services' tables must still equal
+     * GnuCOBOL's single run, with one posting per TRAN-ID.
+     */
+    static String goldenSet(GoldenJob job, boolean restart) throws Exception {
         Path spec = GOLDEN.resolve(job.job() + ".tsv");
         List<String> specFiles = Files.readAllLines(spec).stream().filter(l -> !l.isBlank() && !l.startsWith("#"))
                 .map(l -> l.split("\t")[1]).toList();
+        // a KSDS the program only reads is proven unchanged below; one it writes or updates must be compared
         assertThat(specFiles).as("every output DD and KSDS of " + job.job() + " is compared").containsAll(job.outputs())
-                .containsAll(job.ksds().stream().map(k -> "ASCII/" + asciiName(k)).toList());
+                .containsAll(job.ksds().stream().filter(k -> job.updated().isEmpty() || job.updated().contains(k.dd()))
+                        .map(k -> "ASCII/" + asciiName(k)).toList());
         Path root = TARGET.resolve(job.name());
         deleteTree(root);
         Path data = job.edits().isEmpty() && job.prepare() == null ? DATA
@@ -246,6 +444,12 @@ class GoldenSetIT {
         // GnuCOBOL reference: KSDS loaded from app/data/ASCII, program run, KSDS state unloaded
         Path exe = GnuCobol.compile(work, job.job(), job.sources());
         Map<String, Path> dds = new LinkedHashMap<>();
+        Map<String, Path> sequential = new LinkedHashMap<>();
+        for (SeqInput in : job.inputs()) {
+            sequential.put(in.dd(), fixedLength(data.resolve("ASCII").resolve(in.asciiFile()),
+                    work.resolve(in.dd() + ".fb"), in.lrecl()));
+        }
+        dds.putAll(sequential);
         for (Ksds k : job.ksds()) {
             Path source = k.asciiFile() == null ? Files.createFile(work.resolve(k.name() + ".empty"))
                     : data.resolve("ASCII").resolve(k.asciiFile());
@@ -257,7 +461,8 @@ class GoldenSetIT {
         job.outputs().forEach(dd -> dds.put(dd, reference.resolve(dd)));
         GnuCobol.Run cobol = GnuCobol.run(exe, dds, null);
         Files.writeString(root.resolve("reference.sysout"), cobol.output(), StandardCharsets.ISO_8859_1);
-        assertThat(cobol.exitCode()).as("GnuCOBOL " + job.job() + " RC:\n" + tail(cobol.output())).isZero();
+        assertThat(cobol.exitCode()).as("GnuCOBOL " + job.job() + " RC:\n" + tail(cobol.output()))
+                .isEqualTo(job.returnCode());
         for (Ksds k : job.ksds()) {
             GnuCobol.unloadKsds(work, k.name(), dds.get(k.dd()), reference.resolve("ASCII").resolve(asciiName(k)),
                     k.lrecl(), k.keyOffset(), k.keyLength(), k.altOffset(), k.altLength());
@@ -275,15 +480,30 @@ class GoldenSetIT {
         dataLoader("--source=ASCII", "--data-dir=" + data, "--unload=" + input);
         List<String> batch = new ArrayList<>(List.of(JAVA, "-jar", jar("batch-service").toString(),
                 "--job=" + job.job(), "--param=GOLDEN=" + job.name()));
-        for (Ksds k : job.ksds()) {
-            if (k.asciiFile() != null) {
+        // a KSDS the program writes or updates is bound as a copy of its unload; the job's file is its state after
+        Path updated = Files.createDirectories(root.resolve("java-ksds"));
+        boolean services = job.staged();
+        for (Ksds k : services ? List.<Ksds>of() : job.ksds()) {
+            if (job.updated().contains(k.dd())) {
+                Path file = updated.resolve(asciiName(k));
+                if (k.asciiFile() != null) {
+                    Files.copy(input.resolve("ASCII").resolve(k.asciiFile()), file);
+                }
+                batch.add("--dd=" + k.dd() + "=" + file);
+            } else if (k.asciiFile() != null) {
                 batch.add("--dd=" + k.dd() + "=" + input.resolve("ASCII").resolve(k.asciiFile()));
             }
         }
+        if (!services) {
+            sequential.forEach((dd, file) -> batch.add("--dd=" + dd + "=" + file));
+        }
         // input DDs are opened INPUT by the COBOL program: the Java job must leave them unchanged
         Map<Path, byte[]> inputs = new java.util.LinkedHashMap<>();
-        for (Ksds k : job.ksds()) {
-            if (k.asciiFile() != null) {
+        for (Path file : sequential.values()) {
+            inputs.put(file, Files.readAllBytes(file));
+        }
+        for (Ksds k : services ? List.<Ksds>of() : job.ksds()) {
+            if (k.asciiFile() != null && !job.updated().contains(k.dd())) {
                 Path file = input.resolve("ASCII").resolve(k.asciiFile());
                 inputs.put(file, Files.readAllBytes(file));
             }
@@ -295,16 +515,38 @@ class GoldenSetIT {
                 "SPRING_DATASOURCE_USERNAME", CarddemoPostgres.username("batch"),
                 "SPRING_DATASOURCE_PASSWORD", CarddemoPostgres.password("batch"),
                 "CARDDEMO_BATCH_DATASETS_ROOT", work.resolve("datasets").toString()));
-        List<Process> services = new ArrayList<>();
+        List<Process> started = new ArrayList<>();
         GnuCobol.Run javaRun;
         try {
             for (String service : job.services()) {
-                String url = startService(service, root.resolve(service + "-service.log"), services);
+                String url = startService(service, root.resolve(service + "-service.log"), started);
                 batchEnv.put("CARDDEMO_BATCH_" + service.toUpperCase(Locale.ROOT) + "_SERVICE_URL", url);
             }
+            if (restart) {
+                String first = firstPosted(sequential.get("DALYTRAN"), reference.resolve("DALYREJS"));
+                execute("account", "INSERT INTO account.account_postings (tran_id, acct_id, amt, curr_bal_before,"
+                        + " curr_bal_after, curr_cyc_credit_after, curr_cyc_debit_after) VALUES ('" + first
+                        + "', 0, 0.01, 0, 0, 0, 0)");
+                GnuCobol.Run failed = GnuCobol.exec(batch, batchEnv, null, work);
+                Files.writeString(root.resolve("java-abend.log"), failed.output(), StandardCharsets.UTF_8);
+                assertThat(failed.exitCode()).as("Java " + job.job() + " with account posting " + first
+                        + " refused:\n" + tail(failed.output())).isNotIn(0, job.returnCode());
+                assertThat(count("transaction", "select count(*) from transaction.posting_outbox where tran_id = '"
+                        + first + "'")).as("transaction-service posted " + first + " before the abend").isOne();
+                execute("account", "DELETE FROM account.account_postings WHERE tran_id = '" + first + "'");
+            }
             javaRun = GnuCobol.exec(batch, batchEnv, null, work);
+            if (restart) {
+                Files.writeString(root.resolve("java-restart.log"), javaRun.output(), StandardCharsets.UTF_8);
+                assertThat(javaRun.exitCode()).as("Java " + job.job() + " restart RC:\n" + tail(javaRun.output()))
+                        .isEqualTo(job.returnCode());
+                List<String> replay = new ArrayList<>(batch);
+                replay.replaceAll(a -> a.equals("--param=GOLDEN=" + job.name())
+                        ? "--param=GOLDEN=" + job.name() + "-REPLAY" : a);
+                javaRun = GnuCobol.exec(replay, batchEnv, null, work);
+            }
         } finally {
-            for (Process p : services) {
+            for (Process p : started) {
                 p.destroy();
                 if (!p.waitFor(30, java.util.concurrent.TimeUnit.SECONDS)) {
                     p.destroyForcibly();
@@ -312,13 +554,27 @@ class GoldenSetIT {
             }
         }
         Files.writeString(root.resolve("java.log"), javaRun.output(), StandardCharsets.UTF_8);
-        assertThat(javaRun.exitCode()).as("Java " + job.job() + " RC:\n" + tail(javaRun.output())).isZero();
+        assertThat(javaRun.exitCode()).as("Java " + job.job() + " RC:\n" + tail(javaRun.output()))
+                .isEqualTo(job.returnCode());
         for (Map.Entry<Path, byte[]> in : inputs.entrySet()) {
             assertThat(in.getKey()).as("Java " + job.job() + " changed its input " + in.getKey().getFileName())
                     .isRegularFile().hasBinaryContent(in.getValue());
         }
         dataLoader(8, "--source=ASCII", "--data-dir=" + data, "--unload=" + javaOut);
         dataLoader("--source=ASCII", "--data-dir=" + data, "--unload=" + javaOut, "--unload-outputs");
+        if (services) {
+            long posted = count("transaction", "select count(*) from transaction.posting_outbox");
+            assertThat(count("transaction", "select count(*) from transaction.transactions")).as("one TRANSACT per post")
+                    .isEqualTo(posted);
+            assertThat(count("account", "select count(*) from account.account_postings"))
+                    .as("one account delta per TRAN-ID").isEqualTo(posted);
+        }
+        for (Ksds k : services ? List.<Ksds>of() : job.ksds()) {
+            if (job.updated().contains(k.dd())) {
+                Files.copy(updated.resolve(asciiName(k)), javaOut.resolve("ASCII").resolve(asciiName(k)),
+                        StandardCopyOption.REPLACE_EXISTING);
+            }
+        }
 
         GnuCobol.Run check = GnuCobol.exec(List.of(JAVA, "-jar", jar("data-loader").toString(),
                 "--golden=" + spec, "--reference=" + reference, "--actual=" + javaOut),
@@ -359,6 +615,102 @@ class GoldenSetIT {
             Files.write(file, lines, StandardCharsets.ISO_8859_1);
         }
         return data;
+    }
+
+    /** A line-sequential file as RECFM=F: each line (terminator dropped) padded with spaces to LRECL. */
+    static Path fixedLength(Path lineSequential, Path target, int lrecl) throws IOException {
+        StringBuilder records = new StringBuilder();
+        for (String line : Files.readAllLines(lineSequential, StandardCharsets.ISO_8859_1)) {
+            String record = line.endsWith("\r") ? line.substring(0, line.length() - 1) : line;
+            assertThat(record.length()).as(lineSequential + " line longer than LRECL " + lrecl)
+                    .isLessThanOrEqualTo(lrecl);
+            records.append(record).append(" ".repeat(lrecl - record.length()));
+        }
+        Files.writeString(target, records, StandardCharsets.ISO_8859_1);
+        return target;
+    }
+
+    /** Edits the records whose key (at {@code offset}, {@code length}) is listed. */
+    private static UnaryOperator<String> byKey(int offset, int length, Map<String, UnaryOperator<String>> edits) {
+        return record -> record.length() < offset + length ? record
+                : edits.getOrDefault(record.substring(offset, offset + length), UnaryOperator.identity()).apply(record);
+    }
+
+    /** {@code record} with {@code value} at {@code offset}, padded with spaces to reach it. */
+    private static String splice(String record, int offset, String value) {
+        String padded = record.length() < offset + value.length()
+                ? record + " ".repeat(offset + value.length() - record.length()) : record;
+        return padded.substring(0, offset) + value + padded.substring(offset + value.length());
+    }
+
+    private static void execute(String service, String sql) throws Exception {
+        try (Connection c = DriverManager.getConnection(ENV.get("CARDDEMO_DB_URL"), CarddemoPostgres.username(service),
+                CarddemoPostgres.password(service)); Statement st = c.createStatement()) {
+            st.execute(sql);
+        }
+    }
+
+    private static long count(String service, String sql) throws Exception {
+        try (Connection c = DriverManager.getConnection(ENV.get("CARDDEMO_DB_URL"), CarddemoPostgres.username(service),
+                CarddemoPostgres.password(service)); Statement st = c.createStatement();
+             ResultSet rs = st.executeQuery(sql)) {
+            rs.next();
+            return rs.getLong(1);
+        }
+    }
+
+    /** TRAN-ID of the first DALYTRAN record GnuCOBOL did not write to DALYREJS (CBTRN02C posted it). */
+    private static String firstPosted(Path dalytran, Path dalyrejs) throws IOException {
+        byte[] in = Files.readAllBytes(dalytran);
+        byte[] rejs = Files.readAllBytes(dalyrejs);
+        Set<String> rejected = new java.util.HashSet<>();
+        for (int i = 0; i + 430 <= rejs.length; i += 430) {
+            rejected.add(new String(rejs, i, 16, StandardCharsets.ISO_8859_1));
+        }
+        for (int i = 0; i + 350 <= in.length; i += 350) {
+            String id = new String(in, i, 16, StandardCharsets.ISO_8859_1);
+            if (!rejected.contains(id)) {
+                assertThat(id).matches("[0-9A-Za-z]{16}");
+                return id;
+            }
+        }
+        throw new AssertionError("every DALYTRAN record was rejected");
+    }
+
+    private static int freePort() throws IOException {
+        try (ServerSocket socket = new ServerSocket(0)) {
+            return socket.getLocalPort();
+        }
+    }
+
+    /** Starts {@code <service>-service.jar} on a free port with its own DB role; returns its base URL once healthy. */
+    private static String startService(String service, Path log, List<Process> started) throws Exception {
+        int port = freePort();
+        ProcessBuilder builder = new ProcessBuilder(JAVA, "-jar", jar(service + "-service").toString(),
+                "--server.port=" + port);
+        builder.environment().put("SPRING_DATASOURCE_URL", ENV.get("CARDDEMO_DB_URL"));
+        builder.environment().put("SPRING_DATASOURCE_USERNAME", CarddemoPostgres.username(service));
+        builder.environment().put("SPRING_DATASOURCE_PASSWORD", CarddemoPostgres.password(service));
+        builder.redirectErrorStream(true).redirectOutput(log.toFile());
+        Process process = builder.start();
+        started.add(process);
+        String url = "http://localhost:" + port;
+        HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(2)).build();
+        long deadline = System.nanoTime() + Duration.ofSeconds(120).toNanos();
+        while (System.nanoTime() < deadline) {
+            assertThat(process.isAlive()).as(service + "-service exited:\n" + tail(Files.readString(log))).isTrue();
+            try {
+                HttpResponse<String> health = http.send(HttpRequest.newBuilder(URI.create(url + "/actuator/health"))
+                        .timeout(Duration.ofSeconds(2)).build(), HttpResponse.BodyHandlers.ofString());
+                if (health.statusCode() == 200) {
+                    return url;
+                }
+            } catch (IOException e) {
+                // not listening yet
+            }
+            Thread.sleep(500);
+        }
+        throw new AssertionError(service + "-service not healthy after 120 s:\n" + tail(Files.readString(log)));
     }
 
     /**
@@ -414,39 +766,6 @@ class GoldenSetIT {
                     .map(line -> framed.getOrDefault(line, line)).toList();
             Files.write(unloaded, lines, StandardCharsets.ISO_8859_1);
         }
-    }
-
-    /** Starts {@code <service>-service.jar} on a free port with its own DB role; returns its base URL once healthy. */
-    private static String startService(String service, Path log, List<Process> started) throws Exception {
-        int port;
-        try (ServerSocket socket = new ServerSocket(0)) {
-            port = socket.getLocalPort();
-        }
-        ProcessBuilder builder = new ProcessBuilder(JAVA, "-jar", jar(service + "-service").toString(),
-                "--server.port=" + port);
-        builder.environment().put("SPRING_DATASOURCE_URL", ENV.get("CARDDEMO_DB_URL"));
-        builder.environment().put("SPRING_DATASOURCE_USERNAME", CarddemoPostgres.username(service));
-        builder.environment().put("SPRING_DATASOURCE_PASSWORD", CarddemoPostgres.password(service));
-        builder.redirectErrorStream(true).redirectOutput(log.toFile());
-        Process process = builder.start();
-        started.add(process);
-        String url = "http://localhost:" + port;
-        HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(2)).build();
-        long deadline = System.nanoTime() + Duration.ofSeconds(120).toNanos();
-        while (System.nanoTime() < deadline) {
-            assertThat(process.isAlive()).as(service + "-service exited:\n" + tail(Files.readString(log))).isTrue();
-            try {
-                HttpResponse<String> health = http.send(HttpRequest.newBuilder(URI.create(url + "/actuator/health"))
-                        .timeout(Duration.ofSeconds(2)).build(), HttpResponse.BodyHandlers.ofString());
-                if (health.statusCode() == 200) {
-                    return url;
-                }
-            } catch (IOException e) {
-                // not listening yet
-            }
-            Thread.sleep(500);
-        }
-        throw new AssertionError(service + "-service not healthy after 120 s:\n" + tail(Files.readString(log)));
     }
 
     private static String asciiName(Ksds k) {
