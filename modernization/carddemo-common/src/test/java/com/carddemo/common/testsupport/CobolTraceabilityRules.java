@@ -92,7 +92,7 @@ public final class CobolTraceabilityRules {
                 .because("ADR-0009: processor logic defined as a bean method still names its paragraph");
     }
 
-    /** Method-level {@code @CobolSource} with a paragraph; only a JCL member (which has none) may omit it. */
+    /** Method-level {@code @CobolSource} with a paragraph; only a JCL member or Assembler module (no paragraphs) may omit it. */
     private static ArchCondition<JavaMethod> nameTheirParagraph() {
         return new ArchCondition<>("have a method-level @CobolSource naming a paragraph") {
             @Override
@@ -103,7 +103,8 @@ public final class CobolTraceabilityRules {
                 }
                 CobolInventory inventory = CobolInventory.load();
                 for (CobolSource source : sources) {
-                    if (source.paragraph().isEmpty() && !inventory.isJob(source.program())) {
+                    if (source.paragraph().isEmpty() && !inventory.isJob(source.program())
+                            && !inventory.isAssembler(source.program())) {
                         events.add(SimpleConditionEvent.violated(method, method.getFullName() + ": @CobolSource("
                                 + source.program() + ") needs a paragraph"));
                     }
@@ -151,10 +152,11 @@ public final class CobolTraceabilityRules {
                     events.add(SimpleConditionEvent.violated(owner,
                             where + ": paragraph " + program + " " + paragraph + " is not in the inventory"));
                 }
-            } else if (inventory.isJob(program)) {
+            } else if (inventory.isJob(program) || inventory.isAssembler(program)) {
                 if (!paragraph.isEmpty()) {
-                    events.add(SimpleConditionEvent.violated(owner,
-                            where + ": JCL member " + program + " has no paragraphs (" + paragraph + ")"));
+                    events.add(SimpleConditionEvent.violated(owner, where + ": "
+                            + (inventory.isJob(program) ? "JCL member " : "Assembler module ") + program
+                            + " has no paragraphs (" + paragraph + ")"));
                 }
             } else {
                 events.add(SimpleConditionEvent.violated(owner,

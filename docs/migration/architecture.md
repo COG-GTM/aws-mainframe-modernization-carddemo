@@ -156,7 +156,7 @@ Extra tables (not VSAM): `account.account_postings` (posting ledger, unique `tra
 | COTRN02C | online | transaction-service | `POST /api/v1/transactions` (card/account via account-service) + screen COTRN02 |
 | COBIL00C | online | transaction-service | `POST /api/v1/bill-payments/lookup`, `POST /api/v1/bill-payments` + screen COBIL00 |
 | CORPT00C | online | batch-service | `POST /api/v1/reports/transactions` (launches TRANREPT only) + screen CORPT00 |
-| CSUTLDTC | subprogram | carddemo-common | `CsutldtcDateValidator`, one implementation for every caller (L34) |
+| CSUTLDTC | subprogram | carddemo-common | `Csutldtc.validate` (`com.carddemo.common.cobol.date`), one implementation for every caller (L34) |
 | CBTRN02C | batch | batch-service | Job `POSTTRAN` |
 | CBACT04C | batch | batch-service | Job `INTCALC` |
 | CBTRN03C | batch | batch-service | Job `TRANREPT` |

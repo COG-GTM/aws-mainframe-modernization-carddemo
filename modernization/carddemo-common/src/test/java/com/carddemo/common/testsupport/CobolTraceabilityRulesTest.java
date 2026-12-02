@@ -80,4 +80,20 @@ class CobolTraceabilityRulesTest {
         assertThatThrownBy(() -> CobolTraceabilityRules.cobolNamesExistInInventory().check(of(Fixtures.UnknownRecord.class)))
                 .hasMessageContaining("@CobolRecord CVACT01Y / NOT-A-RECORD is not in the inventory");
     }
+
+    @Test
+    void assemblerModuleIsAKnownName() {
+        assertThatCode(() -> CobolTraceabilityRules.rules().forEach(r -> r.check(of(Fixtures.AssemblerModule.class))))
+                .doesNotThrowAnyException();
+        assertThatCode(() -> CobolTraceabilityRules.publicMethodsAreTraced(List.of("java.util.function.Function"))
+                .check(of(Fixtures.AssemblerModule.class)))
+                .doesNotThrowAnyException();
+    }
+
+    @Test
+    void assemblerModuleHasNoParagraphs() {
+        assertThatThrownBy(() -> CobolTraceabilityRules.cobolNamesExistInInventory()
+                .check(of(Fixtures.AssemblerParagraph.class)))
+                .hasMessageContaining("Assembler module COBDATFT has no paragraphs (VALIDIN1)");
+    }
 }

@@ -7,13 +7,14 @@ import java.util.Set;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
-/** Program, paragraph, JCL and copybook names from {@code docs/migration/inventory.json} (s1.1). */
+/** Program, paragraph, JCL, Assembler and copybook names from {@code docs/migration/inventory.json} (s1.1). */
 public final class CobolInventory {
 
     private static CobolInventory instance;
 
     private final Map<String, Set<String>> paragraphsByProgram = new HashMap<>();
     private final Set<String> jobs = new HashSet<>();
+    private final Set<String> assembler = new HashSet<>();
     private final Map<String, Set<String>> recordsByCopybook = new HashMap<>();
 
     private CobolInventory(JsonNode root) {
@@ -23,6 +24,7 @@ public final class CobolInventory {
             paragraphsByProgram.put(program.get("name").asString(), paragraphs);
         }
         root.path("jobs").forEach(j -> jobs.add(j.get("name").asString()));
+        root.path("assembler").forEach(a -> assembler.add(a.get("name").asString()));
         for (JsonNode copybook : root.path("copybooks")) {
             Set<String> records = new HashSet<>();
             copybook.path("records").forEach(r -> records.add(r.get("name").asString()));
@@ -45,6 +47,11 @@ public final class CobolInventory {
 
     public boolean isJob(String name) {
         return jobs.contains(name);
+    }
+
+    /** Assembler modules (e.g. COBDATFT); like JCL members they have no paragraphs. */
+    public boolean isAssembler(String name) {
+        return assembler.contains(name);
     }
 
     public boolean hasParagraph(String program, String paragraph) {
