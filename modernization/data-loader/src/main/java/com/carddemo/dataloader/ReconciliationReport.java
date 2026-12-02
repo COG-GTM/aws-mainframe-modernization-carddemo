@@ -5,6 +5,7 @@ import java.io.PrintStream;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Pattern;
 
 /** Prints the per-dataset reconciliation (the {@code g-load} evidence): counts, key sets and control totals. */
 @NoCobolSource(reason = "reconciliation report output")
@@ -49,6 +50,13 @@ public final class ReconciliationReport {
     }
 
     private static List<String> difference(java.util.Set<String> a, java.util.Set<String> b) {
-        return a.stream().filter(k -> !b.contains(k)).limit(10).toList();
+        return a.stream().filter(k -> !b.contains(k)).limit(10).map(ReconciliationReport::mask).toList();
+    }
+
+    private static final Pattern ACCOUNT_OR_CARD_NUMBER = Pattern.compile("(?<!\\d)\\d{7,15}(\\d{4})(?!\\d)");
+
+    /** Architecture section 7: logs mask 11-19 digit runs (card and account numbers), keeping the last 4 digits. */
+    static String mask(String text) {
+        return ACCOUNT_OR_CARD_NUMBER.matcher(text).replaceAll(m -> "*".repeat(m.group().length() - 4) + m.group(1));
     }
 }
