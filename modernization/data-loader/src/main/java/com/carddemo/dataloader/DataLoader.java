@@ -69,7 +69,7 @@ public final class DataLoader {
 
     static final String WORK_TABLE = "batch.work_dataset_record";
     static final String VIEW_FIELD = "EXPORT-REC-TYPE";
-    private static final java.util.regex.Pattern QUOTED = java.util.regex.Pattern.compile("'[^']*'");
+    private static final java.util.regex.Pattern QUOTED = java.util.regex.Pattern.compile("(?s)'.*'");
     static final String STAGING_TABLE = "batch.dalytran_input";
     /** The job instance the staged DALYTRAN rows belong to; POSTTRAN (s4.3) reads them by this name and key. */
     static final String STAGING_JOB_NAME = "POSTTRAN";

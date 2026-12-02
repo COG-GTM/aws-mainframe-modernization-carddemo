@@ -47,4 +47,11 @@ class DataLoaderCliTest {
                 "CUSTOMER-RECORD", "CUST-SSN", 391, "non-numeric unsigned zoned decimal '12345678X'", null));
         assertThat(message).contains("CUST-SSN at offset 391").doesNotContain("12345678");
     }
+
+    @Test
+    void decoderErrorsWithholdValuesContainingQuotes() {
+        String message = DataLoader.withholdValues(new com.carddemo.common.cobol.record.CobolDataException(
+                "CUSTOMER-RECORD", "CUST-SSN", 391, "non-numeric unsigned zoned decimal ''12345678'", null));
+        assertThat(message).contains("CUST-SSN at offset 391").doesNotContain("12345678");
+    }
 }
