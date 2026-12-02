@@ -220,7 +220,7 @@ Detail in [ADR-0005](../adr/0005-cics-to-rest-mapping.md), [ADR-0006](../adr/000
 | Cursor positioning (`MOVE -1 TO …L`) | `fieldErrors[0].field` → React focuses that input. |
 | `READ … UPDATE` + `REWRITE` | JPA `@Version`; the read (GET or lookup) returns `version`, PUT requires it; mismatch → 409 `CHANGED` with the COBOL text (L18). |
 | `WRITE` with `DUPREC`/`DUPKEY` | Unique constraint → 409 `DUPREC`. |
-| `STARTBR`/`READNEXT`/`READPREV`/`ENDBR` | Keyset pagination: `?startKey=&direction=FORWARD|BACKWARD&size=` with `COLLATE "C"` ordering (L11, L19); page size = BMS row count. |
+| `STARTBR`/`READNEXT`/`READPREV`/`ENDBR` | Keyset pagination: `startKey`, `direction` (FORWARD/BACKWARD) and `size` as query parameters, or in the POST body where the key is an account or card number (COCRDLIC), with `COLLATE "C"` ordering (L11, L19); page size = BMS row count. |
 | `RESP(WS-RESP-CD)` + `EVALUATE DFHRESP(…)` | One `CicsResp` enum → HTTP status through the error envelope (§9). |
 | `HANDLE ABEND` / `ABEND ABCODE` / `CEE3ABD` | Online: logged 500 `ABEND`. Batch: step `FAILED`, process exit code 16, never a skipped record (L21). |
 | `SYNCPOINT` / `SYNCPOINT ROLLBACK` | `@Transactional` boundary per request; rollback on any exception. |
@@ -333,8 +333,8 @@ requests with different date windows on the same day both run.
 | POSTTRAN | Job `POSTTRAN` (CBTRN02C) |
 | INTCALC | Job `INTCALC` (CBACT04C) |
 | COMBTRAN | Job `COMBTRAN` (SORT BKUP(0)+SYSTRAN → `TRANSACT.COMBINED(+1)`, then REPRO into TRANSACT through transaction-service bulk insert: existing keys are kept and reported as duplicates, nothing is deleted) |
-| TRANBKP | Job `TRANBKP` (unload TRANSACT in key order to `TRANSACT.BKUP(+1)`, then reset TRANSACT to empty through a transaction-service bulk reset, as STEP05/STEP10 delete and redefine the cluster; COMBTRAN later loads BKUP(0) + SYSTRAN into it) |
-| TRANREPT | Job `TRANREPT` (unload, SORT with date window, CBTRN03C) |
+| TRANBKP | Job `TRANBKP` (unload TRANSACT in key order to `TRANSACT.BKUP(+1)`, then reset TRANSACT to empty, as STEP05/STEP10 delete and redefine the cluster; COMBTRAN later loads BKUP(0) + SYSTRAN into it). Unload and reset are one transaction-service call in one database transaction that first takes `LOCK TABLE transaction.transactions IN SHARE ROW EXCLUSIVE MODE`, so a posting commits either before the unload (and is backed up) or after the reset, never in between |
+| TRANREPT | Job `TRANREPT` (unload TRANSACT to `TRANSACT.BKUP(+1)` as STEP05R does, so it becomes the BKUP(0) that COMBTRAN reads; SORT with date window; CBTRN03C). The CORPT00C launch runs the same job |
 | CREASTMT | Job `CREASTMT` (CBSTM03A/CBSTM03B; TRXFL work dataset) |
 | PRTCATBL | Job `PRTCATBL` (unload TCATBALF to `TCATBALF.BKUP(+1)`, SORT report) |
 | READACCT | Job `READACCT` (CBACT01C) |
