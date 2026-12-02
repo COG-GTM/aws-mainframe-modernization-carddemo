@@ -38,6 +38,7 @@ import org.springframework.batch.core.launch.JobOperator;
 import org.springframework.batch.core.repository.JobRepository;
 import org.springframework.batch.core.step.StepContribution;
 import org.springframework.batch.core.step.StepExecution;
+import org.springframework.batch.infrastructure.item.ExecutionContext;
 import org.springframework.batch.infrastructure.repeat.RepeatStatus;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
@@ -226,11 +227,24 @@ public class NightlyCycleJobConfiguration {
     record Cycle(Path datasetsRoot, SystemOfRecord tables, JobRepository repository, GdgCatalog catalog,
                  MonthlyCycleCalendar calendar) {
 
-        /** Why INTCALC and CREASTMT do not run this cycle, or null on the monthly cycle date. */
+        static final String MONTHLY_SKIP = "NIGHTLY.MONTHLY-SKIP";
+
+        /**
+         * Why INTCALC and CREASTMT do not run this cycle, or null on the monthly cycle date. Decided once per cycle and
+         * kept in its execution context, so a rerun under a changed calendar finishes what the cycle started.
+         */
         String notMonthly(StepExecution step) {
-            LocalDate date = LocalDate.parse(param(step, CYCLE_DATE));
-            return calendar.isCycleDate(date) ? null : CYCLE_DATE + " " + date + " is not the monthly cycle date "
-                    + calendar.cycleDate(java.time.YearMonth.from(date)) + " (" + calendar.rule() + ")";
+            JobExecution job = step.getJobExecution();
+            ExecutionContext context = job.getExecutionContext();
+            if (!context.containsKey(MONTHLY_SKIP)) {
+                LocalDate date = LocalDate.parse(param(step, CYCLE_DATE));
+                context.putString(MONTHLY_SKIP, calendar.isCycleDate(date) ? "" : CYCLE_DATE + " " + date
+                        + " is not the monthly cycle date " + calendar.cycleDate(java.time.YearMonth.from(date))
+                        + " (" + calendar.rule() + ")");
+                repository.updateExecutionContext(job);
+            }
+            String skip = context.getString(MONTHLY_SKIP);
+            return skip.isEmpty() ? null : skip;
         }
 
         Path dir(StepExecution step) {
