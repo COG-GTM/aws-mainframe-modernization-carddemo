@@ -12,6 +12,7 @@ import com.carddemo.batch.framework.ReturnCode;
 import com.carddemo.common.cobol.CodePage;
 import com.carddemo.common.traceability.CobolSource;
 import java.io.ByteArrayOutputStream;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.LocalDateTime;
@@ -147,6 +148,7 @@ public class PostTranJobConfiguration {
 
             log.info("START OF EXECUTION OF PROGRAM CBTRN02C");
             long staging = abendOnFailure("0000-DALYTRAN-OPEN", () -> stagingInstance(parameters));
+            Generation generation = abendOnFailure("0300-DALYREJS-OPEN", () -> openDalyrejs(step, dalyrejs));
             List<DalytranInput> rows = abendOnFailure("0000-DALYTRAN-OPEN",
                     () -> inputs.findAllByIdJobInstanceIdOrderByIdRecordSeqAsc(staging));
             Set<Integer> rejected = new HashSet<>(jdbc.queryForList(
@@ -173,7 +175,7 @@ public class PostTranJobConfiguration {
                 }
             }
             abendOnFailure("9300-DALYREJS-CLOSE", () -> {
-                writeDalyrejs(step, dalyrejs, staging, codePage);
+                writeDalyrejs(generation, dalyrejs, staging, codePage);
                 return null;
             });
             PostTranPosting.summary(processed, rejected.size()).forEach(log::info);
@@ -221,20 +223,34 @@ public class PostTranJobConfiguration {
                     validation.description())));
         }
 
+        /**
+         * DALYREJS is allocated (a {@code (+1)} generation) or checked (a path) before anything is posted, so a bad
+         * destination abends with nothing posted. A restart of the instance gets the same generation back.
+         */
+        @CobolSource(program = "CBTRN02C", paragraph = "0300-DALYREJS-OPEN")
+        private Generation openDalyrejs(StepExecution step, String reference) {
+            if (GdgCatalog.isRelativeReference(reference)) {
+                if (!reference.endsWith("(+1)")) {
+                    throw new IllegalStateException("DALYREJS must be a new generation (+1): " + reference);
+                }
+                return catalog.allocate(reference.substring(0, reference.indexOf('(')),
+                        step.getJobExecution().getJobInstanceId(), step.getStepName(), "DALYREJS");
+            }
+            if (Files.isDirectory(Path.of(reference))) {
+                throw new IllegalStateException("DALYREJS " + reference + " is a directory, not a data set");
+            }
+            return null;
+        }
+
         /** DALYREJS from every committed reject of the staging instance, in record order, replaced as a whole. */
         @CobolSource(program = "CBTRN02C", paragraph = "9300-DALYREJS-CLOSE")
-        private void writeDalyrejs(StepExecution step, String reference, long staging, CodePage codePage) {
+        private void writeDalyrejs(Generation generation, String reference, long staging, CodePage codePage) {
             List<byte[]> records = jdbc.query("select reject_tran_data, fail_reason, fail_reason_desc from "
                     + "batch.dalytran_rejects where job_instance_id = ? order by record_seq",
                     (rs, n) -> PostTranPosting.rejectRecord(rs.getBytes(1), rs.getInt(2), rs.getString(3), codePage),
                     staging);
             ByteArrayOutputStream data = new ByteArrayOutputStream();
-            if (GdgCatalog.isRelativeReference(reference)) {
-                if (!reference.endsWith("(+1)")) {
-                    throw new IllegalStateException("DALYREJS must be a new generation (+1): " + reference);
-                }
-                Generation generation = catalog.allocate(reference.substring(0, reference.indexOf('(')),
-                        step.getJobExecution().getJobInstanceId(), step.getStepName(), "DALYREJS");
+            if (generation != null) {
                 records.forEach(r -> data.writeBytes(generation.format().encode(r, generation.lrecl())));
                 DatasetFiles.write(generation.path(), data.toByteArray());
                 catalog.catalog(generation);
