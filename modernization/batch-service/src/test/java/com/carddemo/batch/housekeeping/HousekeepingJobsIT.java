@@ -95,6 +95,11 @@ class HousekeepingJobsIT {
             }
             return deleted;
         }
+
+        @Override
+        public int truncate(Dataset.Table table) {
+            throw new UnsupportedOperationException();
+        }
     }
 
     @TestConfiguration

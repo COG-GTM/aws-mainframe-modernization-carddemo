@@ -32,9 +32,12 @@ import org.springframework.web.server.ResponseStatusException;
  * <ul>
  *   <li>{@code POST /internal/v1/bulk-loads/{table}}: REPRO the records into the table. Idempotent: a key already
  *       stored is kept and returned in {@code duplicateKeys} (the batch job ends RC 8), so a replay changes nothing.
- *   <li>{@code GET /internal/v1/bulk-loads/{table}}: TRANBKP STEP05R's unload of TRANSACT in key order.
+ *   <li>{@code GET /internal/v1/bulk-loads/{table}}: a batch output KSDS (TRANSACT, ACCTDATA, TCATBALF) in key order:
+ *       TRANBKP STEP05R's unload, and the nightly cycle's reads of the files earlier jobs rewrote.
  *   <li>{@code POST /internal/v1/bulk-loads/{table}/delete}: TRANBKP STEP05, run once the backup is cataloged: deletes
  *       the rows with the keys of the records sent (the backup). Idempotent; rows stored since the unload stay.
+ *   <li>{@code POST /internal/v1/bulk-loads/{table}/truncate}: DISCGRP STEP05/STEP10 (DELETE + DEFINE CLUSTER) of
+ *       the disclosure groups before STEP15 REPROs them again.
  * </ul>
  * Records are copybook records in ASCII, each base64 encoded.
  */
@@ -100,7 +103,10 @@ public abstract class BulkLoadEndpoint {
     @InternalApi(callers = ServiceTokens.BATCH)
     @CobolSource(program = "TRANBKP", note = "STEP05R REPRO INFILE(FILEIN): the KSDS in key order")
     public Records unload(@PathVariable String table) {
-        Dataset.Table target = resettable(table);
+        Dataset.Table target = OwnedTables.unloadable(schema, table);
+        if (target == null) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, table + " is not unloaded by a batch job");
+        }
         try (Connection connection = dataSource.getConnection()) {
             connection.setReadOnly(true);
             List<byte[]> records = OwnedTables.unload(connection, target, copybookDir);
@@ -128,6 +134,29 @@ public abstract class BulkLoadEndpoint {
             }
         } catch (SQLException e) {
             throw new IllegalStateException("delete from " + target.qualified() + " failed", e);
+        }
+    }
+
+    @PostMapping("/internal/v1/bulk-loads/{table}/truncate")
+    @InternalApi(callers = ServiceTokens.BATCH)
+    @CobolSource(program = "DISCGRP", note = "STEP05 DELETE + STEP10 DEFINE AWS.M2.CARDDEMO.DISCGRP.VSAM.KSDS")
+    public Deleted truncate(@PathVariable String table) {
+        Dataset.Table target = owned(table);
+        if (target != com.carddemo.dataloader.Datasets.DISCLOSURE_GROUPS) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, table + " is not redefined by a batch job");
+        }
+        try (Connection connection = dataSource.getConnection()) {
+            connection.setAutoCommit(false);
+            try {
+                int deleted = OwnedTables.truncate(connection, target);
+                connection.commit();
+                return new Deleted(deleted);
+            } catch (SQLException | RuntimeException e) {
+                connection.rollback();
+                throw e;
+            }
+        } catch (SQLException e) {
+            throw new IllegalStateException("truncate of " + target.qualified() + " failed", e);
         }
     }
 

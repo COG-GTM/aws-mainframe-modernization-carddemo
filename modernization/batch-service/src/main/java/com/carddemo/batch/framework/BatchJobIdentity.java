@@ -2,6 +2,8 @@ package com.carddemo.batch.framework;
 
 import com.carddemo.common.security.ServiceCallerIdentity;
 import com.carddemo.common.traceability.NoCobolSource;
+import java.util.ArrayDeque;
+import java.util.Deque;
 import java.util.Optional;
 import org.springframework.stereotype.Component;
 
@@ -14,18 +16,23 @@ import org.springframework.stereotype.Component;
 @NoCobolSource(reason = "ADR-0008 / architecture §10: only batch-service job executions get the BATCH identity (L37)")
 public class BatchJobIdentity implements ServiceCallerIdentity {
 
-    private static final ThreadLocal<BatchJob> RUNNING = new ThreadLocal<>();
+    /** Innermost first: a job a chain step launches runs inside its chain's job and hands it back on return. */
+    private static final ThreadLocal<Deque<BatchJob>> RUNNING = ThreadLocal.withInitial(ArrayDeque::new);
 
     static void enter(String jobName, long jobExecutionId) {
-        RUNNING.set(new BatchJob(jobName, jobExecutionId));
+        RUNNING.get().push(new BatchJob(jobName, jobExecutionId));
     }
 
     static void leave() {
-        RUNNING.remove();
+        Deque<BatchJob> running = RUNNING.get();
+        running.poll();
+        if (running.isEmpty()) {
+            RUNNING.remove();
+        }
     }
 
     @Override
     public Optional<BatchJob> batchJob() {
-        return Optional.ofNullable(RUNNING.get());
+        return Optional.ofNullable(RUNNING.get().peek());
     }
 }

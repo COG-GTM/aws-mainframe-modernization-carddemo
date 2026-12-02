@@ -326,6 +326,7 @@ Flows (from `app/scheduler/CardDemo.controlm` and `CardDemo.ca7`):
 
 | Flow | Steps | Default trigger |
 |---|---|---|
+| `NIGHTLY` (s4.7, job `com.carddemo.batch.schedule`) | CLOSEFIL → TRANBKP → DISCGRP → POSTTRAN → INTCALC → COMBTRAN → CREASTMT → TRANREPT → WAITSTEP → OPENFIL, one window for the whole cycle | cron `carddemo.batch.schedule.nightly.cron` (off by default) or CLI `--job=NIGHTLY` |
 | `dailyTransactionBackup` | CLOSEFIL → TRANBKP → WAITSTEP → OPENFIL | cron, daily 23:00 |
 | `dailyPosting` (CA-7) | CLOSEFIL → POSTTRAN → WAITSTEP → OPENFIL | cron, daily |
 | `weeklyDisclosureGroupsRefresh` | CLOSEFIL → DISCGRP → WAITSTEP → OPENFIL | cron, Saturday 23:00 |
@@ -335,6 +336,21 @@ Flows (from `app/scheduler/CardDemo.controlm` and `CardDemo.ca7`):
 | `extracts` (CA-7) | CLOSEFIL → READACCT → READCARD → READCUST → READXREF → WAITSTEP → OPENFIL | after `referenceRefresh` completes (CA-7: the SCHID 032 WAITSTEP after TCATBALF triggers the CLOSEFIL before READACCT); not started if it fails |
 | `categoryBalanceReport` (CA-7 SCHID 031) | CLOSEFIL → PRTCATBL → WAITSTEP → OPENFIL | after `statements` (its OPENFIL triggers the next CLOSEFIL) |
 | `goldenChain` (verification) | POSTTRAN → TRANBKP → INTCALC → COMBTRAN → TRANREPT → CREASTMT | CLI only |
+
+`NIGHTLY` chains the existing jobs, each as its own job instance (`ChainedJobStep`), and stands in for the daily,
+weekly and monthly rows above when they run as one nightly cycle. Its identity is `CYCLE-DATE` (INTCALC's PARM-DATE
+is `yyyymmdd00` of it) and `DALYTRAN-INSTANCE`, passed to POSTTRAN explicitly (the cron trigger names the latest
+staging not yet posted). A job that abends or ends above RC 4 fails the cycle with the CICS files still closed;
+launching the same parameters again reruns the cycle from that job through the job's own restart (INTCALC from STEP15
+and its TCATBALF snapshot, TRANBKP from its STEP05 delete). A job that ended above RC 4 without abending is complete,
+so the rerun resubmits it as a new instance (`CHAIN-ATTEMPT=2`, ...). OPENFIL runs only after every job ended RC 4
+or less. A new cycle is refused while an earlier one is failed (rerun or abandon it first), and a PostgreSQL advisory
+lock (`BatchCycleLock`) refuses a cycle while another runs (NOT RUN RC 16). KSDSs a job reads after an earlier job of
+the cycle rewrote them (TCATBALF and ACCTDATA after POSTTRAN, TRANSACT after COMBTRAN) are unloaded from their owning
+services into `datasets/NIGHTLY/I<instance>/` just before that job; XREFFILE, CUSTFILE, TRANTYPE, TRANCATG and DISCGRP
+are DDs of the cycle (the cron trigger reads them from `carddemo.batch.schedule.nightly.inputs`). Example:
+`--job=NIGHTLY --param=CYCLE-DATE=2022-07-18 --param=DALYTRAN-INSTANCE=<id> --dd=XREFFILE=… --dd=CUSTFILE=…
+--dd=TRANTYPE=… --dd=TRANCATG=… --dd=DISCGRP=…`.
 
 Cron is off by default in the `local` profile. CLI: `java -jar batch-service.jar --job=POSTTRAN --dd=DALYREJS=… --parm=…` (DALYTRAN is staged by data-loader)
 exits with the job's return code. Financial and load jobs (POSTTRAN, INTCALC, COMBTRAN, TRANBKP, CREASTMT and the

@@ -1,0 +1,305 @@
+package com.carddemo.batch.schedule;
+
+import com.carddemo.batch.batchwindow.BatchWindow;
+import com.carddemo.batch.batchwindow.BatchWindowJobConfiguration;
+import com.carddemo.batch.framework.BatchCommandLine;
+import com.carddemo.batch.framework.BatchCycleLock;
+import com.carddemo.batch.framework.ChainedJobStep;
+import com.carddemo.batch.framework.JclJobs;
+import com.carddemo.batch.framework.RecordFormat;
+import com.carddemo.batch.framework.ReturnCode;
+import com.carddemo.batch.tranrept.TranReptJobConfiguration;
+import com.carddemo.batch.utility.JobFiles;
+import com.carddemo.batch.utility.SystemOfRecord;
+import com.carddemo.common.traceability.CobolSource;
+import com.carddemo.dataloader.Dataset;
+import com.carddemo.dataloader.Datasets;
+import java.io.ByteArrayOutputStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import javax.sql.DataSource;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.batch.core.BatchStatus;
+import org.springframework.batch.core.job.Job;
+import org.springframework.batch.core.job.JobExecution;
+import org.springframework.batch.core.job.JobInstance;
+import org.springframework.batch.core.job.parameters.InvalidJobParametersException;
+import org.springframework.batch.core.job.parameters.JobParameters;
+import org.springframework.batch.core.launch.JobOperator;
+import org.springframework.batch.core.repository.JobRepository;
+import org.springframework.batch.core.step.StepContribution;
+import org.springframework.batch.core.step.StepExecution;
+import org.springframework.batch.infrastructure.repeat.RepeatStatus;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.scheduling.annotation.EnableScheduling;
+
+/**
+ * Job {@code NIGHTLY}: the nightly flow of app/scheduler/CardDemo.ca7 and CardDemo.controlm as one chain (d-scheduler,
+ * architecture.md §11):
+ * <pre>
+ * CLCIFIL   CLOSEFIL: the CICS files stay closed for the whole cycle
+ * TRANBKP   TRANSACT -> TRANSACT.BKUP(+1), TRANSACT emptied
+ * DISCGRP   disclosure groups refreshed from DD DISCGRP
+ * POSTTRAN  the DALYTRAN staging DALYTRAN-INSTANCE (explicit) posted; rejects -> DALYREJS(+1)
+ * INTCALC   PARM-DATE = CYCLE-DATE; TCATBALF / ACCTFILE as POSTTRAN left them -> SYSTRAN(+1)
+ * COMBTRAN  BKUP(0) + SYSTRAN(0) -> TRANSACT.COMBINED(+1) -> TRANSACT
+ * CREASTMT  statements of the combined TRANSACT
+ * TRANREPT  transaction report for START-DATE..END-DATE
+ * WAITSTEP  POSTTRAN -> WAITSTEP -> OPENFIL (CardDemo.ca7)
+ * OPCIFIL   OPENFIL: only after every job ended RC 4 or less
+ * </pre>
+ * Each job runs as its own job instance ({@link ChainedJobStep}); a job that abends or ends above RC 4 stops the chain
+ * with the files still closed. Launching the same {@code CYCLE-DATE} and {@code DALYTRAN-INSTANCE} again reruns the
+ * cycle from the failed job through that job's own restart. A new cycle is refused while an earlier one is failed, and
+ * {@link BatchCycleLock} keeps two cycles from running at once.
+ * <p>
+ * KSDS inputs a job reads after an earlier job of the cycle rewrote them (TCATBALF and ACCTDATA after POSTTRAN,
+ * TRANSACT after COMBTRAN) are unloaded from their owning services into the cycle's directory just before that job.
+ * The rest (XREFFILE, CUSTFILE, TRANTYPE, TRANCATG, DISCGRP) no job of the cycle writes; they are DDs of the cycle.
+ */
+@Configuration(proxyBeanMethods = false)
+@EnableScheduling
+@CobolSource(program = "CLOSEFIL", note = "CardDemo.ca7 SCHID 030: CLOSEFIL -> ... -> POSTTRAN -> WAITSTEP -> OPENFIL")
+public class NightlyCycleJobConfiguration {
+
+    public static final String JOB = "NIGHTLY";
+    public static final String CYCLE_DATE = "CYCLE-DATE";
+    public static final String DALYTRAN_INSTANCE = "DALYTRAN-INSTANCE";
+    public static final String WAIT = "WAIT";
+    /** Identifying parameter of each job the cycle runs: the cycle's job instance. */
+    public static final String CYCLE = "CYCLE";
+    /** Pass-through parameters that fix a job's clock (identifying in the job too). */
+    static final List<String> CLOCKS = List.of("CURRENT-DATE", "RUN-TIMESTAMP");
+    static final List<String> INPUT_DDS = List.of("XREFFILE", "CUSTFILE", "TRANTYPE", "TRANCATG", "DISCGRP");
+    /** WAITSTEP.jcl SYSIN: 00003600 hundredths of a second. */
+    static final String DEFAULT_WAIT = "00003600";
+    private static final Logger log = LoggerFactory.getLogger(NightlyCycleJobConfiguration.class);
+
+    @Bean
+    BatchCycleLock batchCycleLock(DataSource dataSource) {
+        return new BatchCycleLock(dataSource, Set.of(JOB));
+    }
+
+    @Bean
+    Job nightlyJob(JclJobs jcl, JobOperator jobOperator, BatchWindow window, SystemOfRecord tables,
+                   @Value("${carddemo.batch.datasets-root}") Path datasetsRoot,
+                   @Qualifier("tranBkpJob") Job tranbkp, @Qualifier("discGrpJob") Job discgrp,
+                   @Qualifier("postTranJob") Job posttran, @Qualifier("intCalcJob") Job intcalc,
+                   @Qualifier("combTranJob") Job combtran, @Qualifier("creastmtJob") Job creastmt,
+                   @Qualifier("tranreptJob") Job tranrept, @Qualifier("waitStepJob") Job waitstep) {
+        Cycle cycle = new Cycle(datasetsRoot, tables);
+        return jcl.job(JOB)
+                .validator(parameters -> validate(jcl, parameters))
+                .start(BatchWindowJobConfiguration.closeFiles(jcl, window))
+                .next(new ChainedJobStep(jcl, jobOperator, tranbkp, s -> cycle.command(s, tranbkp)))
+                .next(new ChainedJobStep(jcl, jobOperator, discgrp, s -> cycle.discgrp(s, discgrp)))
+                .next(new ChainedJobStep(jcl, jobOperator, posttran, s -> cycle.posttran(s, posttran)))
+                .next(jcl.tasklet("INTCALCI", (contribution, context) -> cycle.intcalcInputs(contribution)).build())
+                .next(new ChainedJobStep(jcl, jobOperator, intcalc, s -> cycle.intcalc(s, intcalc)))
+                .next(new ChainedJobStep(jcl, jobOperator, combtran, s -> cycle.command(s, combtran)))
+                .next(jcl.tasklet("CREASTMI", (contribution, context) -> cycle.statementInputs(contribution)).build())
+                .next(new ChainedJobStep(jcl, jobOperator, creastmt, s -> cycle.creastmt(s, creastmt)))
+                .next(new ChainedJobStep(jcl, jobOperator, tranrept, s -> cycle.tranrept(s, tranrept)))
+                .next(new ChainedJobStep(jcl, jobOperator, waitstep, s -> cycle.waitstep(s, waitstep)))
+                .next(BatchWindowJobConfiguration.openFiles(jcl, window))
+                .build();
+    }
+
+    static void validate(JclJobs jcl, JobParameters parameters) throws InvalidJobParametersException {
+        try {
+            LocalDate.parse(String.valueOf(parameters.getString(CYCLE_DATE)));
+        } catch (DateTimeParseException e) {
+            throw new InvalidJobParametersException(CYCLE_DATE + " must be the business date, yyyy-mm-dd: "
+                    + parameters.getString(CYCLE_DATE));
+        }
+        String instance = parameters.getString(DALYTRAN_INSTANCE);
+        if (instance == null || !instance.matches("[0-9]{1,18}")) {
+            throw new InvalidJobParametersException(DALYTRAN_INSTANCE
+                    + " (the data-loader DALYTRAN staging POSTTRAN posts) is required: " + instance);
+        }
+        String codePage = parameters.getString("CODEPAGE");
+        if (codePage != null && !codePage.equals("ASCII")) {
+            throw new InvalidJobParametersException("CODEPAGE: the cycle reads the services' KSDS unloads, ASCII only");
+        }
+        String wait = parameters.getString(WAIT);
+        if (wait != null && !wait.matches("[0-9]{8}")) {
+            throw new InvalidJobParametersException(WAIT + " must be 8 digits of hundredths of a second: " + wait);
+        }
+        for (String name : List.of(TranReptJobConfiguration.START_DATE, TranReptJobConfiguration.END_DATE)) {
+            String value = parameters.getString(name);
+            if (value != null && !value.matches("\\d{4}-\\d{2}-\\d{2}")) {
+                throw new InvalidJobParametersException(name + " must be yyyy-mm-dd: " + value);
+            }
+        }
+        jcl.requiredDds(INPUT_DDS.toArray(String[]::new)).validate(parameters);
+        checkNoFailedCycle(jcl.jobRepository(), parameters);
+    }
+
+    /** The scheduler holds a new cycle while an earlier one is failed: rerun that one first. */
+    static void checkNoFailedCycle(JobRepository repository, JobParameters parameters)
+            throws InvalidJobParametersException {
+        JobInstance own = repository.getJobInstance(JOB, parameters);
+        for (JobInstance instance : repository.getJobInstances(JOB, 0, 50)) {
+            if (own != null && instance.getInstanceId() == own.getInstanceId()) {
+                continue;
+            }
+            JobExecution last = repository.getLastJobExecution(instance);
+            if (last != null && (last.getStatus() == BatchStatus.FAILED || last.getStatus() == BatchStatus.STOPPED)) {
+                throw new InvalidJobParametersException("cycle instance " + instance.getInstanceId() + " ("
+                        + last.getJobParameters().getString(CYCLE_DATE) + ") failed: rerun it before a new cycle");
+            }
+        }
+    }
+
+    /** The jobs' EXEC/DD statements for one cycle, and the cycle's unloads. */
+    @CobolSource(program = "INTCALC", note = "DD TCATBALF/ACCTFILE/XREFFILE/DISCGRP of the cycle")
+    @CobolSource(program = "CREASTMT", note = "DD TRNXFILE/XREFFILE/CUSTFILE/ACCTFILE of the cycle")
+    record Cycle(Path datasetsRoot, SystemOfRecord tables) {
+
+        Path dir(StepExecution step) {
+            return datasetsRoot.resolve(JOB).resolve("I" + step.getJobExecution().getJobInstanceId());
+        }
+
+        private static String param(StepExecution step, String name) {
+            return step.getJobParameters().getString(name);
+        }
+
+        private static String dd(StepExecution step, String dd) {
+            return param(step, BatchCommandLine.DD_PREFIX + dd);
+        }
+
+        private static Map<String, String> params(StepExecution step, String... passThrough) {
+            Map<String, String> params = new LinkedHashMap<>();
+            params.put(CYCLE, Long.toString(step.getJobExecution().getJobInstanceId()));
+            for (String name : passThrough) {
+                String value = param(step, name);
+                if (value != null) {
+                    params.put(name, value);
+                }
+            }
+            return params;
+        }
+
+        BatchCommandLine command(StepExecution step, Job job) {
+            return new BatchCommandLine(job.getName(), null, params(step), Map.of(), null);
+        }
+
+        BatchCommandLine discgrp(StepExecution step, Job job) {
+            return new BatchCommandLine(job.getName(), null, params(step), Map.of("DISCGRP", dd(step, "DISCGRP")),
+                    null);
+        }
+
+        @CobolSource(program = "POSTTRAN", note = "DALYTRAN-INSTANCE passed explicitly; DALYREJS(+1)")
+        BatchCommandLine posttran(StepExecution step, Job job) {
+            Map<String, String> params = params(step, DALYTRAN_INSTANCE, "CURRENT-DATE");
+            return new BatchCommandLine(job.getName(), null, params,
+                    Map.of("DALYREJS", "AWS.M2.CARDDEMO.DALYREJS(+1)"), null);
+        }
+
+        /** INTCALC.jcl {@code PARM='2022071800'}: the cycle's business date as yyyymmdd + 00. */
+        @CobolSource(program = "INTCALC", note = "STEP15 EXEC PGM=CBACT04C,PARM='2022071800'")
+        BatchCommandLine intcalc(StepExecution step, Job job) {
+            String parm = LocalDate.parse(param(step, CYCLE_DATE)).format(DateTimeFormatter.BASIC_ISO_DATE) + "00";
+            Path dir = dir(step);
+            Map<String, String> dds = new LinkedHashMap<>();
+            dds.put("TCATBALF", dir.resolve("TCATBALF.txt").toString());
+            dds.put("XREFFILE", dd(step, "XREFFILE"));
+            dds.put("ACCTFILE", dir.resolve("ACCTDATA.INTCALC.txt").toString());
+            dds.put("DISCGRP", dd(step, "DISCGRP"));
+            return new BatchCommandLine(job.getName(), parm, params(step, "RUN-TIMESTAMP"), dds, null);
+        }
+
+        BatchCommandLine creastmt(StepExecution step, Job job) {
+            Path dir = dir(step);
+            Map<String, String> dds = new LinkedHashMap<>();
+            dds.put("TRANSACT", dir.resolve("TRANSACT.txt").toString());
+            dds.put("XREFFILE", dd(step, "XREFFILE"));
+            dds.put("CUSTFILE", dd(step, "CUSTFILE"));
+            dds.put("ACCTFILE", dir.resolve("ACCTDATA.CREASTMT.txt").toString());
+            dds.put("STMTFILE", dir.resolve("STATEMNT.PS").toString());
+            dds.put("HTMLFILE", dir.resolve("STATEMNT.HTML").toString());
+            dds.put("SORTOUT", dir.resolve("TRXFL.SEQ").toString());
+            return new BatchCommandLine(job.getName(), null, params(step), dds, null);
+        }
+
+        BatchCommandLine tranrept(StepExecution step, Job job) {
+            Path dir = dir(step);
+            Map<String, String> dds = new LinkedHashMap<>();
+            dds.put("TRANSACT", dir.resolve("TRANSACT.txt").toString());
+            dds.put("CARDXREF", dd(step, "XREFFILE"));
+            dds.put("TRANTYPE", dd(step, "TRANTYPE"));
+            dds.put("TRANCATG", dd(step, "TRANCATG"));
+            dds.put("DATEPARM", dir.resolve("DATEPARM").toString());
+            return new BatchCommandLine(job.getName(), null,
+                    params(step, TranReptJobConfiguration.START_DATE, TranReptJobConfiguration.END_DATE), dds, null);
+        }
+
+        /** WAITSTEP.jcl {@code //SYSIN DD *}: the in-stream card, {@code WAIT} or the JCL's 00003600. */
+        @CobolSource(program = "WAITSTEP", note = "SYSIN DD * 00003600")
+        BatchCommandLine waitstep(StepExecution step, Job job) {
+            return new BatchCommandLine(job.getName(), null, params(step), Map.of(),
+                    String.format("%-80s", orDefault(param(step, WAIT), DEFAULT_WAIT)));
+        }
+
+        /** TCATBALF and ACCTDATA as POSTTRAN left them, read by INTCALC (CBACT04C opens both KSDSs). */
+        @CobolSource(program = "INTCALC", note = "STEP15 DD TCATBALF, ACCTFILE: the KSDSs POSTTRAN updated")
+        RepeatStatus intcalcInputs(StepContribution contribution) {
+            StepExecution step = contribution.getStepExecution();
+            Path dir = dir(step);
+            unload(Datasets.TRAN_CAT_BALANCES, 50, dir.resolve("TCATBALF.txt"));
+            unload(Datasets.ACCOUNTS, 300, dir.resolve("ACCTDATA.INTCALC.txt"));
+            ReturnCode.set(contribution, ReturnCode.NORMAL);
+            return RepeatStatus.FINISHED;
+        }
+
+        /** TRANSACT after COMBTRAN and ACCTDATA after INTCALC, read by CREASTMT and TRANREPT, and TRANREPT's DATEPARM. */
+        @CobolSource(program = "CREASTMT", note = "STEP010 SORTIN TRANSACT.VSAM.KSDS; STEP040 ACCTFILE")
+        @CobolSource(program = "TRANREPT", note = "STEP05R INFILE TRANSACT.VSAM.KSDS; STEP10R DATEPARM")
+        RepeatStatus statementInputs(StepContribution contribution) {
+            StepExecution step = contribution.getStepExecution();
+            Path dir = dir(step);
+            unload(Datasets.TRANSACTIONS, 350, dir.resolve("TRANSACT.txt"));
+            unload(Datasets.ACCOUNTS, 300, dir.resolve("ACCTDATA.CREASTMT.txt"));
+            String start = orDefault(param(step, TranReptJobConfiguration.START_DATE),
+                    TranReptJobConfiguration.DEFAULT_START);
+            String end = orDefault(param(step, TranReptJobConfiguration.END_DATE), TranReptJobConfiguration.DEFAULT_END);
+            JobFiles.write(dir.resolve("DATEPARM"), card(start + " " + end));
+            ReturnCode.set(contribution, ReturnCode.NORMAL);
+            return RepeatStatus.FINISHED;
+        }
+
+        private void unload(Dataset.Table table, int lrecl, Path file) {
+            List<byte[]> records = tables.unload(table);
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            for (byte[] record : records) {
+                if (record.length != lrecl) {
+                    throw new IllegalStateException(table.qualified() + " unload record of " + record.length
+                            + " bytes, LRECL is " + lrecl);
+                }
+                out.writeBytes(RecordFormat.LS.encode(record, lrecl));
+            }
+            JobFiles.write(file, out.toByteArray());
+            log.info("NIGHTLY: {} unloaded to {} ({} records)", table.qualified(), file, records.size());
+        }
+
+        private static String orDefault(String value, String fallback) {
+            return value == null ? fallback : value;
+        }
+
+        /** An 80-byte card image. */
+        private static byte[] card(String text) {
+            return String.format("%-80s", text).getBytes(StandardCharsets.US_ASCII);
+        }
+    }
+}

@@ -73,6 +73,11 @@ public class JclJobs {
                 .tasklet(tasklet, transactionManager);
     }
 
+    /** The JCL job/step listener, for steps not built here ({@link ChainedJobStep}). */
+    public JclJobListener listener() {
+        return listener;
+    }
+
     public JobRepository jobRepository() {
         return jobRepository;
     }

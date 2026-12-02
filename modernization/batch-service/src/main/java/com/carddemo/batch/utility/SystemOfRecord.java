@@ -25,4 +25,8 @@ public interface SystemOfRecord {
 
     /** TRANBKP STEP05: deletes the rows with the keys of {@code records}; idempotent. Returns the rows deleted. */
     int delete(Dataset.Table table, List<byte[]> records);
+
+    /** DISCGRP STEP05/STEP10: DELETE + DEFINE CLUSTER, the table emptied. Returns the rows deleted. */
+    @CobolSource(program = "DISCGRP", note = "STEP05 DELETE + STEP10 DEFINE CLUSTER")
+    int truncate(Dataset.Table table);
 }
