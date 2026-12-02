@@ -28,7 +28,7 @@ Rules:
    row per TRAN-ID that records the posting type, as TRANSACT's unique key requires). A replay succeeds only if
    account, amount, date and type all match; the same TRAN-ID with any difference → 409 and no second debit (L16).
    A reconciliation query and repair job cover the outbox window (L17). CBACT04C is different: it rewrites the
-   account through an interest-cycle API idempotent by (account, PARM-DATE) and writes its transactions to the
+   account through an interest-cycle API keyed by (account, cycle month) and writes its transactions to the
    `SYSTRAN` dataset, which COMBTRAN inserts into TRANSACT.
 5. batch-service reads and loads domain data through chunked, keyset-paged internal endpoints.
 

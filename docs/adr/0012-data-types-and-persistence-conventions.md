@@ -15,7 +15,8 @@ Accepted (plan step s2.1)
 - Timestamps that are `PIC X(26)` text in the record (`TRAN-ORIG-TS`, `TRAN-PROC-TS`) keep their original 26 bytes in
   a `CHAR(26)` column per field, written as received (DALYTRAN, CBIMPORT, COTRN02C's date-only input, CBACT04C's DB2
   format) and exported unchanged. A nullable `TIMESTAMP` column next to each, parsed when the text is a valid
-  timestamp, serves the TRAN-PROC-TS index and ordering. Where COBOL or its JCL selects on a text slice (TRANREPT's
+  timestamp, is for display and date arithmetic only. The TRAN-PROC-TS alternate index and every key-order read use
+  the verbatim text (`COLLATE "C"`, then insert sequence), so distinct byte strings stay distinct keys as in TRANIDX. Where COBOL or its JCL selects on a text slice (TRANREPT's
   SORT `INCLUDE` on `TRAN-PROC-TS` bytes 1–10, CBTRN02C's `(1:10)` compares), the query uses the same slice of the
   text column, so date-only and unparseable values are selected exactly as on the mainframe. Nothing is re-rendered from the typed column, so mixed
   formats survive a round trip (L7).

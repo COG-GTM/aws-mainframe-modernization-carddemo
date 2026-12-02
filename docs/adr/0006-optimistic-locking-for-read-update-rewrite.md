@@ -10,7 +10,7 @@ COACTUPC and COCRDUPC re-read the record with `READ … UPDATE` and compare it w
 
 ## Decision
 Every rewritten entity (`User`, `Customer`, `Account`, `Card`, `TranCatBalance`) has a JPA `@Version` column. Every read
-that feeds an edit screen (GET, or `POST /api/v1/cards/lookup` for cards) returns `version`; PUT/DELETE require it; a stale version gives 409 `CHANGED` with "Record changed by some one else. Please
+that feeds an edit screen (GET, or the `POST …/lookup` endpoints for accounts and cards) returns `version`; PUT/DELETE require it; a stale version gives 409 `CHANGED` with "Record changed by some one else. Please
 review". Updates run in one `@Transactional` method (the `SYNCPOINT` boundary). No pessimistic locks across requests.
 
 ## Consequences

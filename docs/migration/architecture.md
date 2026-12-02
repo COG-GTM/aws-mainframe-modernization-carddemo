@@ -111,7 +111,7 @@ COMBTRAN loads into TRANSACT.
 | AWS.M2.CARDDEMO.ACCTDATA.VSAM.KSDS | CVACT01Y | account-service | `account.accounts` | `@Version`; balances `NUMERIC(12,2)` (L2) |
 | AWS.M2.CARDDEMO.CARDXREF.VSAM.KSDS | CVACT03Y | account-service | `account.card_xref` | AIX CXACAIX → non-unique index `(acct_id, insert_seq)` (L13) |
 | AWS.M2.CARDDEMO.CARDDATA.VSAM.KSDS | CVACT02Y | card-service | `card.cards` | AIX CARDAIX → non-unique index `(acct_id, insert_seq)`; `@Version` |
-| AWS.M2.CARDDEMO.TRANSACT.VSAM.KSDS | CVTRA05Y | transaction-service | `transaction.transactions` | AIX on `TRAN-PROC-TS`; ids from a sequence (L14); `TRAN-ORIG-TS`/`TRAN-PROC-TS` kept verbatim (L7, ADR-0012) |
+| AWS.M2.CARDDEMO.TRANSACT.VSAM.KSDS | CVTRA05Y | transaction-service | `transaction.transactions` | AIX on the verbatim `TRAN-PROC-TS` text; ids from a sequence (L14); `TRAN-ORIG-TS`/`TRAN-PROC-TS` kept verbatim (L7, ADR-0012) |
 | AWS.M2.CARDDEMO.TCATBALF.VSAM.KSDS | CVTRA01Y | transaction-service | `transaction.tran_cat_balances` | written by POSTTRAN |
 | AWS.M2.CARDDEMO.DISCGRP.VSAM.KSDS | CVTRA02Y | transaction-service | `transaction.disclosure_groups` | interest rates for INTCALC |
 | AWS.M2.CARDDEMO.TRANTYPE.VSAM.KSDS | CVTRA03Y | transaction-service | `transaction.tran_types` | reference data |
@@ -130,9 +130,9 @@ Extra tables (not VSAM): `account.account_postings` (posting ledger, unique `tra
 
 | COBOL unit of work | Records | Target |
 |---|---|---|
-| COBIL00C `WRITE-TRANSACT-FILE` then `UPDATE-ACCTDAT-FILE` (C1) | TRANSACT + ACCTDAT | transaction-service writes the transaction **and** an outbox row in one local transaction, then calls account-service `POST /internal/v1/accounts/{acctId}/postings` (idempotent by TRAN-ID, L16: a replay succeeds only if account, amount, date and posting type all match; any difference is 409). A relay retries pending outbox rows; a reconciliation query lists postings without a transaction and the reverse (L17). |
+| COBIL00C `WRITE-TRANSACT-FILE` then `UPDATE-ACCTDAT-FILE` (C1) | TRANSACT + ACCTDAT | transaction-service writes the transaction **and** an outbox row in one local transaction, then calls account-service `POST /internal/v1/postings` (account id in the body) (idempotent by TRAN-ID, L16: a replay succeeds only if account, amount, date and posting type all match; any difference is 409). A relay retries pending outbox rows; a reconciliation query lists postings without a transaction and the reverse (L17). |
 | CBTRN02C `2700-UPDATE-TCATBAL`, `2800-UPDATE-ACCOUNT-REC`, `2900-WRITE-TRANSACTION-FILE` (C2) | TCATBALF + ACCTDAT + TRANSACT | Same posting path: TCATBAL + TRANSACT + outbox locally, account delta through the idempotent posting API. |
-| CBACT04C `1050-UPDATE-ACCOUNT`, `1300-B-WRITE-TX` | ACCTDAT + SYSTRAN | Account: account-service `POST /internal/v1/accounts/{acctId}/interest-cycles` idempotent by (account, PARM-DATE) (L15, L22). Interest transactions: written to the `SYSTRAN(+1)` generation by batch-service, not posted; COMBTRAN inserts them into TRANSACT. No outbox. |
+| CBACT04C `1050-UPDATE-ACCOUNT`, `1300-B-WRITE-TX` | ACCTDAT + SYSTRAN | Account: account-service `POST /internal/v1/interest-cycles` (account id in the body) keyed by (account, cycle month = PARM-DATE `yyyyMM`): a replay with the same PARM-DATE returns the stored result, another PARM-DATE in the same month is 409, so a month is charged once (L15, L22). Interest transactions: written to the `SYSTRAN(+1)` generation by batch-service, not posted; COMBTRAN inserts them into TRANSACT. No outbox. On restart the generation is rebuilt from the start; already-applied cycles return their stored interest amounts, so the deterministic TRAN-IDs (L15) and records come out identical without charging twice. The generation is cataloged only when the step completes. |
 | COACTUPC `9600-WRITE-PROCESSING` (C3) | ACCTDAT + CUSTDAT | One local transaction in account-service (co-located). |
 
 ## 6. Program allocation
@@ -146,15 +146,15 @@ Extra tables (not VSAM): `account.account_postings` (posting ledger, unique `tra
 | COUSR01C | online | auth-service | `POST /api/v1/users` + screen COUSR01 |
 | COUSR02C | online | auth-service | `GET/PUT /api/v1/users/{userId}` + screen COUSR02 |
 | COUSR03C | online | auth-service | `GET/DELETE /api/v1/users/{userId}` + screen COUSR03 |
-| COACTVWC | online | account-service | `GET /api/v1/accounts/{acctId}` (account + customer via CXACAIX) + screen COACTVW |
-| COACTUPC | online | account-service | `GET/PUT /api/v1/accounts/{acctId}` + screen COACTUP |
+| COACTVWC | online | account-service | `POST /api/v1/accounts/lookup` (account + customer via CXACAIX) + screen COACTVW |
+| COACTUPC | online | account-service | `POST /api/v1/accounts/lookup`, `PUT /api/v1/accounts` + screen COACTUP |
 | COCRDLIC | online | card-service | `POST /api/v1/cards/search` (account/card filters and keyset cursor in the body) + screen COCRDLI |
 | COCRDSLC | online | card-service | `POST /api/v1/cards/lookup` (account + card number in the body) + screen COCRDSL |
 | COCRDUPC | online | card-service | `POST /api/v1/cards/lookup`, `PUT /api/v1/cards` (card number in the body) + screen COCRDUP |
 | COTRN00C | online | transaction-service | `GET /api/v1/transactions` (keyset page) + screen COTRN00 |
 | COTRN01C | online | transaction-service | `GET /api/v1/transactions/{tranId}` + screen COTRN01 |
 | COTRN02C | online | transaction-service | `POST /api/v1/transactions` (card/account via account-service) + screen COTRN02 |
-| COBIL00C | online | transaction-service | `GET /api/v1/bill-payments/{acctId}`, `POST /api/v1/bill-payments` + screen COBIL00 |
+| COBIL00C | online | transaction-service | `POST /api/v1/bill-payments/lookup`, `POST /api/v1/bill-payments` + screen COBIL00 |
 | CORPT00C | online | batch-service | `POST /api/v1/reports/transactions` (launches TRANREPT only) + screen CORPT00 |
 | CSUTLDTC | subprogram | carddemo-common | `CsutldtcDateValidator`, one implementation for every caller (L34) |
 | CBTRN02C | batch | batch-service | Job `POSTTRAN` |
@@ -202,11 +202,10 @@ shortcut (§8).
 | COUSR03 | COUSR3A | CU03 | COUSR03C | `/admin/users/delete` | A |
 | — | — | CDV1 | COCRDSEC | not migrated (no source) | — |
 
-Selected keys replace `CDEMO-ACCT-ID` / `CDEMO-CARD-NUM` in the COMMAREA: the account id travels as a query parameter
-(`/accounts/view?acctId=00000000001`); a card number never appears in a URL path or query (browser history, proxy
-logs) and travels in React Router `location.state` and request bodies. That includes card search filters and page
-cursors, which is why COCRDLIC's browse is a `POST` search. nginx and service logs mask 13–19 digit runs. Admin (A) users have every U authority, as COMEN01C
-only blocks type U from type-A options.
+Selected keys replace `CDEMO-ACCT-ID` / `CDEMO-CARD-NUM` in the COMMAREA. Account and card numbers never appear in a
+URL path or query (browser history, proxy logs): they travel in React Router `location.state` and request bodies,
+including search filters and page cursors, which is why lookups and COCRDLIC's browse are `POST`. nginx and service
+logs mask 11–19 digit runs. User ids and TRAN-IDs may appear in URLs.
 
 ## 8. CICS → Java/React mapping
 
@@ -215,11 +214,11 @@ Detail in [ADR-0005](../adr/0005-cics-to-rest-mapping.md), [ADR-0006](../adr/000
 
 | CICS / COBOL construct | Target |
 |---|---|
-| COMMAREA `CARDDEMO-COMMAREA` (COCOM01Y) | `CDEMO-USER-ID` / `CDEMO-USER-TYPE` → claims of the signed session token (JWT). Customer/account/card keys → request DTO fields; account id also as a route query parameter, card number only in router state and bodies. `CDEMO-FROM-PROGRAM` / `CDEMO-FROM-TRANID` → React Router `location.state.from` (back target for PF3). `CDEMO-LAST-MAP*` → not needed. |
+| COMMAREA `CARDDEMO-COMMAREA` (COCOM01Y) | `CDEMO-USER-ID` / `CDEMO-USER-TYPE` → claims of the signed session token (JWT). Customer/account/card keys → request DTO fields and router state; never in URLs. `CDEMO-FROM-PROGRAM` / `CDEMO-FROM-TRANID` → React Router `location.state.from` (back target for PF3). `CDEMO-LAST-MAP*` → not needed. |
 | Pseudo-conversational `RETURN TRANSID` + `RECEIVE MAP` / `SEND MAP` | Stateless REST: first display (`EIBCALEN = 0` / `CDEMO-PGM-ENTER`) = `GET`; ENTER on a re-entered screen (`CDEMO-PGM-REENTER`) = `POST`/`PUT`/`DELETE`. No server session. |
 | `SEND MAP … ERASE` with `WS-MESSAGE` / `ERRMSGO` | Response body field `message` (info) or the error envelope (`message`, `fieldErrors`). |
 | Cursor positioning (`MOVE -1 TO …L`) | `fieldErrors[0].field` → React focuses that input. |
-| `READ … UPDATE` + `REWRITE` | JPA `@Version`; the read (GET or card lookup) returns `version`, PUT requires it; mismatch → 409 `CHANGED` with the COBOL text (L18). |
+| `READ … UPDATE` + `REWRITE` | JPA `@Version`; the read (GET or lookup) returns `version`, PUT requires it; mismatch → 409 `CHANGED` with the COBOL text (L18). |
 | `WRITE` with `DUPREC`/`DUPKEY` | Unique constraint → 409 `DUPREC`. |
 | `STARTBR`/`READNEXT`/`READPREV`/`ENDBR` | Keyset pagination: `?startKey=&direction=FORWARD|BACKWARD&size=` with `COLLATE "C"` ordering (L11, L19); page size = BMS row count. |
 | `RESP(WS-RESP-CD)` + `EVALUATE DFHRESP(…)` | One `CicsResp` enum → HTTP status through the error envelope (§9). |
@@ -230,7 +229,7 @@ Detail in [ADR-0005](../adr/0005-cics-to-rest-mapping.md), [ADR-0006](../adr/000
 | `ASSIGN`, `ASKTIME`, `FORMATTIME` | Injected `java.time.Clock` (frozen in golden-set runs). |
 | `WRITEQ TD QUEUE('JOBS')` (CORPT00C → internal reader) | `POST /api/v1/reports/transactions` → batch-service launches `TRANREPT` with validated dates. |
 | `INQUIRE` (COMEN01C checks a program is installed) | Menu entry for an extension program is disabled. |
-| PF keys | Default: ENTER = submit, PF3 = back to `from` (or menu), PF4 = clear, PF5 = save/confirm delete, PF7/PF8 = page back/forward, PF12 = cancel. Each screen follows its program's `EVALUATE EIBAID`, which wins over the default: COUSR02C PF3 runs `UPDATE-USER-INFO` before going back, so its PF3 saves. Buttons plus `F3`… keyboard shortcuts. |
+| PF keys | Default: ENTER = submit, PF3 = back to `from` (or menu), PF4 = clear, PF5 = save/confirm delete, PF7/PF8 = page back/forward, PF12 = cancel. Each screen follows its program's `EVALUATE EIBAID`, which wins over the default: on PF3, COUSR02C `UPDATE-USER-INFO` runs before going back, so its PF3 saves. Buttons plus `F3`… keyboard shortcuts. |
 | BMS attributes (protected, bright, colour) | Read-only inputs, emphasis and error styling; no 3270 colours. |
 | `CEMT SET FILE CLOSED/OPEN` (CLOSEFIL/OPENFIL) | Batch window: `batch.batch_window` flag naming the closed files (CLOSEFIL closes TRANSACT, CCXREF, ACCTDAT, CXACAIX, USRSEC). While set, every online request that reads or writes a closed file returns 503 `NOTOPEN`, as a CICS file request on a closed file fails; CUSTDAT and CARDDAT stay available. |
 
@@ -311,7 +310,7 @@ Flows (from `app/scheduler/CardDemo.controlm` and `CardDemo.ca7`):
 
 Cron is off by default in the `local` profile. CLI: `java -jar batch-service.jar --job=POSTTRAN --dd=DALYTRAN=… --parm=…`
 exits with the job's return code. Financial and load jobs (POSTTRAN, INTCALC, COMBTRAN, TRANBKP, CREASTMT and the
-load jobs) are keyed by business date, so a second launch for a period that already **completed** is refused (L22).
+load jobs) are keyed by business date (INTCALC by cycle month), so a second launch for a period that already **completed** is refused (L22).
 Relaunching a `FAILED` or `STOPPED` instance with the same parameters (CLI, HTTP or the flow) is a Spring Batch
 restart from the last committed chunk; idempotent posting keys make the replayed chunk safe. Report and extract
 jobs (TRANREPT, PRTCATBL, READ*, CBEXPORT) are keyed by their run parameters plus a request id, so two TRANREPT
@@ -351,7 +350,7 @@ requests with different date windows on the same day both run.
 | DEFGDGD | Flyway seed of GDG bases (+ IEBGENER backups as generation copies) |
 | DALYREJS | Flyway seed of the DALYREJS GDG base |
 | REPTFILE | Flyway seed of the TRANREPT GDG base |
-| TRANIDX | Flyway index on `transactions.proc_ts` (AIX) |
+| TRANIDX | Flyway non-unique index on the verbatim `TRAN-PROC-TS` text (`COLLATE "C"`, then insert sequence), as the AIX keys all 26 bytes |
 | CBADMCDJ | Not migrated: CICS CSD definitions (replaced by §6/§7) |
 | DEFCUST | Not migrated: defines an unused cluster |
 | ESDSRRDS | Not migrated: ESDS/RRDS demo copies of USRSEC |

@@ -10,14 +10,13 @@ Navigation is `XCTL` driven by menu options (COMEN02Y, COADM02Y) and PF keys.
 
 ## Decision
 - COMMAREA → request DTOs plus a signed session token. User id and type are JWT claims (ADR-0008); selected keys
-  are request fields (the account id also a route query parameter; card numbers only in router state and request
-  bodies, never in a URL); `CDEMO-FROM-PROGRAM` is React Router `location.state.from`.
+  are request fields and router state (account and card numbers never in a URL); `CDEMO-FROM-PROGRAM` is React Router `location.state.from`.
 - First display (`EIBCALEN = 0`, `CDEMO-PGM-ENTER`) is a `GET`; ENTER on a re-entered screen is `POST`/`PUT`/`DELETE`.
   No server-side conversation state.
 - `XCTL` and PF-key navigation → React routes (architecture.md §7). ENTER submit, PF3 back, PF4 clear,
   PF5 save/delete, PF7/PF8 page, PF12 cancel by default; each is a button with the function key as shortcut. The
-  action of a key on a screen comes from that program's `EVALUATE EIBAID` (COUSR02C PF3 saves via
-  `UPDATE-USER-INFO` before returning).
+  action of a key on a screen comes from that program's `EVALUATE EIBAID` (on PF3,
+  COUSR02C `UPDATE-USER-INFO` saves before returning).
 - Browses (`STARTBR`/`READNEXT`/`READPREV`) → keyset pages, page size = BMS rows. ENDFILE ends the page: the rows
   read before it are returned with the flag for the exhausted direction false (`hasNext` paging forward, `hasPrev`
   paging back; the other flag is unchanged) and the COBOL message, as COTRN00C
