@@ -113,10 +113,10 @@ public final class Datasets {
             of("password_hash", "SEC-USR-PWD", PASSWORD),
             of("usr_type", "SEC-USR-TYPE", TEXT)), Map.of("password_case_folded", Boolean.TRUE));
 
-    public static final Work DALYTRAN_WORK = new Work(E + "DALYTRAN.PS", List.of("DALYTRAN-ID"),
+    public static final Work DALYTRAN_WORK = new Work("DALYTRAN.PS", List.of("DALYTRAN-ID"),
             Map.of("dalytran_amt", "DALYTRAN-AMT"), Map.of());
 
-    public static final Work EXPORT_WORK = new Work(E + "EXPORT.DATA", List.of("EXPORT-REC-TYPE", "EXPORT-SEQUENCE-NUM"),
+    public static final Work EXPORT_WORK = new Work("EXPORT.DATA", List.of("EXPORT-REC-TYPE", "EXPORT-SEQUENCE-NUM"),
             Map.of("exp_acct_curr_bal", "EXP-ACCT-CURR-BAL",
                     "exp_acct_credit_limit", "EXP-ACCT-CREDIT-LIMIT",
                     "exp_tran_amt", "EXP-TRAN-AMT"),

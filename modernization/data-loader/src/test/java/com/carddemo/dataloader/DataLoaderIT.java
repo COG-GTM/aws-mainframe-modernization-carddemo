@@ -85,8 +85,8 @@ class DataLoaderIT {
             assertThat(result.out()).contains("EBCDIC/AWS.M2.CARDDEMO." + file + " ");
         }
         assertThat(rowCounts()).containsAllEntriesOf(EBCDIC_COUNTS);
-        assertThat(workCount("AWS.M2.CARDDEMO.DALYTRAN.PS")).isEqualTo(300);
-        assertThat(workCount("AWS.M2.CARDDEMO.EXPORT.DATA")).isEqualTo(500);
+        assertThat(workCount("DALYTRAN.PS")).isEqualTo(300);
+        assertThat(workCount("EXPORT.DATA")).isEqualTo(500);
     }
 
     @Test
@@ -137,7 +137,7 @@ class DataLoaderIT {
         assertThat(load("--source=EBCDIC", "--replace", "--sample-users", "--data-dir=" + DATA).exitCode()).isZero();
 
         assertThat(rowCounts()).isEqualTo(first);
-        assertThat(workCount("AWS.M2.CARDDEMO.DALYTRAN.PS")).isEqualTo(300);
+        assertThat(workCount("DALYTRAN.PS")).isEqualTo(300);
         try (Connection c = connect("card"); Statement s = c.createStatement();
              ResultSet rs = s.executeQuery("SELECT min(insert_seq), max(insert_seq) FROM card.cards")) {
             rs.next();
