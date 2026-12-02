@@ -30,7 +30,16 @@ public final class OwnedTables {
     /** {@code schema}'s table named {@code name} that batch jobs load, or null. */
     public static Dataset.Table table(String schema, String name) {
         return List.of(Datasets.ACCOUNTS, Datasets.CUSTOMERS, Datasets.CARD_XREF, Datasets.CARDS,
-                        Datasets.TRANSACTIONS).stream()
+                        Datasets.TRANSACTIONS, Datasets.DISCLOSURE_GROUPS).stream()
+                .filter(t -> t.schema().equals(schema) && t.name().equals(name)).findFirst().orElse(null);
+    }
+
+    /**
+     * {@code schema}'s batch output table (TRANSACT, ACCTDATA, TCATBALF) named {@code name}, or null: the KSDSs a
+     * nightly cycle's later jobs read after earlier jobs rewrote them (INTCALC reads TCATBALF after POSTTRAN).
+     */
+    public static Dataset.Table unloadable(String schema, String name) {
+        return Datasets.BATCH_OUTPUTS.stream().map(Dataset::table)
                 .filter(t -> t.schema().equals(schema) && t.name().equals(name)).findFirst().orElse(null);
     }
 
@@ -72,11 +81,22 @@ public final class OwnedTables {
         return deleted;
     }
 
-    private static Dataset output(Dataset.Table table) {
-        Dataset dataset = dataset(table);
-        if (!Datasets.BATCH_OUTPUTS.contains(dataset)) {
-            throw new IllegalArgumentException(table.qualified() + " is not reset by a batch job");
+    /**
+     * DISCGRP STEP05 (DELETE CLUSTER) and STEP10 (DEFINE CLUSTER): the disclosure-group KSDS is emptied before STEP15
+     * REPROs DISCGRP.PS into it. Returns the rows deleted.
+     */
+    @CobolSource(program = "DISCGRP", note = "STEP05 DELETE + STEP10 DEFINE AWS.M2.CARDDEMO.DISCGRP.VSAM.KSDS")
+    public static int truncate(Connection connection, Dataset.Table table) throws SQLException {
+        if (table != Datasets.DISCLOSURE_GROUPS) {
+            throw new IllegalArgumentException(table.qualified() + " is not redefined by a batch job");
         }
-        return dataset;
+        try (PreparedStatement delete = connection.prepareStatement("DELETE FROM " + table.qualified())) {
+            return delete.executeUpdate();
+        }
+    }
+
+    private static Dataset output(Dataset.Table table) {
+        return Datasets.BATCH_OUTPUTS.stream().filter(d -> d.table() == table).findFirst()
+                .orElseThrow(() -> new IllegalArgumentException(table.qualified() + " is not reset by a batch job"));
     }
 }

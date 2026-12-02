@@ -28,8 +28,10 @@ public class BatchJobRunner {
 
     private final Map<String, Job> jobs = new TreeMap<>();
     private final JobOperator jobOperator;
+    private final ObjectProvider<BatchCycleLock> cycleLock;
 
-    public BatchJobRunner(ObjectProvider<Job> jobs, JobOperator jobOperator) {
+    public BatchJobRunner(ObjectProvider<Job> jobs, JobOperator jobOperator, ObjectProvider<BatchCycleLock> cycleLock) {
+        this.cycleLock = cycleLock;
         jobs.orderedStream().forEach(j -> {
             if (this.jobs.put(j.getName(), j) != null) {
                 throw new IllegalStateException("two jobs are named " + j.getName());
@@ -47,7 +49,8 @@ public class BatchJobRunner {
         if (job == null) {
             return notRun(command, "no job " + command.job() + " (known: " + jobs.keySet() + ")");
         }
-        try {
+        BatchCycleLock lock = cycleLock.getIfAvailable();
+        try (BatchCycleLock.Held held = lock == null ? () -> { } : lock.acquire(command.job())) {
             JobExecution execution = jobOperator.start(job, command.toJobParameters());
             BatchRunResult result = BatchRunResult.ran(execution);
             log.info("JOB {} execution {} exit code {}", command.job(), execution.getId(), result.returnCode());
@@ -56,7 +59,7 @@ public class BatchJobRunner {
             return notRun(command, "instance already completed; it is not run again: " + e.getMessage());
         } catch (JobExecutionAlreadyRunningException e) {
             return notRun(command, "instance is already running: " + e.getMessage());
-        } catch (JobRestartException | InvalidJobParametersException e) {
+        } catch (BatchCycleLock.CycleRunningException | JobRestartException | InvalidJobParametersException e) {
             return notRun(command, e.getMessage());
         }
     }

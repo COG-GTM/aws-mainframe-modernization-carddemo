@@ -112,6 +112,33 @@ class BulkLoadIT {
     }
 
     @Test
+    void theDisclosureGroupsAreTruncatedForDiscgrpAndOnlyBatchOutputsAreUnloaded() throws Exception {
+        jdbc.execute("DELETE FROM disclosure_groups");
+        String line = Files.readAllLines(CarddemoPaths.find("app/data/ASCII/discgrp.txt"), StandardCharsets.ISO_8859_1)
+                .get(0);
+        String group = (line + " ".repeat(50)).substring(0, 50);
+        JsonNode loaded = client().post().uri("/internal/v1/bulk-loads/disclosure_groups")
+                .contentType(MediaType.APPLICATION_JSON).body(Map.of("records", List.of(b64(group))))
+                .retrieve().body(JsonNode.class);
+        assertThat(loaded.path("inserted").asInt()).isEqualTo(1);
+
+        JsonNode truncated = client().post().uri("/internal/v1/bulk-loads/disclosure_groups/truncate")
+                .retrieve().body(JsonNode.class);
+
+        assertThat(truncated.path("deleted").asInt()).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM disclosure_groups", Long.class)).isZero();
+        Integer transactions = client().post().uri("/internal/v1/bulk-loads/transactions/truncate")
+                .exchange((req, res) -> res.getStatusCode().value());
+        assertThat(transactions).isEqualTo(404);
+        JsonNode balances = client().get().uri("/internal/v1/bulk-loads/tran_cat_balances").retrieve()
+                .body(JsonNode.class);
+        assertThat(balances.path("records").isArray()).isTrue();
+        Integer groups = client().get().uri("/internal/v1/bulk-loads/disclosure_groups")
+                .exchange((req, res) -> res.getStatusCode().value());
+        assertThat(groups).isEqualTo(404);
+    }
+
+    @Test
     void anotherServicesTableIsNotFound() {
         Integer status = client().post().uri("/internal/v1/bulk-loads/cards").contentType(MediaType.APPLICATION_JSON)
                 .body(Map.of("records", List.of())).exchange((req, res) -> res.getStatusCode().value());

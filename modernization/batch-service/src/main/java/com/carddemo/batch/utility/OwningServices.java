@@ -89,6 +89,19 @@ public class OwningServices implements SystemOfRecord {
         return deleted.deleted();
     }
 
+    @Override
+    @CobolSource(program = "DISCGRP", note = "STEP05 DELETE + STEP10 DEFINE CLUSTER")
+    public int truncate(Dataset.Table table) {
+        Deleted deleted = client(table).post()
+                .uri("/internal/v1/bulk-loads/{table}/truncate", table.name())
+                .retrieve()
+                .body(Deleted.class);
+        if (deleted == null) {
+            throw new IllegalStateException("truncate of " + table.qualified() + " returned no result");
+        }
+        return deleted.deleted();
+    }
+
     /** The owning service's client with the job's BATCH token, resolved on first use like INTCALC's. */
     private synchronized RestClient client(Dataset.Table table) {
         String url = urls.get(table.schema());

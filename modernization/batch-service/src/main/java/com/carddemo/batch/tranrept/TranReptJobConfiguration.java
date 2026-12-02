@@ -45,8 +45,8 @@ public class TranReptJobConfiguration {
     static final String BKUP = "AWS.M2.CARDDEMO.TRANSACT.BKUP";
     static final String DALY = "AWS.M2.CARDDEMO.TRANSACT.DALY";
     static final String REPORT = "AWS.M2.CARDDEMO.TRANREPT";
-    static final String START_DATE = "START-DATE";
-    static final String END_DATE = "END-DATE";
+    public static final String START_DATE = "START-DATE";
+    public static final String END_DATE = "END-DATE";
     static final String DEFAULT_START = "2022-01-01";
     static final String DEFAULT_END = "2022-07-06";
     private static final Pattern DATE = Pattern.compile("\\d{4}-\\d{2}-\\d{2}");

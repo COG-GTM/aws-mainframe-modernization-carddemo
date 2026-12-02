@@ -77,6 +77,11 @@ class BranchMigrationCodePageIT {
         public int delete(Dataset.Table table, List<byte[]> records) {
             throw new UnsupportedOperationException();
         }
+
+        @Override
+        public int truncate(Dataset.Table table) {
+            throw new UnsupportedOperationException();
+        }
     }
 
     @TestConfiguration
