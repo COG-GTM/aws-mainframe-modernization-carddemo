@@ -37,10 +37,11 @@ public class SystemOfRecord {
     private final Environment environment;
 
     SystemOfRecord(@Value("${spring.datasource.url}") String jdbcUrl,
-                   @Value("${carddemo.batch.copybook-dir}") Path copybookDir,
+                   @Value("${carddemo.batch.copybook-dir}") String copybookDir,
                    @Value("${carddemo.batch.owner-secrets-dir:}") String secretsDir, Environment environment) {
         this.jdbcUrl = jdbcUrl;
-        this.copybookDir = copybookDir;
+        // a String: Spring resolves a Path value as a resource, which rejects the relative ../app/cpy default
+        this.copybookDir = Path.of(copybookDir);
         this.secretsDir = secretsDir.isBlank() ? null : Path.of(secretsDir);
         this.environment = environment;
     }
