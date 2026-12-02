@@ -161,9 +161,10 @@ public final class DataLoaderCli {
             try (java.util.stream.Stream<Path> files = Files.list(
                     options.dataDir().resolve(options.format().directory()))) {
                 for (Path f : files.filter(Files::isRegularFile).toList()) {
-                    if (Files.isReadable(f)) {
+                    try {
                         sources.put(f.getFileName(), Files.readAllBytes(f));
-                    } else {
+                    } catch (IOException e) {
+                        // only a dataset that is unloaded needs it: reported then
                         unreadable.add(f.getFileName());
                     }
                 }
