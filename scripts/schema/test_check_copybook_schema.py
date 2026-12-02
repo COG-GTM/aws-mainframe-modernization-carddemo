@@ -73,6 +73,30 @@ class CopybookSchemaCheckTest(unittest.TestCase):
         self.edit("app/cpy/CVTRA03Y.cpy", "PIC X(50)", "PIC X(60)")
         self.assertTrue(any("TRAN-TYPE-DESC PIC X(50) != copybook X(60)" in e for e in self.errors()))
 
+    def test_field_with_value_clause_is_still_required(self):
+        self.edit("app/cpy/CVTRA03Y.cpy", "PIC X(50).", "PIC X(50) VALUE SPACES.")
+        self.assertEqual([], self.errors())
+        self.edit(c.DOC, "| `TRAN-TYPE-DESC` | `X(50)` | `description` | `VARCHAR(50)` | null | T |\n", "")
+        self.assertTrue(any("TRAN-TYPE-DESC" in e for e in self.errors()))
+
+    def test_later_alter_table_is_applied(self):
+        path = self.tmp / MIGRATIONS.format("card") / "V10__widen.sql"
+        path.write_text("ALTER TABLE cards ALTER COLUMN embossed_name TYPE VARCHAR(60);\n")
+        self.assertTrue(any("embossed_name documented as VARCHAR(50), DDL has VARCHAR(60)" in e
+                            for e in self.errors()))
+        path.write_text("ALTER TABLE cards ALTER COLUMN active_status SET NOT NULL;\n")
+        self.assertTrue(any("active_status documented null, DDL NOT NULL" in e for e in self.errors()))
+        path.write_text("ALTER TABLE cards RENAME COLUMN active_status TO status;\n")
+        self.assertTrue(any("is not modelled" in e for e in self.errors()))
+
+    def test_table_without_copybook_can_be_listed(self):
+        path = self.tmp / MIGRATIONS.format("account") / "V9__postings.sql"
+        path.write_text("CREATE TABLE account_postings (\n    id                   BIGINT NOT NULL\n);\n")
+        self.assertTrue(any("account.account_postings: table has no section" in e for e in self.errors()))
+        doc = self.tmp / c.DOC
+        doc.write_text(doc.read_text() + "| `account.account_postings` | posting ledger |\n")
+        self.assertEqual([], self.errors())
+
     def test_type_rules(self):
         self.assertIsNone(c.type_rule_error("S9(09)V99", "NUMERIC(11,2)"))
         self.assertIsNone(c.type_rule_error("9(04)", "SMALLINT"))

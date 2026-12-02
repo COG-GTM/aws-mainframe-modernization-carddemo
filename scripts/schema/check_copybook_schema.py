@@ -12,8 +12,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 DOC = "docs/migration/copybook-to-schema.md"
 SECTION = re.compile(r"^### (\w+) ([\w, -]+?) → `(\w+)\.(\w+)`\s*$")
-PIC_LINE = re.compile(r"^\s*(\d\d)\s+([\w-]+)(?:\s+PIC\s+(\S+?))?\.?\s*$")
+PIC_LINE = re.compile(r"^\s*(\d\d)\s+([\w-]+)(?:\s+PIC\s+([^\s.]+(?:\.\d+)?))?(?:\s+[^.]*)?\.?\s*$")
 CREATE = re.compile(r"CREATE TABLE (\w+) \((.*?)\n\);", re.S)
+ALTER = re.compile(r"ALTER TABLE (?:ONLY )?(\w+)\s+(.*?);", re.S)
+EXEMPT = re.compile(r"^\| `(\w+)\.(\w+)` \|", re.M)
 COLUMN = re.compile(r"^\s+(\w+)\s+(.*?)(\s+NOT NULL)?(\s+DEFAULT\s+\S+)?(\s+GENERATED .*)?,?$")
 
 
@@ -43,23 +45,60 @@ def cobol_records(root, source, records):
     return fields
 
 
+def migration_version(path):
+    return tuple(int(n) for n in re.match(r"V([\d_]+?)__", path.name).group(1).split("_"))
+
+
 def ddl_tables(root):
-    """{(schema, table): {column: (type, not_null)}} from every service's Flyway scripts."""
-    tables = {}
-    for sql in sorted(root.glob("modernization/*-service/src/main/resources/db/migration/V*.sql")):
+    """{(schema, table): {column: (type, not_null)}} after applying every service's Flyway scripts in version order.
+
+    ALTER TABLE ADD/DROP COLUMN, ALTER COLUMN TYPE and SET/DROP NOT NULL are applied; any other ALTER TABLE form on a
+    tracked table is reported so the doc cannot silently drift from the deployed schema.
+    """
+    tables, errors = {}, []
+    scripts = root.glob("modernization/*-service/src/main/resources/db/migration/V*.sql")
+    for sql in sorted(scripts, key=lambda p: (p.relative_to(root).parts[1], migration_version(p))):
         schema = sql.relative_to(root).parts[1].removesuffix("-service")
-        for name, body in CREATE.findall(sql.read_text()):
+        text = re.sub(r"--[^\n]*", "", sql.read_text())
+        for name, body in CREATE.findall(text):
             if name.upper().startswith("BATCH_"):
                 continue
             cols = {}
             for line in body.splitlines():
                 if not line.strip() or line.strip().startswith("CONSTRAINT") or line.startswith("        "):
                     continue
-                m = COLUMN.match(line)
-                col, typ, nn, _, gen = m.groups()
+                col, typ, nn, _, gen = COLUMN.match(line).groups()
                 cols[col] = (norm(typ), bool(nn or gen))
             tables[(schema, name)] = cols
-    return tables
+        for name, actions in ALTER.findall(text):
+            cols = tables.get((schema, name))
+            if cols is None:
+                continue
+            for action in (a.strip() for a in actions.split(",")):
+                errors += alter_column(cols, action, f"{sql.name}: ALTER TABLE {name}")
+    return tables, errors
+
+
+def alter_column(cols, action, where):
+    m = re.fullmatch(r"ADD COLUMN (\w+) (.*?)( NOT NULL)?( DEFAULT \S+)?", action, re.S)
+    if m:
+        cols[m.group(1)] = (norm(m.group(2)), bool(m.group(3)))
+        return []
+    m = re.fullmatch(r"DROP COLUMN (\w+)", action)
+    if m:
+        cols.pop(m.group(1), None)
+        return []
+    m = re.fullmatch(r"ALTER COLUMN (\w+) (?:SET DATA )?TYPE (.*?)(?: USING .*)?", action, re.S)
+    if m and m.group(1) in cols:
+        cols[m.group(1)] = (norm(m.group(2)), cols[m.group(1)][1])
+        return []
+    m = re.fullmatch(r"ALTER COLUMN (\w+) (SET|DROP) NOT NULL", action)
+    if m and m.group(1) in cols:
+        cols[m.group(1)] = (cols[m.group(1)][0], m.group(2) == "SET")
+        return []
+    if re.match(r"ADD CONSTRAINT|DROP CONSTRAINT|ALTER COLUMN \w+ (SET|DROP) DEFAULT", action):
+        return []
+    return [f"{where}: '{action}' is not modelled by this check; extend alter_column"]
 
 
 def doc_sections(text):
@@ -106,10 +145,11 @@ def type_rule_error(pic, typ):
 
 
 def check(root=ROOT):
-    errors = []
-    tables = ddl_tables(root)
-    sections = doc_sections((root / DOC).read_text())
-    documented = set()
+    tables, errors = ddl_tables(root)
+    doc = (root / DOC).read_text()
+    sections = doc_sections(doc)
+    exempt_part = doc.split("| Table without a copybook |", 1)
+    documented = set(EXEMPT.findall(exempt_part[1])) if len(exempt_part) == 2 else set()
     for source, records, schema, table, rows, extras in sections:
         where = f"{source} → {schema}.{table}"
         documented.add((schema, table))

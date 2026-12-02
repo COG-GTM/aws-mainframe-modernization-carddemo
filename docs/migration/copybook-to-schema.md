@@ -26,7 +26,7 @@ constraints.
 | **M** | `PIC S9(n)V99` DISPLAY | `NUMERIC(n+2,2)`, NOT NULL | Trailing overpunch sign decoded (L4). The column is sized from the picture of the field the value lands in (L2); stores into it truncate (`RoundingMode.DOWN`, L1) in Java, the column never rounds. Lossless (negative zero, which the overpunch can encode, becomes 0). |
 | **D** | date `PIC X(10)` `YYYY-MM-DD` that COBOL validates (L8) | `DATE`, nullable | **Invalid-date handling:** all spaces, all zeros (`0000-00-00`, `0000000000`) or LOW-VALUES → NULL; a valid ISO date → `DATE`; anything else is a load error naming the record key and field, and the step fails (no silent coercion, L21). Online writers only store valid dates (COACTUPC `EDIT-DATE-CCYYMMDD`). Export renders `YYYY-MM-DD`; NULL exports as spaces. Text compares keep COBOL semantics through `coalesce(to_char(d, 'YYYY-MM-DD'), '          ')`, e.g. CBTRN02C `1500-B-LOOKUP-ACCT` (`ACCT-EXPIRAION-DATE >= DALYTRAN-ORIG-TS (1:10)`). *Loss:* a non-blank invalid date cannot be stored. |
 | **S** | timestamp `PIC X(26)` | `CHAR(26) COLLATE "C"` NOT NULL **plus** `TIMESTAMP(6)` nullable | ADR-0012 / L7: the 26 bytes are kept verbatim (file format `YYYY-MM-DD HH:MM:SS.ffffff`, DB2 format `YYYY-MM-DD-HH.MM.SS.ffffff` from CBTRN02C `Z-GET-DB2-FORMAT-TIMESTAMP`, COTRN02C `ADD-TRANSACTION`'s `YYYY-MM-DD` + 16 spaces, or blanks). The `*_at` column is parsed from either full format, or midnight for a date-only value, and is NULL otherwise; it is for display and date arithmetic only. Key-order reads and text-slice selections (TRANREPT's `INCLUDE` on bytes 1–10) use the text. Lossless. |
-| **F** | `FILLER` | not stored | Exported as spaces; the golden compare masks FILLER only where the COBOL output itself comes from `app/data` padding (L9, prior-work-lessons §7.4). *Loss:* non-space FILLER content (e.g. CBIMPORT's binary zeros). |
+| **F** | `FILLER` | not stored | Export writes the FILLER bytes the producing COBOL program writes: spaces where it moves spaces or reads a space-padded record, LOW-VALUES where it `INITIALIZE`s binary zeros (CBIMPORT, L9). The golden compare masks FILLER only where the COBOL output comes from `app/data` padding (prior-work-lessons §7.4). *Loss:* FILLER content that no program produces (e.g. bytes left over in a loaded VSAM record) is not kept. |
 | **P** | `SEC-USR-PWD` | `password_hash VARCHAR(60)` | Clear-text password replaced by its BCrypt hash (ADR-0008, L33). *Loss (deliberate):* the password cannot be exported. |
 | **R** | whole record as bytes | `BYTEA` with an `octet_length` `CHECK` | Bytes kept as read, in their code page, so rejects copy the original input (L23). Lossless. |
 
@@ -41,7 +41,7 @@ Keys and indexes:
   card, and the TRANSACT AIX key repeats on every blank `TRAN-PROC-TS`.
 - No foreign keys: VSAM has none, and programs check lookups at run time, abending where COBOL abends (CBACT04C
   `1200-A-GET-DEFAULT-INT-RATE`, L21). The only foreign keys are between batch staging tables.
-- Rewritten records (`accounts`, `customers`, `cards`, `users`) carry `version` for `@Version` (ADR-0006, L18).
+- Rewritten records (`accounts`, `customers`, `cards`, `users`, `tran_cat_balances`) carry `version` for `@Version` (ADR-0006, L18).
 
 ## 2. Field mapping
 
@@ -176,6 +176,10 @@ TCATBALF (`TCATBALF.jcl` `KEYS(17 0)`, LRECL 50). Primary key `(acct_id, type_cd
 | `TRAN-CAT-BAL` | `S9(09)V99` | `balance` | `NUMERIC(11,2)` | NOT NULL | M; written by CBTRN02C `2700-UPDATE-TCATBAL` |
 | `FILLER` | `X(22)` | — | — | — | F |
 
+| Column without a field | Type | Null | Purpose |
+|---|---|---|---|
+| `version` | `BIGINT` | NOT NULL | Optimistic lock for `TranCatBalance` (ADR-0006), rewritten by CBTRN02C `2700-UPDATE-TCATBAL` |
+
 ### CVTRA02Y DIS-GROUP-RECORD → `transaction.disclosure_groups`
 
 DISCGRP (`DISCGRP.jcl` `KEYS(16 0)`, LRECL 50). Primary key `(acct_group_id, type_cd, cat_cd)` = `DIS-GROUP-KEY`.
@@ -225,6 +229,8 @@ order of COUSR00C depends on `COLLATE "C"` (L12).
 
 | Column without a field | Type | Null | Purpose |
 |---|---|---|---|
+| `password_case_folded` | `BOOLEAN` | NOT NULL | `true` when the loader hashed the upper-cased migrated password, so sign-on upper-cases the input; `false` after any later password write (architecture.md §10, L33) |
+| `token_version` | `BIGINT` | NOT NULL | JWT `tv` claim; bumped on type or password change or delete (architecture.md §10) |
 | `version` | `BIGINT` | NOT NULL | Optimistic lock for COUSR02C (L18) |
 
 ### CVTRA06Y DALYTRAN-RECORD → `batch.dalytran_input`
@@ -232,16 +238,18 @@ order of COUSR00C depends on `COLLATE "C"` (L12).
 POSTTRAN DD `DALYTRAN` (`AWS.M2.CARDDEMO.DALYTRAN.PS`, sequential, LRECL 350), read by CBTRN02C. Staging, not a
 KSDS: primary key `(job_instance_id, record_seq)` = the job run and the record's position in the file (L23).
 `DALYTRAN-ID` is not unique here; duplicates are caught when CBTRN02C `2900-WRITE-TRANSACTION-FILE` writes TRANSACT.
+Numeric fields that do not decode stage as NULL rather than failing the load: CBTRN02C validates the card and
+account before using them, so such a record must still be rejectable with its original bytes (`raw_record`).
 
 | Field | PIC | Column | Type | Null | Conversion and loss |
 |---|---|---|---|---|---|
 | `DALYTRAN-ID` | `X(16)` | `dalytran_id` | `VARCHAR(16) COLLATE "C"` | null | T |
 | `DALYTRAN-TYPE-CD` | `X(02)` | `type_cd` | `VARCHAR(2) COLLATE "C"` | null | T |
-| `DALYTRAN-CAT-CD` | `9(04)` | `cat_cd` | `SMALLINT` | NOT NULL | N |
+| `DALYTRAN-CAT-CD` | `9(04)` | `cat_cd` | `SMALLINT` | null | N, except non-numeric bytes stage as NULL instead of failing |
 | `DALYTRAN-SOURCE` | `X(10)` | `source` | `VARCHAR(10)` | null | T |
 | `DALYTRAN-DESC` | `X(100)` | `description` | `VARCHAR(100)` | null | T |
-| `DALYTRAN-AMT` | `S9(09)V99` | `amt` | `NUMERIC(11,2)` | NOT NULL | M |
-| `DALYTRAN-MERCHANT-ID` | `9(09)` | `merchant_id` | `BIGINT` | NOT NULL | N |
+| `DALYTRAN-AMT` | `S9(09)V99` | `amt` | `NUMERIC(11,2)` | null | M, except non-numeric bytes stage as NULL |
+| `DALYTRAN-MERCHANT-ID` | `9(09)` | `merchant_id` | `BIGINT` | null | N, except non-numeric bytes stage as NULL |
 | `DALYTRAN-MERCHANT-NAME` | `X(50)` | `merchant_name` | `VARCHAR(50)` | null | T |
 | `DALYTRAN-MERCHANT-CITY` | `X(50)` | `merchant_city` | `VARCHAR(50)` | null | T |
 | `DALYTRAN-MERCHANT-ZIP` | `X(10)` | `merchant_zip` | `VARCHAR(10)` | null | T |
@@ -276,7 +284,11 @@ Primary key `(job_instance_id, record_seq)`, FK to the rejected `dalytran_input`
 ## 3. Not migrated here
 
 - TRXFL (COSTM01) and EXPORT.DATA (CVEXPORT) are batch work datasets kept as files/bytes (architecture.md §5.1).
-- `account.account_postings`, `transaction.posting_outbox` and the GDG catalog are not VSAM records; they come with
-  the posting and batch tickets.
 - JPA entities and the dataset loader (which implements rules K, T, N, M, D, S on load and export) are the next
   steps of this phase.
+- `account.account_postings`, `transaction.posting_outbox` and the GDG catalog are not VSAM records; they come with
+  the posting and batch tickets. A service table with no copybook is listed in the table below, with its reason, so
+  the schema check accepts it without a field mapping:
+
+| Table without a copybook | Reason |
+|---|---|
