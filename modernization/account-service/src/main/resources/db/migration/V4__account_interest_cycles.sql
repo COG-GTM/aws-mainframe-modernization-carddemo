@@ -3,7 +3,7 @@
 -- another PARM-DATE in the same month is refused, so a month is charged once (L15, L22).
 CREATE TABLE interest_cycles (
     acct_id          BIGINT        NOT NULL,
-    cycle_month      CHAR(6)       NOT NULL COLLATE "C",
+    cycle_month      VARCHAR(6)    NOT NULL COLLATE "C",
     parm_date        VARCHAR(10)   NOT NULL COLLATE "C",
     total_interest   NUMERIC(11,2) NOT NULL,
     curr_bal_before  NUMERIC(12,2) NOT NULL,

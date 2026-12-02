@@ -1,0 +1,7 @@
+# s4.4 golden set for INTCALC (CBACT04C), run on the sample data after POSTTRAN (CBTRN02C).
+# Columns: dataset, file, RECFM, LRECL, layout source, records. Read by data-loader --golden (GoldenSetCheck).
+AWS.M2.CARDDEMO.SYSTRAN(+1)	TRANSACT	FB	350	app/cpy/CVTRA05Y.cpy	TRAN-RECORD
+AWS.M2.CARDDEMO.ACCTDATA.VSAM.KSDS	ASCII/acctdata.txt	LS	300	app/cpy/CVACT01Y.cpy	ACCOUNT-RECORD
+AWS.M2.CARDDEMO.TCATBALF.VSAM.KSDS	ASCII/tcatbal.txt	LS	50	app/cpy/CVTRA01Y.cpy	TRAN-CAT-BAL-RECORD
+AWS.M2.CARDDEMO.CARDXREF.VSAM.KSDS	ASCII/cardxref.txt	LS	50	app/cpy/CVACT03Y.cpy	CARD-XREF-RECORD
+AWS.M2.CARDDEMO.DISCGRP.VSAM.KSDS	ASCII/discgrp.txt	LS	50	app/cpy/CVTRA02Y.cpy	DIS-GROUP-RECORD

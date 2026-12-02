@@ -91,8 +91,14 @@ final class GnuCobol {
      */
     static void loadKsds(Path work, String name, Path lineSequential, Path ksds, int lrecl, int keyOffset, int keyLength)
             throws IOException, InterruptedException {
+        loadKsds(work, name, lineSequential, ksds, lrecl, keyOffset, keyLength, -1, 0);
+    }
+
+    /** As {@link #loadKsds(Path, String, Path, Path, int, int, int)}, with an alternate key WITH DUPLICATES (AIX). */
+    static void loadKsds(Path work, String name, Path lineSequential, Path ksds, int lrecl, int keyOffset, int keyLength,
+                         int altOffset, int altLength) throws IOException, InterruptedException {
         Path exe = compile(work, "LD" + name, List.of(write(work, "LD" + name, repro(lrecl, keyOffset, keyLength,
-                true))));
+                altOffset, altLength, true))));
         Run run = run(exe, Map.of("INFILE", lineSequential, "KSDSFILE", ksds), null);
         if (run.exitCode() != 0) {
             throw new IllegalStateException("KSDS load " + name + " failed:\n" + run.output());
@@ -102,8 +108,14 @@ final class GnuCobol {
     /** Unloads a KSDS in key order to a line-sequential file (the s3.4 unloader's ASCII form). */
     static void unloadKsds(Path work, String name, Path ksds, Path lineSequential, int lrecl, int keyOffset,
                            int keyLength) throws IOException, InterruptedException {
+        unloadKsds(work, name, ksds, lineSequential, lrecl, keyOffset, keyLength, -1, 0);
+    }
+
+    /** As {@link #unloadKsds(Path, String, Path, Path, int, int, int)}, for a KSDS loaded with an alternate key. */
+    static void unloadKsds(Path work, String name, Path ksds, Path lineSequential, int lrecl, int keyOffset,
+                           int keyLength, int altOffset, int altLength) throws IOException, InterruptedException {
         Path exe = compile(work, "UL" + name, List.of(write(work, "UL" + name, repro(lrecl, keyOffset, keyLength,
-                false))));
+                altOffset, altLength, false))));
         Files.createDirectories(lineSequential.getParent());
         Run run = run(exe, Map.of("INFILE", lineSequential, "KSDSFILE", ksds), null);
         if (run.exitCode() != 0) {
@@ -118,10 +130,23 @@ final class GnuCobol {
     }
 
     /** IDCAMS REPRO between a line-sequential file and an indexed file, either direction. */
-    private static String repro(int lrecl, int keyOffset, int keyLength, boolean load) {
+    private static String repro(int lrecl, int keyOffset, int keyLength, int altOffset, int altLength,
+                                boolean load) {
         String prefix = keyOffset == 0 ? "" : "           05 FILLER              PIC X(" + keyOffset + ").\n";
         int rest = lrecl - keyOffset - keyLength;
         String suffix = rest == 0 ? "" : "           05 FILLER              PIC X(" + rest + ").\n";
+        String altSelect = "";
+        if (altOffset >= 0) {
+            if (altOffset < keyOffset + keyLength) {
+                throw new IllegalArgumentException("alternate key must follow the record key");
+            }
+            int gap = altOffset - keyOffset - keyLength;
+            int tail = lrecl - altOffset - altLength;
+            suffix = (gap == 0 ? "" : "           05 FILLER              PIC X(" + gap + ").\n")
+                    + "           05 KSDS-ALT-KEY        PIC X(" + altLength + ").\n"
+                    + (tail == 0 ? "" : "           05 FILLER              PIC X(" + tail + ").\n");
+            altSelect = "\n                  ALTERNATE RECORD KEY IS KSDS-ALT-KEY WITH DUPLICATES";
+        }
         String open = load ? "OPEN INPUT LS-FILE OUTPUT KSDS-FILE" : "OPEN INPUT KSDS-FILE OUTPUT LS-FILE";
         String read = load ? "READ LS-FILE" : "READ KSDS-FILE NEXT";
         String write = load ? "WRITE KSDS-REC FROM LS-REC" : "WRITE LS-REC FROM KSDS-REC";
@@ -137,7 +162,7 @@ final class GnuCobol {
                            SELECT KSDS-FILE ASSIGN TO KSDSFILE
                                   ORGANIZATION IS INDEXED
                                   ACCESS MODE IS SEQUENTIAL
-                                  RECORD KEY IS KSDS-KEY
+                                  RECORD KEY IS KSDS-KEY%s
                                   FILE STATUS IS KSDS-STATUS.
                        DATA DIVISION.
                        FILE SECTION.
@@ -170,6 +195,6 @@ final class GnuCobol {
                            END-PERFORM
                            CLOSE LS-FILE KSDS-FILE
                            GOBACK.
-                """.formatted(lrecl, prefix, keyLength, suffix, open, read, write, "READ");
+                """.formatted(altSelect, lrecl, prefix, keyLength, suffix, open, read, write, "READ");
     }
 }

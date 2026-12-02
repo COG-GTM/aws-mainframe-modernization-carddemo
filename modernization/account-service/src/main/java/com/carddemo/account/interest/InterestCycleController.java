@@ -30,7 +30,7 @@ public class InterestCycleController {
 
     /** Request body: account, JCL PARM-DATE and WS-TOTAL-INT. */
     @CobolSource(program = "CBACT04C", paragraph = "1050-UPDATE-ACCOUNT")
-    public record Request(@NotNull Long acctId, @NotNull @Pattern(regexp = "[0-9]{6}[0-9 ]{0,4}") String parmDate,
+    public record Request(@NotNull Long acctId, @NotNull @Pattern(regexp = "[0-9]{4}(0[1-9]|1[0-2])[0-9 ]{0,4}") String parmDate,
                           @NotNull BigDecimal totalInterest) {
     }
 

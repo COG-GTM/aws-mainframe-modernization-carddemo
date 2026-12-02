@@ -18,9 +18,9 @@ public class AccountServiceInterestCycles implements AccountInterestCycles {
 
     private final RestClient client;
 
-    public AccountServiceInterestCycles(RestClient.Builder builder,
+    public AccountServiceInterestCycles(
             @Value("${carddemo.batch.account-service-url:http://localhost:8082}") String accountServiceUrl) {
-        this.client = builder.baseUrl(accountServiceUrl).build();
+        this.client = RestClient.create(accountServiceUrl);
     }
 
     @Override

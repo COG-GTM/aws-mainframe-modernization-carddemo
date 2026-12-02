@@ -23,7 +23,7 @@ import org.springframework.transaction.annotation.Transactional;
 @CobolSource(program = "CBACT04C", paragraph = "1050-UPDATE-ACCOUNT")
 public class InterestCycleService {
 
-    private static final Pattern PARM_DATE = Pattern.compile("[0-9]{6}[0-9 ]{0,4}");
+    private static final Pattern PARM_DATE = Pattern.compile("[0-9]{4}(0[1-9]|1[0-2])[0-9 ]{0,4}");
 
     private final AccountRepository accounts;
     private final InterestCycleRepository cycles;
