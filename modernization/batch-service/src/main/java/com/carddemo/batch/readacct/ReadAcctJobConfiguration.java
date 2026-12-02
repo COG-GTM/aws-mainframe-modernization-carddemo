@@ -27,6 +27,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import org.springframework.batch.core.job.Job;
+import org.springframework.batch.core.job.parameters.InvalidJobParametersException;
 import org.springframework.batch.core.scope.context.ChunkContext;
 import org.springframework.batch.core.step.StepContribution;
 import org.springframework.batch.core.step.StepExecution;
@@ -55,7 +56,14 @@ public class ReadAcctJobConfiguration {
     @Bean
     Job readAcctJob(JclJobs jcl, DatasetResolver resolver) {
         return jcl.job(JOB)
-                .validator(jcl.requiredDds("ACCTFILE"))
+                .validator(parameters -> {
+                    jcl.requiredDds("ACCTFILE").validate(parameters);
+                    for (String dd : OUTPUTS) {
+                        if (parameters.getString(BatchCommandLine.DD_PREFIX + dd) == null) {
+                            throw new InvalidJobParametersException("output DD " + dd + " is not bound");
+                        }
+                    }
+                })
                 .start(jcl.tasklet("STEP05", new Step05(resolver)::execute).build())
                 .build();
     }
@@ -171,7 +179,7 @@ public class ReadAcctJobConfiguration {
             try {
                 Files.createDirectories(dir);
                 // one exclusive, no-follow open: the temporary entry cannot be swapped between create and write
-                temp = dir.resolve("." + path.getFileName() + "." + UUID.randomUUID() + ".new");
+                temp = dir.resolve("." + UUID.randomUUID() + ".new");
                 try (SeekableByteChannel channel = Files.newByteChannel(temp, Set.of(StandardOpenOption.CREATE_NEW,
                         StandardOpenOption.WRITE, LinkOption.NOFOLLOW_LINKS),
                         PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")))) {
