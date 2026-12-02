@@ -18,7 +18,7 @@ arithmetic, transactional updates, batch chunking with restart, and a documented
 - springdoc-openapi (the release line compatible with the chosen Boot line, pinned in s2.2) exposes `/v3/api-docs`; the spec is committed under `modernization/api/`.
 - Maven multi-module build under `modernization/` (parent POM pins versions); builds run with
   `JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64`.
-- Tests: JUnit 5, Spring Boot Test, Testcontainers PostgreSQL ≥ 1.21, ArchUnit. No H2.
+- Tests: JUnit Jupiter (6.x with Boot 4.2, Boot-managed), Spring Boot Test, Testcontainers PostgreSQL ≥ 1.21, ArchUnit. No H2.
 - Logging: JSON to stdout with `traceId`; Micrometer tracing.
 
 ## Consequences

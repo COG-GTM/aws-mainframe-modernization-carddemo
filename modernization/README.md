@@ -25,6 +25,8 @@ name exists in `docs/migration/inventory.json`) run in `test`; `*IT` classes sta
 
 ## Local stack
 
+Needs Docker Engine 26+ and Compose 2.26+ (the service secret mounts use `volume.subpath`).
+
 ```bash
 cd modernization
 docker compose up -d --build --wait     # postgres + 5 services, all healthy

@@ -38,11 +38,11 @@ allocated exactly once, and every `PROGRAM` `PARAGRAPH` reference names a paragr
 | Migrations | Flyway (one history table per schema) | Boot-managed | [0012](../adr/0012-data-types-and-persistence-conventions.md) |
 | API docs | springdoc-openapi (`/v3/api-docs`), committed spec per service | **3.2.1** (`springdoc-openapi-starter-webmvc-api`, the line built against Boot 4.2.0) | [0003](../adr/0003-frontend-stack.md) |
 | Build | Maven multi-module, `JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64` | 3.9.x | [0002](../adr/0002-backend-stack.md) |
-| Backend tests | JUnit 5, Spring Boot Test, Testcontainers PostgreSQL (never H2), ArchUnit | Testcontainers 2.0.5 (Boot-managed), ArchUnit 1.5.1 | [0013](../adr/0013-verification-golden-set-and-flow-tests.md) |
+| Backend tests | JUnit Jupiter (6.x, Boot-managed), Spring Boot Test, Testcontainers PostgreSQL (never H2), ArchUnit | Testcontainers 2.0.5 (Boot-managed), ArchUnit 1.5.1 | [0013](../adr/0013-verification-golden-set-and-flow-tests.md) |
 | Frontend | React + TypeScript + Vite, React Router | React 18.3, TS 5.x, Vite 5.x, Router 6.x | [0003](../adr/0003-frontend-stack.md) |
 | API client | Generated from the OpenAPI specs (`openapi-typescript` + `openapi-fetch`) | — | [0003](../adr/0003-frontend-stack.md) |
 | Flow tests | Playwright (against the Compose stack) | 1.4x | [0013](../adr/0013-verification-golden-set-and-flow-tests.md) |
-| Runtime | Docker Compose locally; GitHub Actions CI | Compose v2 | [0011](../adr/0011-runtime-docker-compose-and-github-actions.md) |
+| Runtime | Docker Compose locally; GitHub Actions CI | Compose ≥ 2.26 and Docker Engine ≥ 26 (`volume.subpath` secret mounts) | [0011](../adr/0011-runtime-docker-compose-and-github-actions.md) |
 
 ## 3. System view
 
