@@ -1,5 +1,7 @@
 package com.carddemo.account.interest;
 
+import com.carddemo.common.security.InternalApi;
+import com.carddemo.common.security.ServiceTokens;
 import com.carddemo.common.traceability.CobolSource;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
@@ -16,8 +18,11 @@ import org.springframework.web.bind.annotation.RestController;
  * {@code POST /internal/v1/interest-cycles} (architecture.md §5.2): batch-service's INTCALC job applies CBACT04C
  * {@code 1050-UPDATE-ACCOUNT} here, since batch-service never writes the account schema (ADR-0004). 201 when applied,
  * 200 for a replay with the same PARM-DATE (the stored result), 409 for another PARM-DATE of the same month.
+ * Only a running batch-service job execution may call it: the {@code BATCH} service identity (ADR-0008 /
+ * architecture §10, L37).
  */
 @RestController
+@InternalApi(callers = ServiceTokens.BATCH)
 @RequestMapping("/internal/v1/interest-cycles")
 @CobolSource(program = "CBACT04C", paragraph = "1050-UPDATE-ACCOUNT")
 public class InterestCycleController {

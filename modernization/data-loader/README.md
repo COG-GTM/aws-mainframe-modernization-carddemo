@@ -12,7 +12,9 @@ JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 mvn -B -pl data-loader -am package 
 # against the compose stack (services must have run their Flyway migrations first). Copy only the five service
 # passwords, outside the checkout, and delete them afterwards (or export AUTH_DB_PASSWORD=... etc. instead):
 secrets=$(mktemp -d)
-for s in auth account card transaction batch; do docker compose cp "postgres:/run/secrets/carddemo/$s" "$secrets/"; done
+for s in auth account card transaction batch; do
+  mkdir "$secrets/$s" && docker compose cp "postgres:/run/secrets/carddemo/$s/spring.datasource.password" "$secrets/$s/"
+done
 # Java 21 (the jar targets it); the URL follows the compose port mapping.
 export CARDDEMO_DB_URL="jdbc:postgresql://localhost:${POSTGRES_PORT:-5432}/carddemo"
 /usr/lib/jvm/java-21-openjdk-amd64/bin/java -jar data-loader/target/data-loader.jar --source=EBCDIC --replace --sample-users --secrets-dir="$secrets"
@@ -69,7 +71,9 @@ sequential, read as the same per-schema roles.
 
 ```bash
 secrets=$(mktemp -d)
-for s in auth account card transaction batch; do docker compose cp "postgres:/run/secrets/carddemo/$s" "$secrets/"; done
+for s in auth account card transaction batch; do
+  mkdir "$secrets/$s" && docker compose cp "postgres:/run/secrets/carddemo/$s/spring.datasource.password" "$secrets/$s/"
+done
 out=$(mktemp -d)   # the files hold the sample PII: owner-only, outside the checkout, never app/data
 # a dataset unloads in the --source it was loaded from, so each unload follows its own load;
 # --replace clears the tables (posted transactions too): run this against a local sample database only

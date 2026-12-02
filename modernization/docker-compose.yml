@@ -1,6 +1,7 @@
 # CardDemo local stack (ADR-0011): PostgreSQL 16 + the five services. Ports bind to 127.0.0.1 only (L39).
 # No credential is committed: the postgres entrypoint writes random (or .env) passwords into the
-# carddemo-secrets volume, and each service mounts only its own sub-directory (L36).
+# carddemo-secrets volume, and each service mounts only its own sub-directory (L36). The same applies to the
+# service-to-service signing key and client secrets (ADR-0008 / architecture §10); /internal/v1/** needs a service JWT.
 #   docker compose up -d --build --wait      # every container healthy
 #   docker compose down -v                   # also drops the database and generated secrets
 name: carddemo
@@ -10,6 +11,8 @@ x-service: &service
   depends_on:
     postgres:
       condition: service_healthy
+      # postgres's entrypoint rewrites the DB passwords and service secrets; services read them only at startup
+      restart: true
 
 services:
   postgres:
@@ -25,6 +28,12 @@ services:
       CARD_DB_PASSWORD: ${CARD_DB_PASSWORD:-}
       TRANSACTION_DB_PASSWORD: ${TRANSACTION_DB_PASSWORD:-}
       BATCH_DB_PASSWORD: ${BATCH_DB_PASSWORD:-}
+      # Service-to-service auth (ADR-0008 / architecture §10): random when unset, as above.
+      AUTH_SIGNING_KEY: ${AUTH_SIGNING_KEY:-}
+      ACCOUNT_CLIENT_SECRET: ${ACCOUNT_CLIENT_SECRET:-}
+      CARD_CLIENT_SECRET: ${CARD_CLIENT_SECRET:-}
+      TRANSACTION_CLIENT_SECRET: ${TRANSACTION_CLIENT_SECRET:-}
+      BATCH_CLIENT_SECRET: ${BATCH_CLIENT_SECRET:-}
     volumes:
       - ./postgres/carddemo-entrypoint.sh:/carddemo/carddemo-entrypoint.sh:ro
       - ./postgres/init:/docker-entrypoint-initdb.d:ro
@@ -81,6 +90,8 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/carddemo
       CARDDEMO_COPYBOOK_DIR: /opt/carddemo/app/cpy
       CARDDEMO_BATCH_WINDOW_URL: http://batch-service:8085
+      CARDDEMO_INTERNALAUTH_JWKSURI: http://auth-service:8081/.well-known/jwks.json
+      CARDDEMO_INTERNALAUTH_TOKENURI: http://auth-service:8081/oauth2/token
     volumes:
       - type: volume
         source: carddemo-secrets
@@ -113,6 +124,8 @@ services:
     environment:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/carddemo
       CARDDEMO_COPYBOOK_DIR: /opt/carddemo/app/cpy
+      CARDDEMO_INTERNALAUTH_JWKSURI: http://auth-service:8081/.well-known/jwks.json
+      CARDDEMO_INTERNALAUTH_TOKENURI: http://auth-service:8081/oauth2/token
     volumes:
       - type: volume
         source: carddemo-secrets
@@ -146,6 +159,8 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/carddemo
       CARDDEMO_COPYBOOK_DIR: /opt/carddemo/app/cpy
       CARDDEMO_BATCH_WINDOW_URL: http://batch-service:8085
+      CARDDEMO_INTERNALAUTH_JWKSURI: http://auth-service:8081/.well-known/jwks.json
+      CARDDEMO_INTERNALAUTH_TOKENURI: http://auth-service:8081/oauth2/token
     volumes:
       - type: volume
         source: carddemo-secrets
@@ -177,6 +192,8 @@ services:
         MAVEN_MIRROR_URL: ${MAVEN_MIRROR_URL:-}
     environment:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/carddemo
+      CARDDEMO_INTERNALAUTH_JWKSURI: http://auth-service:8081/.well-known/jwks.json
+      CARDDEMO_INTERNALAUTH_TOKENURI: http://auth-service:8081/oauth2/token
       CARDDEMO_BATCH_DATASETS_ROOT: /var/lib/carddemo/datasets
       CARDDEMO_BATCH_ACCOUNTSERVICEURL: http://account-service:8082
       # s4.6: COMBTRAN, CBIMPORT and TRANBKP write these services' tables through their /internal/v1 bulk loads

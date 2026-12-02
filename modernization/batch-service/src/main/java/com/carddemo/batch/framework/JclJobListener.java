@@ -1,5 +1,6 @@
 package com.carddemo.batch.framework;
 
+import com.carddemo.common.security.ServiceTokenClient;
 import com.carddemo.common.traceability.NoCobolSource;
 import java.time.Clock;
 import java.time.LocalDateTime;
@@ -16,6 +17,7 @@ import org.springframework.batch.core.listener.JobExecutionListener;
 import org.springframework.batch.core.listener.StepExecutionListener;
 import org.springframework.batch.core.repository.JobRepository;
 import org.springframework.batch.core.step.StepExecution;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
@@ -23,7 +25,8 @@ import org.springframework.stereotype.Component;
  * Applied to every CardDemo job and step by {@link JclJobs}: freezes the run timestamp per job instance (reused on
  * restart, L15), records each step's {@code RETURN-CODE} ({@code RC0004}) or abend in its exit description, and ends
  * the job with MAXCC over the latest execution of every step of the instance, so a restart keeps the codes of the
- * steps it skipped. Abends are logged with their code, program, paragraph and step.
+ * steps it skipped. Abends are logged with their code, program, paragraph and step. While the job runs, internal calls
+ * from its thread carry the {@code BATCH} identity ({@link BatchJobIdentity}).
  */
 @Component
 @NoCobolSource(reason = "JES job/step termination: condition codes, MAXCC and abend messages")
@@ -35,15 +38,17 @@ public class JclJobListener implements JobExecutionListener, StepExecutionListen
     private static final Logger log = LoggerFactory.getLogger(JclJobListener.class);
 
     private final JobRepository jobRepository;
+    private final ObjectProvider<ServiceTokenClient> serviceTokens;
     private final Clock clock;
 
     @Autowired
-    public JclJobListener(JobRepository jobRepository) {
-        this(jobRepository, Clock.systemDefaultZone());
+    public JclJobListener(JobRepository jobRepository, ObjectProvider<ServiceTokenClient> serviceTokens) {
+        this(jobRepository, serviceTokens, Clock.systemDefaultZone());
     }
 
-    JclJobListener(JobRepository jobRepository, Clock clock) {
+    JclJobListener(JobRepository jobRepository, ObjectProvider<ServiceTokenClient> serviceTokens, Clock clock) {
         this.jobRepository = jobRepository;
+        this.serviceTokens = serviceTokens;
         this.clock = clock;
     }
 
@@ -55,6 +60,7 @@ public class JclJobListener implements JobExecutionListener, StepExecutionListen
                 .findFirst()
                 .orElseGet(() -> LocalDateTime.now(clock).toString());
         job.getExecutionContext().putString(RUN_TIMESTAMP, frozen);
+        BatchJobIdentity.enter(job.getJobInstance().getJobName(), job.getId());
         log.info("JOB {} STARTED instance={} execution={} parameters={}", job.getJobInstance().getJobName(),
                 job.getJobInstanceId(), job.getId(), job.getJobParameters());
     }
@@ -76,6 +82,8 @@ public class JclJobListener implements JobExecutionListener, StepExecutionListen
 
     @Override
     public void afterJob(JobExecution job) {
+        BatchJobIdentity.leave();
+        serviceTokens.ifAvailable(tokens -> tokens.forgetJobExecution(job.getId()));
         String name = job.getJobInstance().getJobName();
         if (job.getStatus() == BatchStatus.COMPLETED) {
             int maxcc = latestStepExecutions(job).values().stream()
