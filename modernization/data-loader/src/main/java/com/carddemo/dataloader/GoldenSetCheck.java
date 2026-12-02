@@ -88,7 +88,11 @@ public final class GoldenSetCheck {
             if (outputs.stream().anyMatch(o -> o.dataset().equals(c[0]) || o.file().equals(c[1]))) {
                 throw new IllegalArgumentException(spec + ": dataset or file listed twice: " + line);
             }
-            outputs.add(new Output(c[0], c[1], c[2], Integer.parseInt(c[3]), root.resolve(c[4]),
+            int lrecl = Integer.parseInt(c[3]);
+            if (lrecl <= (c[2].equals("VB") ? 4 : 0)) {
+                throw new IllegalArgumentException(spec + ": LRECL leaves no room for a record: " + line);
+            }
+            outputs.add(new Output(c[0], c[1], c[2], lrecl, root.resolve(c[4]),
                     List.of(c[5].split(","))));
         }
         if (outputs.isEmpty()) {

@@ -112,6 +112,8 @@ class GoldenSetCheckTest {
 
         assertThat(check(spec(row + "\n" + row))).isEqualTo(DataLoaderCli.LOAD_FAILED);
         assertThat(check(spec("# nothing"))).isEqualTo(DataLoaderCli.LOAD_FAILED);
+        assertThat(check(spec("FB\tOUTFILE\tFB\t0\t" + CBACT01C + "\tOUT-ACCT-REC"))).isEqualTo(DataLoaderCli.LOAD_FAILED);
+        assertThat(check(spec("VB\tVBRCFILE\tVB\t4\t" + CBACT01C + "\tVBRC-REC1"))).isEqualTo(DataLoaderCli.LOAD_FAILED);
     }
 
     @Test
