@@ -7,10 +7,14 @@ import com.carddemo.common.traceability.CobolSource;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
+import jakarta.persistence.PostLoad;
+import jakarta.persistence.PostPersist;
 import jakarta.persistence.Table;
+import jakarta.persistence.Transient;
 import org.hibernate.annotations.Generated;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
+import org.springframework.data.domain.Persistable;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
@@ -27,7 +31,7 @@ import java.time.LocalDateTime;
 @CobolSource(program = "COTRN02C", paragraph = "WRITE-TRANSACT-FILE")
 @CobolSource(program = "COBIL00C", paragraph = "WRITE-TRANSACT-FILE")
 @CobolSource(program = "CBTRN02C", paragraph = "2900-WRITE-TRANSACTION-FILE")
-public class Transaction {
+public class Transaction implements Persistable<String> {
 
     @CobolField("TRAN-ID")
     @Id
@@ -94,7 +98,27 @@ public class Transaction {
     @Column(name = "insert_seq", insertable = false, updatable = false)
     private Long insertSeq;
 
+    /** No version column: a WRITE of an existing key must fail (DUPREC), so new instances persist, never merge. */
+    @Transient
+    private boolean isNew = true;
+
     protected Transaction() {
+    }
+
+    @Override
+    public boolean isNew() {
+        return isNew;
+    }
+
+    @PostLoad
+    @PostPersist
+    void markNotNew() {
+        isNew = false;
+    }
+
+    @Override
+    public String getId() {
+        return tranId;
     }
 
     public Transaction(String tranId) {

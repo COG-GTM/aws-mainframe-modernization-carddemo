@@ -4,7 +4,11 @@ import com.carddemo.common.traceability.CobolSource;
 import jakarta.persistence.Column;
 import jakarta.persistence.EmbeddedId;
 import jakarta.persistence.Entity;
+import jakarta.persistence.PostLoad;
+import jakarta.persistence.PostPersist;
 import jakarta.persistence.Table;
+import jakarta.persistence.Transient;
+import org.springframework.data.domain.Persistable;
 
 /**
  * One DALYREJS record written by CBTRN02C {@code 2500-WRITE-REJECT-REC} in {@code batch.dalytran_rejects}. Its layout
@@ -14,7 +18,7 @@ import jakarta.persistence.Table;
 @Entity
 @Table(name = "dalytran_rejects")
 @CobolSource(program = "CBTRN02C", paragraph = "2500-WRITE-REJECT-REC")
-public class DalytranReject {
+public class DalytranReject implements Persistable<DalytranRecordId> {
 
     @EmbeddedId
     private DalytranRecordId id;
@@ -28,7 +32,22 @@ public class DalytranReject {
     @Column(name = "fail_reason_desc", length = 76)
     private String failReasonDesc;
 
+    /** No version column: a WRITE of an existing key must fail (DUPREC), so new instances persist, never merge. */
+    @Transient
+    private boolean isNew = true;
+
     protected DalytranReject() {
+    }
+
+    @Override
+    public boolean isNew() {
+        return isNew;
+    }
+
+    @PostLoad
+    @PostPersist
+    void markNotNew() {
+        isNew = false;
     }
 
     public DalytranReject(DalytranRecordId id) {

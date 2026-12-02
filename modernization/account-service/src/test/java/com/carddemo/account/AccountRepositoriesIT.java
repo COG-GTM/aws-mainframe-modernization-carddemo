@@ -17,6 +17,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -66,6 +67,8 @@ class AccountRepositoriesIT {
                 .extracting(CardXref::getCardNum).isEqualTo("9999999999999999");
         assertThat(xrefs.findFirstByAcctIdOrderByInsertSeqAsc(3L)).isEmpty();
         assertThat(xrefs.findById("0000000000000001")).get().extracting(CardXref::getCustId).isEqualTo(100L);
+        assertThatThrownBy(() -> xrefs.save(xref("0000000000000001", 2L)))
+                .isInstanceOf(DataIntegrityViolationException.class);
     }
 
     @Test

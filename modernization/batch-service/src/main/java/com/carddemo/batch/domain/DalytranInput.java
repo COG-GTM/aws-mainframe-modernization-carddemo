@@ -7,9 +7,13 @@ import com.carddemo.common.traceability.CobolSource;
 import jakarta.persistence.Column;
 import jakarta.persistence.EmbeddedId;
 import jakarta.persistence.Entity;
+import jakarta.persistence.PostLoad;
+import jakarta.persistence.PostPersist;
 import jakarta.persistence.Table;
+import jakarta.persistence.Transient;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
+import org.springframework.data.domain.Persistable;
 import java.math.BigDecimal;
 
 /**
@@ -21,7 +25,7 @@ import java.math.BigDecimal;
 @Table(name = "dalytran_input")
 @CobolRecord(copybook = "CVTRA06Y", record = "DALYTRAN-RECORD")
 @CobolSource(program = "CBTRN02C", paragraph = "1000-DALYTRAN-GET-NEXT")
-public class DalytranInput {
+public class DalytranInput implements Persistable<DalytranRecordId> {
 
     @EmbeddedId
     private DalytranRecordId id;
@@ -83,7 +87,22 @@ public class DalytranInput {
     @Column(name = "proc_ts", nullable = false, length = 26)
     private String procTs;
 
+    /** No version column: a WRITE of an existing key must fail (DUPREC), so new instances persist, never merge. */
+    @Transient
+    private boolean isNew = true;
+
     protected DalytranInput() {
+    }
+
+    @Override
+    public boolean isNew() {
+        return isNew;
+    }
+
+    @PostLoad
+    @PostPersist
+    void markNotNew() {
+        isNew = false;
     }
 
     public DalytranInput(DalytranRecordId id) {

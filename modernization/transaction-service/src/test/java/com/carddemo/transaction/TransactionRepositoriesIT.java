@@ -22,6 +22,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.data.domain.Limit;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -81,6 +82,15 @@ class TransactionRepositoriesIT {
         Transaction read = transactions.findById("0000000000000002").orElseThrow();
         assertThat(read.getProcTs()).hasSize(26).isEqualTo("2022-06-09 23:59:59.999999");
         assertThat(read.getAmt()).isEqualByComparingTo("-123456789.01");
+    }
+
+    @Test
+    void writeOfExistingTranIdFailsInsteadOfOverwriting() {
+        transactions.save(tran("0000000000000007", "2022-06-10 09:15:00.000000"));
+        Transaction duplicate = tran("0000000000000007", "2022-06-11 09:15:00.000000");
+        assertThatThrownBy(() -> transactions.save(duplicate)).isInstanceOf(DataIntegrityViolationException.class);
+        assertThat(transactions.findById("0000000000000007").orElseThrow().getProcTs())
+                .isEqualTo("2022-06-10 09:15:00.000000");
     }
 
     @Test

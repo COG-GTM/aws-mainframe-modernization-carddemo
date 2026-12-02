@@ -6,8 +6,12 @@ import com.carddemo.common.traceability.CobolSource;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
+import jakarta.persistence.PostLoad;
+import jakarta.persistence.PostPersist;
 import jakarta.persistence.Table;
+import jakarta.persistence.Transient;
 import org.hibernate.annotations.Generated;
+import org.springframework.data.domain.Persistable;
 
 /**
  * CARDXREF KSDS record (CVACT03Y CARD-XREF-RECORD) in {@code account.card_xref}; column contract in
@@ -20,7 +24,7 @@ import org.hibernate.annotations.Generated;
 @CobolSource(program = "COACTVWC", paragraph = "9200-GETCARDXREF-BYACCT")
 @CobolSource(program = "COTRN02C", paragraph = "READ-CXACAIX-FILE")
 @CobolSource(program = "COTRN02C", paragraph = "READ-CCXREF-FILE")
-public class CardXref {
+public class CardXref implements Persistable<String> {
 
     @CobolField("XREF-CARD-NUM")
     @Id
@@ -39,7 +43,27 @@ public class CardXref {
     @Column(name = "insert_seq", insertable = false, updatable = false)
     private Long insertSeq;
 
+    /** No version column: a WRITE of an existing key must fail (DUPREC), so new instances persist, never merge. */
+    @Transient
+    private boolean isNew = true;
+
     protected CardXref() {
+    }
+
+    @Override
+    public boolean isNew() {
+        return isNew;
+    }
+
+    @PostLoad
+    @PostPersist
+    void markNotNew() {
+        isNew = false;
+    }
+
+    @Override
+    public String getId() {
+        return cardNum;
     }
 
     public CardXref(String cardNum) {
