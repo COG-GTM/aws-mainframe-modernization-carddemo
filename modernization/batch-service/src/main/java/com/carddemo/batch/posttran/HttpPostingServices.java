@@ -118,11 +118,19 @@ public class HttpPostingServices implements PostingServices {
         post(accounts(), body, tranId);
     }
 
+    /** Null only for a 404 from the service itself: a token-endpoint failure is not a lookup miss. */
     private static JsonNode get(RestClient client, String uri, String id) {
         try {
-            return client.get().uri(uri, id).retrieve().body(JsonNode.class);
-        } catch (HttpClientErrorException.NotFound e) {
-            return null;
+            return client.get().uri(uri, id).exchange((request, response) -> {
+                int status = response.getStatusCode().value();
+                if (status == HttpStatus.NOT_FOUND.value()) {
+                    return null;
+                }
+                if (response.getStatusCode().isError()) {
+                    throw new IllegalStateException("GET " + uri + " failed: HTTP " + status);
+                }
+                return response.bodyTo(JsonNode.class);
+            });
         } catch (RestClientException e) {
             throw failed("GET " + uri, e);
         }
