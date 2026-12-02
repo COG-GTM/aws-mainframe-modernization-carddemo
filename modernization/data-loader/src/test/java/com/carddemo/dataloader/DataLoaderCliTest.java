@@ -66,5 +66,7 @@ class DataLoaderCliTest {
         assertThat(ReconciliationReport.mask("jdbc:pg://$0:s3cret@h/db")).isEqualTo("jdbc:pg://$0:***@h/db");
         assertThat(ReconciliationReport.mask("Batch entry 3 INSERT INTO account.customers VALUES ('JOHN', '123456789')"
                 + " was aborted: ERROR: duplicate key")).isEqualTo("Batch entry 3 (statement withheld) was aborted: ERROR: duplicate key");
+        assertThat(ReconciliationReport.mask("Batch entry 0 INSERT INTO account.customers VALUES ('X was aborted', '123456789')"
+                + " was aborted: ERROR: check")).isEqualTo("Batch entry 0 (statement withheld) was aborted: ERROR: check");
     }
 }
