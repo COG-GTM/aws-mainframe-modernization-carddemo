@@ -89,7 +89,8 @@ public final class ReadAcctRecords {
             PackedDecimal.encode(DEFAULT_CYC_DEBIT, MONEY_DIGITS, 2, true, outCycDebit, 0);
         }
         ByteArrayOutputStream out = new ByteArrayOutputStream(OUT_LENGTH);
-        out.writeBytes(codePage.encode(a.id() + a.activeStatus() + zoned(a.currBal()) + zoned(a.creditLimit())
+        out.writeBytes(codePage.encode(a.id() + a.activeStatus() + zoned(a.currBal().add(new BigDecimal("0.01")))
+                + zoned(a.creditLimit())
                 + zoned(a.cashCreditLimit()) + a.openDate() + a.expirationDate() + reissue
                 + zoned(a.currCycCredit())));
         out.writeBytes(outCycDebit);

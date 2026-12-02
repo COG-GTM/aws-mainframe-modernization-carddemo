@@ -7,6 +7,7 @@ import com.carddemo.batch.framework.GdgCatalog;
 import com.carddemo.batch.framework.Generation;
 import com.carddemo.batch.framework.JclJobListener;
 import com.carddemo.batch.framework.JclJobs;
+import com.carddemo.batch.framework.JdbcWorkDataset;
 import com.carddemo.batch.framework.RecordFormat;
 import com.carddemo.common.cobol.CodePage;
 import com.carddemo.common.traceability.CobolSource;
@@ -18,6 +19,7 @@ import java.nio.file.StandardCopyOption;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeParseException;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.regex.Pattern;
@@ -30,14 +32,19 @@ import org.springframework.batch.infrastructure.repeat.RepeatStatus;
 import org.springframework.batch.core.scope.context.ChunkContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 /**
  * Job {@code INTCALC} (app/jcl/INTCALC.jcl): STEP15 runs CBACT04C with {@code PARM='2022071800'}. TCATBALF, XREFFILE,
  * ACCTFILE and DISCGRP are the KSDS unloads ({@code --param=CODEPAGE=ASCII}, the line-sequential form, default; or
  * {@code EBCDIC}, RECFM=F); TRANSACT (RECFM=F, LRECL=350) is the {@code AWS.M2.CARDDEMO.SYSTRAN(+1)} generation unless
  * {@code --dd=TRANSACT=<path>} binds a file. Account rewrites go to account-service (ADR-0004, §5.2), which applies a
- * (account, PARM-DATE month) once, so a restart re-reads the same inputs from the start, replays the rewrites and
- * rebuilds the output with the same TRAN-IDs and timestamps. The run timestamp is {@code --param=RUN-TIMESTAMP=}
+ * (account, PARM-DATE month) once and returns the stored amount on a replay.
+ *
+ * <p>Restart (architecture.md §5.2): {@value #SNAPSHOT_STEP} first unloads TCATBALF in key order to a work dataset owned
+ * by the job instance. STEP15 reads that snapshot from the start on every execution (no reader state is saved),
+ * replays the rewrites and rebuilds the output, so TCATBALF rows added after the snapshot (a later POSTTRAN) cannot
+ * shift the row-counter TRAN-IDs of {@code 1300-B-WRITE-TX}. The snapshot is deleted when STEP15 completes. The run timestamp is {@code --param=RUN-TIMESTAMP=}
  * (ISO local date-time) or the one frozen for the job instance; the output is cataloged only when the step completes.
  */
 @Configuration(proxyBeanMethods = false)
@@ -47,6 +54,7 @@ public class IntCalcJobConfiguration {
 
     public static final String JOB = "INTCALC";
     public static final String STEP = "STEP15";
+    public static final String SNAPSHOT_STEP = "TCATSNAP";
     public static final String CODEPAGE = "CODEPAGE";
     public static final String RUN_TIMESTAMP = "RUN-TIMESTAMP";
     static final String SYSTRAN = "AWS.M2.CARDDEMO.SYSTRAN";
@@ -54,7 +62,8 @@ public class IntCalcJobConfiguration {
     private static final Pattern PARM_DATE = Pattern.compile("[0-9]{4}(0[1-9]|1[0-2])[0-9 ]{0,4}");
 
     @Bean
-    Job intCalcJob(JclJobs jcl, DatasetResolver resolver, GdgCatalog catalog, AccountInterestCycles accounts) {
+    Job intCalcJob(JclJobs jcl, DatasetResolver resolver, GdgCatalog catalog, AccountInterestCycles accounts,
+                   JdbcTemplate jdbc) {
         return jcl.job(JOB)
                 .validator(parameters -> {
                     jcl.requiredDds(INPUTS.toArray(String[]::new)).validate(parameters);
@@ -86,12 +95,70 @@ public class IntCalcJobConfiguration {
                                 + parameters.getString(RUN_TIMESTAMP));
                     }
                 })
-                .start(jcl.tasklet(STEP, new Step15(resolver, catalog, accounts)::execute).build())
+                .start(jcl.tasklet(SNAPSHOT_STEP, new TcatbalSnapshot(resolver, jdbc)::execute).build())
+                .next(jcl.tasklet(STEP, new Step15(catalog, resolver, accounts, jdbc)::execute).build())
                 .build();
     }
 
     static CodePage codePage(JobParameters parameters) {
         return CodePage.valueOf(parameters.getString(CODEPAGE, "ASCII").toUpperCase(Locale.ROOT));
+    }
+
+    /** The job instance's TCATBALF snapshot, a {@code batch.work_dataset_record} dataset. */
+    static JdbcWorkDataset snapshot(JdbcTemplate jdbc, StepExecution step) {
+        return new JdbcWorkDataset(jdbc, "INTCALC.TCATBALF.I" + step.getJobExecution().getJobInstanceId());
+    }
+
+    static RecordFormat inputFormat(JobParameters parameters) {
+        return codePage(parameters) == CodePage.ASCII ? RecordFormat.LS : RecordFormat.FB;
+    }
+
+    static List<byte[]> read(DatasetResolver resolver, StepExecution step, String dd, String paragraph, int lrecl) {
+        Path path = resolver.resolve(step, dd, null);
+        return Step15.abendOnFailure(paragraph, () -> {
+            try {
+                return inputFormat(step.getJobParameters()).read(Files.readAllBytes(path), lrecl);
+            } catch (IOException e) {
+                throw new UncheckedIOException(e);
+            }
+        });
+    }
+
+    /**
+     * TCATBALF (ACCESS MODE SEQUENTIAL, key TRAN-CAT-KEY) frozen for the job instance: the unload is stored in key
+     * order (byte order of the 17-byte key) as the instance's work dataset. A rerun of this step replaces it.
+     */
+    @CobolSource(program = "INTCALC")
+    @CobolSource(program = "CBACT04C", paragraph = "0000-TCATBALF-OPEN")
+    static final class TcatbalSnapshot {
+
+        private final DatasetResolver resolver;
+        private final JdbcTemplate jdbc;
+
+        TcatbalSnapshot(DatasetResolver resolver, JdbcTemplate jdbc) {
+            this.resolver = resolver;
+            this.jdbc = jdbc;
+        }
+
+        @CobolSource(program = "CBACT04C", paragraph = "0000-TCATBALF-OPEN",
+                note = "TCATBALF read in key order, unloaded once per job instance")
+        RepeatStatus execute(StepContribution contribution, ChunkContext context) {
+            StepExecution step = contribution.getStepExecution();
+            List<byte[]> records = new java.util.ArrayList<>(
+                    read(resolver, step, "TCATBALF", "0000-TCATBALF-OPEN", Cbact04c.TCATBAL_LENGTH));
+            records.sort((a, b) -> Arrays.compareUnsigned(a, 0, Cbact04c.TCATBAL_KEY_LENGTH,
+                    b, 0, Cbact04c.TCATBAL_KEY_LENGTH));
+            JdbcWorkDataset snapshot = snapshot(jdbc, step);
+            long loaded = Step15.abendOnFailure("0000-TCATBALF-OPEN", () -> {
+                snapshot.truncate();
+                return snapshot.load(records);
+            });
+            for (int i = 0; i < records.size(); i++) {
+                contribution.incrementReadCount();
+            }
+            contribution.incrementWriteCount(loaded);
+            return RepeatStatus.FINISHED;
+        }
     }
 
     private static LocalDateTime explicitRunTime(JobParameters parameters) {
@@ -104,14 +171,16 @@ public class IntCalcJobConfiguration {
     @CobolSource(program = "CBACT04C")
     static final class Step15 {
 
-        private final DatasetResolver resolver;
         private final GdgCatalog catalog;
+        private final DatasetResolver resolver;
         private final AccountInterestCycles accounts;
+        private final JdbcTemplate jdbc;
 
-        Step15(DatasetResolver resolver, GdgCatalog catalog, AccountInterestCycles accounts) {
-            this.resolver = resolver;
+        Step15(GdgCatalog catalog, DatasetResolver resolver, AccountInterestCycles accounts, JdbcTemplate jdbc) {
             this.catalog = catalog;
+            this.resolver = resolver;
             this.accounts = accounts;
+            this.jdbc = jdbc;
         }
 
         @CobolSource(program = "CBACT04C", paragraph = "0000-TCATBALF-OPEN",
@@ -120,16 +189,17 @@ public class IntCalcJobConfiguration {
             StepExecution step = contribution.getStepExecution();
             JobParameters parameters = step.getJobParameters();
             CodePage codePage = codePage(parameters);
-            RecordFormat input = codePage == CodePage.ASCII ? RecordFormat.LS : RecordFormat.FB;
             LocalDateTime runTime = explicitRunTime(parameters);
             if (runTime == null) {
                 runTime = LocalDateTime.parse(step.getJobExecution().getExecutionContext()
                         .getString(JclJobListener.RUN_TIMESTAMP));
             }
-            List<byte[]> tcatbal = read(step, input, "TCATBALF", "0000-TCATBALF-OPEN", Cbact04c.TCATBAL_LENGTH);
-            List<byte[]> xref = read(step, input, "XREFFILE", "0100-XREFFILE-OPEN", Cbact04c.XREF_LENGTH);
-            List<byte[]> discgrp = read(step, input, "DISCGRP", "0200-DISCGRP-OPEN", Cbact04c.DISCGRP_LENGTH);
-            List<byte[]> acctdata = read(step, input, "ACCTFILE", "0300-ACCTFILE-OPEN", Cbact04c.ACCOUNT_LENGTH);
+            // the instance's snapshot, never the TCATBALF DD again: rows added since cannot shift the TRAN-IDs
+            JdbcWorkDataset snapshot = snapshot(jdbc, step);
+            List<byte[]> tcatbal = abendOnFailure("0000-TCATBALF-OPEN", snapshot::unload);
+            List<byte[]> xref = read(resolver, step, "XREFFILE", "0100-XREFFILE-OPEN", Cbact04c.XREF_LENGTH);
+            List<byte[]> discgrp = read(resolver, step, "DISCGRP", "0200-DISCGRP-OPEN", Cbact04c.DISCGRP_LENGTH);
+            List<byte[]> acctdata = read(resolver, step, "ACCTFILE", "0300-ACCTFILE-OPEN", Cbact04c.ACCOUNT_LENGTH);
 
             String transactRef = parameters.getString(BatchCommandLine.DD_PREFIX + "TRANSACT");
             Generation generation = null;
@@ -153,6 +223,10 @@ public class IntCalcJobConfiguration {
                     return null;
                 });
                 finish(contribution, step, generation, result);
+                abendOnFailure("9000-TCATBALF-CLOSE", () -> {
+                    snapshot.truncate();
+                    return null;
+                });
             } finally {
                 deleteQuietly(temp);
             }
@@ -170,17 +244,6 @@ public class IntCalcJobConfiguration {
             }
             contribution.incrementWriteCount(result.transactions());
             step.getExecutionContext().putInt("ACCOUNTS-REWRITTEN", result.accountsRewritten());
-        }
-
-        private List<byte[]> read(StepExecution step, RecordFormat format, String dd, String paragraph, int lrecl) {
-            Path path = resolver.resolve(step, dd, null);
-            return abendOnFailure(paragraph, () -> {
-                try {
-                    return format.read(Files.readAllBytes(path), lrecl);
-                } catch (IOException e) {
-                    throw new UncheckedIOException(e);
-                }
-            });
         }
 
         /** OPEN OUTPUT TRANSACT before any account rewrite: a new owner-only file next to the DD path. */
@@ -218,7 +281,7 @@ public class IntCalcJobConfiguration {
 
         /** A failed file operation PERFORMs 9999-ABEND-PROGRAM: MOVE 999 TO ABCODE, CALL 'CEE3ABD'. */
         @CobolSource(program = "CBACT04C", paragraph = "9999-ABEND-PROGRAM")
-        private static <T> T abendOnFailure(String paragraph, java.util.function.Supplier<T> operation) {
+        static <T> T abendOnFailure(String paragraph, java.util.function.Supplier<T> operation) {
             try {
                 return operation.get();
             } catch (BatchAbendException e) {

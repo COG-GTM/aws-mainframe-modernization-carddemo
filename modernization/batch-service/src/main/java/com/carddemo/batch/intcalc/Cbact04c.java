@@ -32,6 +32,8 @@ public final class Cbact04c {
 
     public static final String PROGRAM = "CBACT04C";
     public static final int TCATBAL_LENGTH = 50;
+    /** TRAN-CAT-KEY: TRANCAT-ACCT-ID 9(11), TRANCAT-TYPE-CD X(02), TRANCAT-CD 9(04). */
+    public static final int TCATBAL_KEY_LENGTH = 17;
     public static final int XREF_LENGTH = 50;
     public static final int ACCOUNT_LENGTH = 300;
     public static final int DISCGRP_LENGTH = 50;
@@ -124,12 +126,18 @@ public final class Cbact04c {
 
     @CobolSource(program = "CBACT04C", paragraph = "1050-UPDATE-ACCOUNT")
     private void updateAccount(long acct, BigDecimal total) {
+        BigDecimal stored;
         try {
-            accounts.apply(acct, parmDate, total);
+            stored = accounts.apply(acct, parmDate, total);
         } catch (BatchAbendException e) {
             throw e;
         } catch (RuntimeException e) {
             throw abend("1050-UPDATE-ACCOUNT", "ACCOUNT " + id(acct) + " NOT REWRITTEN: " + e.getMessage(), e);
+        }
+        // a restart replays the cycle an earlier execution applied: its stored amount must be the one recomputed
+        if (stored == null || stored.compareTo(total) != 0) {
+            throw abend("1050-UPDATE-ACCOUNT", "ACCOUNT " + id(acct) + " CYCLE STORED WITH " + stored
+                    + ", RECOMPUTED " + total, null);
         }
     }
 
