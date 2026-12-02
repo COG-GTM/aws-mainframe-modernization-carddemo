@@ -25,12 +25,27 @@ public final class LineSequentialFile {
     @NoCobolSource(reason = "Line framing value")
     public record Line(byte[] record, int physicalLength, byte[] terminator) {
 
+        public Line {
+            record = record.clone();
+            terminator = terminator.clone();
+        }
+
+        @Override
+        public byte[] record() {
+            return record.clone();
+        }
+
+        @Override
+        public byte[] terminator() {
+            return terminator.clone();
+        }
+
         public static Line of(byte[] record) {
-            return new Line(record.clone(), 0, LF);
+            return new Line(record, 0, LF);
         }
 
         public Line withRecord(byte[] replacement) {
-            return new Line(replacement.clone(), physicalLength, terminator);
+            return new Line(replacement, physicalLength, terminator);
         }
     }
 

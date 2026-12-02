@@ -84,6 +84,8 @@ class RecordCodecTest {
         assertThat(lines).hasSize(3);
         assertThat(new String(lines.get(1).record(), StandardCharsets.ISO_8859_1)).isEqualTo("CD    ");
         assertThat(LineSequentialFile.write(lines)).isEqualTo(file);
+        lines.get(1).terminator()[0] = '!';
+        assertThat(LineSequentialFile.write(lines)).isEqualTo(file);
         assertThat(LineSequentialFile.write(List.of(LineSequentialFile.Line.of("XY    ".getBytes(StandardCharsets.ISO_8859_1)))))
                 .isEqualTo("XY\n".getBytes(StandardCharsets.ISO_8859_1));
         assertThatThrownBy(() -> LineSequentialFile.read("TOO LONG\n".getBytes(StandardCharsets.ISO_8859_1), 4))
