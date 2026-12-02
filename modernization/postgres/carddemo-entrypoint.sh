@@ -10,10 +10,18 @@ service_uid=10001
 
 random() { od -An -N24 -tx1 /dev/urandom | tr -d ' \n'; }
 
+pgdata="${PGDATA:-/var/lib/postgresql/data}"
+
 write_secret() { # path value-or-empty
   if [ ! -s "$1" ]; then
+    if [ -s "$pgdata/PG_VERSION" ]; then
+      # Roles are created only when the database is initialised; a new password would not match them.
+      echo "carddemo: $1 is missing but the database already exists; run 'docker compose down -v' to reset both" >&2
+      exit 1
+    fi
     mkdir -p "$(dirname "$1")"
-    if [ -n "$2" ]; then printf '%s' "$2" > "$1"; else random > "$1"; fi
+    # psql and Spring's configtree trim line endings differently, so stored values never contain CR or LF.
+    if [ -n "$2" ]; then printf '%s' "$2" | tr -d '\r\n' > "$1"; else random > "$1"; fi
   fi
 }
 
