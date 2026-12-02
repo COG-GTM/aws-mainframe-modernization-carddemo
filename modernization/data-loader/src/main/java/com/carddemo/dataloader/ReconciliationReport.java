@@ -58,7 +58,7 @@ public final class ReconciliationReport {
 
     private static final Pattern FAILING_ROW = Pattern.compile("(?s)Failing row contains .*");
     private static final Pattern BATCH_ENTRY = Pattern.compile("(?s)(Batch entry \\d+) .* was aborted");
-    private static final Pattern URL_PASSWORD = Pattern.compile("(?i)(password=)[^&;\\s]*|(//[^/:@\\s]+:)[^@/\\s]+@");
+    private static final Pattern URL_PASSWORD = Pattern.compile("(?i)(password=)[^&\\s]*|(//[^/:@\\s]+:)[^@/\\s]+@");
     private static final Pattern CONTROL = Pattern.compile("\\p{Cntrl}");
 
     /**
