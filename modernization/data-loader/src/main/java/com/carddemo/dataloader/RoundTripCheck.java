@@ -106,7 +106,8 @@ public final class RoundTripCheck {
         return new Result(file, to.size(), unloaded.length, Arrays.equals(source, unloaded), excepted, differences);
     }
 
-    private static Set<String> view(RecordCodec codec, byte[] record) {
+    /** The REDEFINES view {@code record} decodes in (empty if it does not decode). */
+    static Set<String> view(RecordCodec codec, byte[] record) {
         try {
             return codec.decode(record, DecodeMode.LENIENT).view();
         } catch (RuntimeException e) {

@@ -16,6 +16,12 @@
   <dependencies>
     <dependency>
       <groupId>com.carddemo</groupId>
+      <artifactId>data-loader</artifactId>
+      <version>${project.version}</version>
+      <classifier>lib</classifier>
+    </dependency>
+    <dependency>
+      <groupId>com.carddemo</groupId>
       <artifactId>carddemo-common</artifactId>
     </dependency>
     <dependency>

@@ -1,0 +1,4 @@
+# s4.6 golden set for COMBTRAN (JCL only; reference src/test/cobol/COMBTRAN.cbl). Columns: dataset, file, RECFM, LRECL, layout source, records.
+# The TRANSACT KSDS is the transaction.transactions table unloaded from PostgreSQL with --unload-outputs.
+AWS.M2.CARDDEMO.TRANSACT.COMBINED	SORTOUT	FB	350	app/cpy/CVTRA05Y.cpy	TRAN-RECORD
+AWS.M2.CARDDEMO.TRANSACT.VSAM.KSDS	ASCII/transact.txt	LS	350	app/cpy/CVTRA05Y.cpy	TRAN-RECORD

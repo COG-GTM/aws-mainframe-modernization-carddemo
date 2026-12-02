@@ -304,6 +304,20 @@ public final class DataUnloader {
                 .findFirst().orElseThrow();
     }
 
+    /**
+     * A batch output's rows (TRANSACT) as ASCII records in key order, read on {@code connection}, which the caller
+     * owns (transaction-service's TRANBKP unload). {@code dataDir} is {@code app/data}.
+     */
+    @CobolSource(program = "TRANBKP", note = "STEP05R REPRO INFILE(FILEIN): the KSDS in key order")
+    public static List<byte[]> outputRecords(Connection connection, Dataset dataset, Path dataDir)
+            throws SQLException {
+        if (!Datasets.BATCH_OUTPUTS.contains(dataset)) {
+            throw new IllegalArgumentException(dataset.name() + " is not a batch output");
+        }
+        RecordCodec codec = DataLoader.codec(dataset, dataDir, SourceFormat.ASCII, new TreeMap<>());
+        return tableRecords(connection, dataset, codec, SourceForms.NONE, new ArrayList<>());
+    }
+
     private static SourceForms forms(Connection connection, Dataset dataset) throws SQLException {
         List<SourceForms.Form> forms = new ArrayList<>();
         try (PreparedStatement select = connection.prepareStatement("SELECT record_key, item, form FROM "

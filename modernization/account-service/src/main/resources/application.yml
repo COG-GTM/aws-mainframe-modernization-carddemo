@@ -46,3 +46,12 @@ springdoc:
   allowed-locales: en-US
   api-docs:
     path: /v3/api-docs
+
+carddemo:
+  # s4.6: app/cpy, the record layouts of the /internal/v1 bulk loads (must be named cpy: the loader reads data/../cpy)
+  copybook-dir: ${CARDDEMO_COPYBOOK_DIR:../app/cpy}
+  # s4.6: CLOSEFIL/OPENFIL batch window (architecture.md §8). Blank url (local runs without batch-service): no check.
+  batch-window:
+    url: ${CARDDEMO_BATCH_WINDOW_URL:}
+    files: ACCTDAT, CXACAIX, CCXREF
+

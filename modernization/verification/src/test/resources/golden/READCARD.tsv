@@ -1,0 +1,2 @@
+# s4.6 golden set for READCARD (CBACT02C). Columns: dataset, file, RECFM, LRECL, layout source, records.
+READCARD.SYSOUT	SYSOUT	LS	150	modernization/verification/src/test/cobol/SYSOUT.cpy	SYSOUT-LINE-150

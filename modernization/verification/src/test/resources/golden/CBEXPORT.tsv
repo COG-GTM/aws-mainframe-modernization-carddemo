@@ -1,0 +1,10 @@
+# s4.6 golden set for CBEXPORT. Columns: dataset, file, RECFM, LRECL, layout source, records.
+# EXPFILE is the EXPORT.DATA KSDS unloaded in key order (EXPORT-SEQUENCE-NUM). Java exports what PostgreSQL holds, so
+# EXP-CARD-CVV-CD is 000 (d-cvv-storage = drop-cvv, reviewed row EXPORT.DATA.PS); COBOL reads the sample's CVVs.
+AWS.M2.CARDDEMO.EXPORT.DATA.PS	EXPFILE	FB	500	app/cpy/CVEXPORT.cpy	EXPORT-RECORD
+CBEXPORT.SYSOUT	SYSOUT	LS	80	modernization/verification/src/test/cobol/SYSOUT.cpy	SYSOUT-LINE-80
+# The master KSDS CBEXPORT reads, unloaded from PostgreSQL after the run: unchanged.
+AWS.M2.CARDDEMO.CUSTDATA.PS	ASCII/custdata.txt	LS	500	app/cpy/CVCUS01Y.cpy	CUSTOMER-RECORD
+AWS.M2.CARDDEMO.ACCTDATA.PS	ASCII/acctdata.txt	LS	300	app/cpy/CVACT01Y.cpy	ACCOUNT-RECORD
+AWS.M2.CARDDEMO.CARDXREF.PS	ASCII/cardxref.txt	LS	50	app/cpy/CVACT03Y.cpy	CARD-XREF-RECORD
+AWS.M2.CARDDEMO.CARDDATA.PS	ASCII/carddata.txt	LS	150	app/cpy/CVACT02Y.cpy	CARD-RECORD
