@@ -140,21 +140,23 @@ def check(root=ROOT):
     map_names = {m["name"]: m["maps"][0] for m in inv["maps"] if len(m["maps"]) == 1}
     tran_program = {t["transid"]: t["program"] for t in inv["csd"]["transactions"]}
     vsam_copybook = {d["dsn"]: d.get("record_copybook") for d in inv["datasets"]["vsam"]}
-    # label, section, key column, inventory keys, (column, expected value per key) pairs checked on each row
+    # label, section, column count, key column, inventory keys, (column, expected value per key) pairs per row
     tables = [
-        ("programs", "6. Program allocation", 0, list(kind), [(1, kind)]),
-        ("BMS mapsets", "7. Screens", 0, list(map_program), [(1, map_names), (3, map_program)]),
-        ("CICS transactions", "7. Screens", 2, list(tran_program), [(3, tran_program)]),
-        ("VSAM datasets", "5.1", 0, list(vsam_copybook), [(1, vsam_copybook)]),
-        ("JCL members", "11.1", 0,
+        ("programs", "6. Program allocation", 4, 0, list(kind), [(1, kind)]),
+        ("BMS mapsets", "7. Screens", 6, 0, list(map_program), [(1, map_names), (3, map_program)]),
+        ("CICS transactions", "7. Screens", 6, 2, list(tran_program), [(3, tran_program)]),
+        ("VSAM datasets", "5.1", 5, 0, list(vsam_copybook), [(1, vsam_copybook)]),
+        ("JCL members", "11.1", 2, 0,
          [j["name"] for j in inv["jobs"]] + [f"{p['name']} (proc)" for p in inv["procs"]], []),
     ]
-    for label, heading, col, expected, pairs in tables:
+    for label, heading, width, col, expected, pairs in tables:
         try:
             rows = first_table(section(arch, heading))
         except KeyError:
             errors.append(f"architecture.md: section '{heading}' is missing")
             continue
+        if rows and len(rows[0]) < width:
+            errors.append(f"{label}: table in section '{heading}' has {len(rows[0])} columns, needs {width}")
         found = []
         for row in rows:
             key = row[col] if col < len(row) else ""
@@ -185,6 +187,9 @@ def check(root=ROOT):
                         errors.append(f"{rel}: unknown program {program} (paragraph {paras[0]})")
                     continue
                 for para in paras:
+                    if para in paragraphs:  # `PROG1` `A`, `PROG2` `B`: a backticked program starts a new citation
+                        program = para
+                        continue
                     refs += 1
                     if para not in paragraphs[program]:
                         errors.append(f"{rel}: {program} has no paragraph {para}")

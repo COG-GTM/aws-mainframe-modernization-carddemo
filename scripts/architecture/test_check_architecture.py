@@ -150,6 +150,24 @@ class CheckArchitectureTest(unittest.TestCase):
         errors, _ = ca.check(self.tmp)
         self.assertIn("docs/migration/architecture.md: COSGN00C has no paragraph NO-SUCH-PARA", errors)
 
+    def test_backticked_citation_list_switches_program(self):
+        path = self.tmp / ca.ARCH
+        path.write_text(path.read_text() + "\nSee `COSGN00C` `PROCESS-ENTER-KEY`, `COUSR02C` `UPDATE-USER-INFO`.\n")
+        errors, _ = ca.check(self.tmp)
+        self.assertEqual([], errors)
+
+    def test_removed_allocation_column_is_reported(self):
+        path = self.tmp / ca.ARCH
+        lines = path.read_text().split("\n")
+        start = lines.index("| JCL member | Disposition |")
+        i = start
+        while lines[i].startswith("|"):
+            lines[i] = lines[i].rsplit("|", 2)[0] + "|"
+            i += 1
+        path.write_text("\n".join(lines))
+        errors, _ = ca.check(self.tmp)
+        self.assertIn("JCL members: table in section '11.1' has 1 columns, needs 2", errors)
+
     def test_truncated_row_is_reported(self):
         self.edit(ca.ARCH, "| CBTRN01C | batch | batch-service | Job `CBTRN01C` (CLI only; no JCL on main) |",
                   "| CBTRN01C | batch |")
