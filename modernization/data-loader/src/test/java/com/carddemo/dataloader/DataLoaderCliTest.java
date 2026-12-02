@@ -23,6 +23,7 @@ class DataLoaderCliTest {
         assertThat(run("--jdbc-url=")).isEqualTo(DataLoaderCli.USAGE);
         assertThat(run("--source")).isEqualTo(DataLoaderCli.USAGE);
         assertThat(run("--bogus")).isEqualTo(DataLoaderCli.USAGE);
+        assertThat(run("--source=ASCII", "--sample-users")).isEqualTo(DataLoaderCli.USAGE);
         assertThat(run("--help")).isEqualTo(DataLoaderCli.OK);
     }
 

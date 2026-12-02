@@ -85,6 +85,9 @@ public final class DataLoaderCli {
                     default -> throw new IllegalArgumentException("unknown option " + arg);
                 }
             }
+            if (sampleUsers && format == SourceFormat.ASCII) {
+                throw new IllegalArgumentException("--sample-users needs --source=EBCDIC (USRSEC has no ASCII copy)");
+            }
             if (dataDir == null) {
                 dataDir = findDataDir(Path.of("").toAbsolutePath());
             }
