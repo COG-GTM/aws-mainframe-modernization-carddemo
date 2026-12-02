@@ -1,6 +1,6 @@
 // Generates src/api/<service>/schema.d.ts from the committed OpenAPI specs in modernization/api
 // (ADR-0003). `--check` fails when a committed client differs from its spec.
-import { readdirSync, readFileSync, writeFileSync, mkdirSync, existsSync, rmSync } from 'node:fs';
+import { readdirSync, readFileSync, writeFileSync, mkdirSync, existsSync, rmSync, rmdirSync } from 'node:fs';
 import { dirname, join, resolve, basename } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import openapiTS, { astToString } from 'openapi-typescript';
@@ -35,8 +35,9 @@ const committed = existsSync(outRoot)
 const orphans = committed.filter((s) => !specs.includes(`${s}.json`));
 if (!check) {
   for (const o of orphans) {
-    rmSync(join(outRoot, o), { recursive: true });
-    console.log(`Removed ${join(outRoot, o)} (no spec)`);
+    rmSync(join(outRoot, o, 'schema.d.ts'));
+    if (readdirSync(join(outRoot, o)).length === 0) rmdirSync(join(outRoot, o));
+    console.log(`Removed ${join(outRoot, o, 'schema.d.ts')} (no spec)`);
   }
 } else {
   if (stale.length || orphans.length) {
