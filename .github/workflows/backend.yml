@@ -37,6 +37,45 @@ jobs:
             modernization/**/target/failsafe-reports/
           if-no-files-found: ignore
 
+  # s4.2 g-harness (ADR-0013): every batch program under GnuCOBOL 3.1 against its Java job on the same input, every
+  # output dataset compared byte for byte and field by field; then the one-cent mutation must turn it red.
+  golden-set:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: modernization
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      - name: Install GnuCOBOL 3.1
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gnucobol3
+          cobc --version | head -1
+      - name: Build the jobs and the unloader
+        run: mvn -B install -DskipTests -pl verification -am
+      - name: Golden set (g-harness)
+        run: mvn -B -pl verification verify -Dgolden.required=true
+      - name: Golden-set report
+        if: always()
+        run: cat verification/target/golden/*.txt
+      - name: One-cent mutation turns the golden set red
+        run: verification/mutation-check.sh
+      - name: Golden-set artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: golden-set
+          path: |
+            modernization/verification/target/golden/
+            modernization/verification/target/failsafe-reports/
+            modernization/verification/target/failsafe-baseline/
+          if-no-files-found: ignore
+
   compose:
     runs-on: ubuntu-latest
     defaults:

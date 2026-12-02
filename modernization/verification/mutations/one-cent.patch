@@ -1,0 +1,14 @@
+diff --git a/modernization/batch-service/src/main/java/com/carddemo/batch/readacct/ReadAcctRecords.java b/modernization/batch-service/src/main/java/com/carddemo/batch/readacct/ReadAcctRecords.java
+index 1d6c8af9..9814908b 100644
+--- a/modernization/batch-service/src/main/java/com/carddemo/batch/readacct/ReadAcctRecords.java
++++ b/modernization/batch-service/src/main/java/com/carddemo/batch/readacct/ReadAcctRecords.java
+@@ -88,7 +88,8 @@ public final class ReadAcctRecords {
+             PackedDecimal.encode(DEFAULT_CYC_DEBIT, MONEY_DIGITS, 2, true, outCycDebit, 0);
+         }
+         ByteArrayOutputStream out = new ByteArrayOutputStream(OUT_LENGTH);
+-        out.writeBytes(codePage.encode(a.id() + a.activeStatus() + zoned(a.currBal()) + zoned(a.creditLimit())
++        out.writeBytes(codePage.encode(a.id() + a.activeStatus() + zoned(a.currBal().add(new BigDecimal("0.01")))
++                + zoned(a.creditLimit())
+                 + zoned(a.cashCreditLimit()) + a.openDate() + a.expirationDate() + reissue
+                 + zoned(a.currCycCredit())));
+         out.writeBytes(outCycDebit);

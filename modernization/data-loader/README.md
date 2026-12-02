@@ -110,3 +110,19 @@ g-roundtrip OK: 9 datasets, every byte identical outside the reviewed exceptions
 
 Exit codes: 0 every file round-trips, 8 a byte differs outside the reviewed exceptions (the report names the record,
 byte and field, never the data), 12 unload stopped, 16 usage error.
+
+## Batch outputs and the golden set (s4.2)
+
+```bash
+# TRANSACT has no sample file: write it as GnuCOBOL does (ASCII line sequential, 350-byte TRAN-RECORD lines, key order)
+java -jar data-loader/target/data-loader.jar --source=ASCII --secrets-dir="$secrets" --unload="$out" --unload-outputs
+# g-harness: compare GnuCOBOL and Java batch outputs (see verification/README.md)
+java -jar data-loader/target/data-loader.jar --golden=verification/src/test/resources/golden/READACCT.tsv \
+    --reference="$ref" --actual="$java"
+```
+
+`--golden` first compares each dataset in the spec byte for byte. Then it decodes both sides with the layout read
+from the COBOL source and names every field that differs, for example `record 3: field
+OUT-ACCT-REC.OUT-ACCT-CURR-BAL (bytes 13-24) expected 147.00, Java 147.01`. Numbers are shown, text never.
+`reviewed-byte-exceptions.tsv` is its only mask, as it is for g-roundtrip. Exit codes: 0 `g-harness OK`,
+8 a difference, 12 the check could not run.

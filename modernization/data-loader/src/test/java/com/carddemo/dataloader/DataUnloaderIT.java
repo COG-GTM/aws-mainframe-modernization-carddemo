@@ -81,6 +81,36 @@ class DataUnloaderIT {
         }
     }
 
+    /** s4.2: TRANSACT has no sample file; --unload-outputs writes it as GnuCOBOL does, one 350-byte line per row. */
+    @Test
+    void transactUnloadsInKeyOrderAsAsciiLineSequential(@TempDir Path out) throws Exception {
+        assertThat(DataLoaderIT.load("--source=ASCII", "--replace", "--data-dir=" + DATA).exitCode()).isZero();
+        try (Connection c = DataLoaderIT.connect("transaction"); Statement s = c.createStatement()) {
+            s.executeUpdate("INSERT INTO transaction.transactions (tran_id, type_cd, cat_cd, source, description, amt,"
+                    + " merchant_id, merchant_name, merchant_city, merchant_zip, card_num, orig_ts, proc_ts) VALUES"
+                    + " ('0000000000000002', '01', 1, 'POS TERM', 'Purchase', -12.34, 800000000, 'Shop', 'Town',"
+                    + " '00000', '0000000000000000', '2022-07-18 10:00:00.000000', '2022-07-18 10:00:01.000000'),"
+                    + " ('0000000000000001', '02', 2, 'OPERATOR', 'Return', 5.00, 1, 'Store', 'City', '11111',"
+                    + " '1111111111111111', '2022-07-17 09:00:00.000000', '2022-07-17 09:00:01.000000')");
+        }
+
+        DataLoaderIT.Result result = DataLoaderIT.load("--source=ASCII", "--data-dir=" + DATA, "--unload=" + out,
+                "--unload-outputs");
+
+        assertThat(result.exitCode()).as(result.out() + result.err()).isZero();
+        assertThat(result.out()).contains("unloaded AWS.M2.CARDDEMO.TRANSACT.VSAM.KSDS: 2 records");
+        RecordCodec codec = codec("CVTRA05Y", "TRAN-RECORD", CodePage.ASCII);
+        byte[] bytes = Files.readAllBytes(out.resolve("ASCII/transact.txt"));
+        assertThat(bytes).hasSize(2 * 351);
+        List<com.carddemo.common.cobol.record.LineSequentialFile.Line> lines =
+                com.carddemo.common.cobol.record.LineSequentialFile.read(bytes, 350);
+        assertThat(lines).extracting(l -> codec.decode(l.record()).getString("TRAN-ID"))
+                .containsExactly("0000000000000001", "0000000000000002");
+        assertThat(codec.decode(lines.get(1).record()).getDecimal("TRAN-AMT")).isEqualByComparingTo("-12.34");
+        assertThat(new String(lines.get(1).record(), 140, 3, StandardCharsets.ISO_8859_1)).isEqualTo("23M");
+        assertThat(Files.exists(out.resolve("ASCII/acctdata.txt"))).isFalse();
+    }
+
     /** NULLs loaded from LOW-VALUES, zero dates and blanks, and a negative zero, unload as the bytes they came from. */
     @Test
     void nullAndZeroSourceFormsUnloadAsTheOriginalBytes(@TempDir Path dir) throws IOException {

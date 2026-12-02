@@ -27,6 +27,13 @@ class DataLoaderCliTest {
         assertThat(run("--source")).isEqualTo(DataLoaderCli.USAGE);
         assertThat(run("--bogus")).isEqualTo(DataLoaderCli.USAGE);
         assertThat(run("--source=ASCII", "--sample-users")).isEqualTo(DataLoaderCli.USAGE);
+        assertThat(run("--unload-outputs")).isEqualTo(DataLoaderCli.USAGE);
+        assertThat(run("--unload=/tmp/x", "--unload-outputs=yes")).isEqualTo(DataLoaderCli.USAGE);
+        assertThat(run("--golden=spec.tsv", "--reference=/tmp/r")).isEqualTo(DataLoaderCli.USAGE);
+        assertThat(run("--source=ASCII", "--replace", "--reference=/tmp/r", "--actual=/tmp/a"))
+                .isEqualTo(DataLoaderCli.USAGE);
+        assertThat(run("--unload=/tmp/x", "--unload-outputs")).as("EBCDIC has no batch output form")
+                .isEqualTo(DataLoaderCli.USAGE);
         assertThat(run("--help")).isEqualTo(DataLoaderCli.OK);
         ByteArrayOutputStream text = new ByteArrayOutputStream();
         PrintStream err = new PrintStream(text, true, StandardCharsets.UTF_8);
