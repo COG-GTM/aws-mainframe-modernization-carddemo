@@ -5,6 +5,7 @@ import java.io.PrintStream;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /** Prints the per-dataset reconciliation (the {@code g-load} evidence): counts, key sets and control totals. */
@@ -66,7 +67,7 @@ public final class ReconciliationReport {
      */
     static String mask(String text) {
         String safe = BATCH_ENTRY.matcher(text).replaceAll("$1 (statement withheld) was aborted");
-        safe = URL_PASSWORD.matcher(safe).replaceAll(m -> m.group(1) != null ? m.group(1) + "***" : m.group(2) + "***@");
+        safe = URL_PASSWORD.matcher(safe).replaceAll(m -> Matcher.quoteReplacement(m.group(1) != null ? m.group(1) + "***" : m.group(2) + "***@"));
         safe = CONTROL.matcher(FAILING_ROW.matcher(safe).replaceAll("(failing row withheld)")).replaceAll(" ");
         return ACCOUNT_OR_CARD_NUMBER.matcher(safe).replaceAll(m -> "*".repeat(m.group().length() - 4) + m.group(1));
     }
