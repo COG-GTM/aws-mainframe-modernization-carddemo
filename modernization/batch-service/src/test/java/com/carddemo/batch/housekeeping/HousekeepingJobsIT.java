@@ -7,12 +7,17 @@ import com.carddemo.batch.batchwindow.BatchWindow;
 import com.carddemo.batch.framework.BatchCommandLine;
 import com.carddemo.batch.framework.BatchJobRunner;
 import com.carddemo.batch.framework.BatchRunResult;
+import com.carddemo.batch.utility.SystemOfRecord;
+import com.carddemo.common.testsupport.CarddemoPaths;
 import com.carddemo.common.testsupport.CarddemoPostgres;
+import com.carddemo.dataloader.Datasets;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.UUID;
+import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.DefaultApplicationArguments;
@@ -20,7 +25,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
-/** TRANBKP then COMBTRAN on DD files, and CLOSEFIL/OPENFIL on {@code batch.batch_window} (PostgreSQL 16). */
+/** TRANBKP then COMBTRAN on {@code transaction.transactions}, and CLOSEFIL/OPENFIL on {@code batch.batch_window} (PostgreSQL 16). */
 @SpringBootTest(classes = BatchServiceApplication.class, webEnvironment = SpringBootTest.WebEnvironment.NONE)
 class HousekeepingJobsIT {
 
@@ -37,6 +42,15 @@ class HousekeepingJobsIT {
     @DynamicPropertySource
     static void properties(DynamicPropertyRegistry registry) {
         CarddemoPostgres.register(registry, "batch");
+        Flyway.configure()
+                .dataSource(CarddemoPostgres.container().getJdbcUrl(), CarddemoPostgres.username("transaction"),
+                        CarddemoPostgres.password("transaction"))
+                .schemas("transaction").defaultSchema("transaction").createSchemas(false)
+                .locations("filesystem:" + CarddemoPaths.find(
+                        "modernization/transaction-service/src/main/resources/db/migration"))
+                .load().migrate();
+        registry.add("TRANSACTION_DB_PASSWORD", () -> CarddemoPostgres.password("transaction"));
+        registry.add("carddemo.batch.copybook-dir", () -> CarddemoPaths.find("app/cpy").toString());
         registry.add("carddemo.batch.datasets-root", DATASETS::toString);
     }
 
@@ -46,8 +60,23 @@ class HousekeepingJobsIT {
     @Autowired
     BatchWindow window;
 
-    static String tran(String id, String rest) {
-        return (id + " ".repeat(16)).substring(0, 16) + (rest + " ".repeat(334)).substring(0, 334);
+    @Autowired
+    SystemOfRecord tables;
+
+    /** A DALYTRAN sample line (the same 350-byte layout as TRAN-RECORD) under transaction id {@code id}. */
+    static byte[] tran(int sample, String id) throws IOException {
+        List<String> lines = Files.readAllLines(CarddemoPaths.find("app/data/ASCII/dailytran.txt"),
+                StandardCharsets.ISO_8859_1);
+        String line = (lines.get(sample) + " ".repeat(350)).substring(0, 350);
+        return (id + line.substring(16)).getBytes(StandardCharsets.ISO_8859_1);
+    }
+
+    private static byte[] concat(byte[]... records) {
+        java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+        for (byte[] record : records) {
+            out.writeBytes(record);
+        }
+        return out.toByteArray();
     }
 
     BatchRunResult run(String job, String... args) {
@@ -59,31 +88,33 @@ class HousekeepingJobsIT {
     }
 
     @Test
-    void tranbkpBacksUpAndEmptiesTransactThenCombtranMergesInKeyOrder() throws IOException {
-        Path transact = DATASETS.resolve("transact.txt");
-        Files.writeString(transact, tran("0000000000000003", "C") + "\n" + tran("0000000000000001", "A") + "\n",
-                StandardCharsets.ISO_8859_1);
+    void tranbkpBacksUpAndEmptiesTransactThenCombtranLoadsItInKeyOrder() throws IOException {
+        byte[] one = tran(0, "0000000000000001");
+        byte[] two = tran(1, "0000000000000002");
+        byte[] three = tran(2, "0000000000000003");
+        tables.clear(Datasets.TRANSACTIONS);
+        try (SystemOfRecord.Load load = tables.begin()) {
+            assertThat(load.append(Datasets.TRANSACTIONS, List.of(three, one)).inserted()).isEqualTo(2);
+            load.commit();
+        }
 
-        BatchRunResult backup = run("TRANBKP", "--dd=FILEIN=" + transact);
+        Path backupFile = DATASETS.resolve("backup");
+        BatchRunResult backup = run("TRANBKP", "--dd=FILEOUT=" + backupFile);
 
         assertThat(backup.returnCode()).isZero();
-        assertThat(Files.size(transact)).isZero();
+        assertThat(tables.unload(Datasets.TRANSACTIONS)).isEmpty();
+        assertThat(Files.readAllBytes(backupFile)).isEqualTo(concat(one, three));
 
         Path systran = DATASETS.resolve("systran");
-        Files.writeString(systran, tran("0000000000000002", "B") + tran("0000000000000001", "DUP"),
-                StandardCharsets.ISO_8859_1);
+        byte[] duplicate = tran(3, "0000000000000001");
+        Files.write(systran, concat(two, duplicate));
         Path combined = DATASETS.resolve("combined");
-        BatchRunResult combine = run("COMBTRAN", "--dd=SORTIN2=" + systran, "--dd=SORTOUT=" + combined,
-                "--dd=TRANSACT=" + combined, "--dd=TRANVSAM=" + transact);
+        BatchRunResult combine = run("COMBTRAN", "--dd=SORTIN=" + backupFile, "--dd=SORTIN2=" + systran,
+                "--dd=SORTOUT=" + combined, "--dd=TRANSACT=" + combined);
 
-        String merged = Files.readString(combined, StandardCharsets.ISO_8859_1);
-        assertThat(merged).hasSize(4 * 350);
-        assertThat(merged.substring(0, 17)).isEqualTo("0000000000000001A");
-        assertThat(merged.substring(350, 367)).isEqualTo("0000000000000001D");
-        assertThat(merged.substring(700, 717)).isEqualTo("0000000000000002B");
-        assertThat(merged.substring(1050, 1067)).isEqualTo("0000000000000003C");
+        assertThat(Files.readAllBytes(combined)).isEqualTo(concat(one, duplicate, two, three));
         assertThat(combine.returnCode()).as("duplicate key 1 is not loaded").isEqualTo(8);
-        assertThat(Files.readAllLines(transact, StandardCharsets.ISO_8859_1)).hasSize(3);
+        assertThat(tables.unload(Datasets.TRANSACTIONS)).containsExactly(one, two, three);
     }
 
     @Test

@@ -6,11 +6,16 @@ import com.carddemo.batch.framework.DatasetResolver;
 import com.carddemo.batch.framework.GdgCatalog;
 import com.carddemo.batch.framework.JclJobs;
 import com.carddemo.batch.framework.RecordFormat;
+import com.carddemo.batch.framework.ReturnCode;
 import com.carddemo.batch.utility.CobolClock;
 import com.carddemo.batch.utility.JobFiles;
 import com.carddemo.batch.utility.KsdsImage;
 import com.carddemo.batch.utility.Sysout;
+import com.carddemo.batch.utility.SystemOfRecord;
 import com.carddemo.common.traceability.CobolSource;
+import com.carddemo.dataloader.Dataset;
+import com.carddemo.dataloader.Datasets;
+import com.carddemo.dataloader.TableAppender;
 import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
@@ -20,6 +25,8 @@ import java.time.format.DateTimeFormatter;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.batch.core.job.Job;
 import org.springframework.batch.core.job.parameters.InvalidJobParametersException;
 import org.springframework.batch.core.scope.context.ChunkContext;
@@ -43,9 +50,22 @@ public class CbImportJobConfiguration {
     public static final String JOB = "CBIMPORT";
     public static final String INPUT = "EXPFILE";
     static final List<String> OUTPUTS = List.of("CUSTOUT", "ACCTOUT", "XREFOUT", "TRNXOUT", "CARDOUT", "ERROUT");
+    /** Output DD to table, in load order (parents first). */
+    static final Map<String, Dataset.Table> TABLES = new LinkedHashMap<>();
+    static final Map<String, Integer> LRECLS = Map.of("ACCTOUT", 300, "CUSTOUT", 500, "CARDOUT", 150,
+            "XREFOUT", 50, "TRNXOUT", 350);
+    private static final Logger log = LoggerFactory.getLogger(CbImportJobConfiguration.class);
+
+    static {
+        TABLES.put("ACCTOUT", Datasets.ACCOUNTS);
+        TABLES.put("CUSTOUT", Datasets.CUSTOMERS);
+        TABLES.put("CARDOUT", Datasets.CARDS);
+        TABLES.put("XREFOUT", Datasets.CARD_XREF);
+        TABLES.put("TRNXOUT", Datasets.TRANSACTIONS);
+    }
 
     @Bean
-    Job cbImportJob(JclJobs jcl, DatasetResolver resolver) {
+    Job cbImportJob(JclJobs jcl, DatasetResolver resolver, SystemOfRecord tables) {
         return jcl.job(JOB)
                 .validator(parameters -> {
                     jcl.requiredDds(INPUT).validate(parameters);
@@ -56,7 +76,7 @@ public class CbImportJobConfiguration {
                         }
                     }
                 })
-                .start(jcl.tasklet("STEP01", new Step01(resolver)::execute).build())
+                .start(jcl.tasklet("STEP01", new Step01(resolver, tables)::execute).build())
                 .build();
     }
 
@@ -64,9 +84,11 @@ public class CbImportJobConfiguration {
     @CobolSource(program = "CBIMPORT")
     static final class Step01 {
         private final DatasetResolver resolver;
+        private final SystemOfRecord tables;
 
-        Step01(DatasetResolver resolver) {
+        Step01(DatasetResolver resolver, SystemOfRecord tables) {
             this.resolver = resolver;
+            this.tables = tables;
         }
 
         @CobolSource(program = "CBIMPORT", paragraph = "0000-MAIN-PROCESSING")
@@ -94,12 +116,39 @@ public class CbImportJobConfiguration {
                     outputs.values().forEach(JobFiles::deleteQuietly);
                     throw e;
                 }
+                load(contribution, tables, run);
                 run.finish();
                 contribution.incrementWriteCount(run.read);
                 return RepeatStatus.FINISHED;
             } finally {
                 sysout.close(step);
             }
+        }
+    }
+
+    /**
+     * The imported records into the system of record, parents first: the branch's customers, accounts, cards,
+     * cross-references and transactions become rows of the owning services' tables, in one transaction. As REPRO
+     * into a KSDS, a key already stored is not loaded and the step ends RC 8.
+     */
+    @CobolSource(program = "CBIMPORT", paragraph = "4000-FINALIZE")
+    static void load(StepContribution contribution, SystemOfRecord tables, Import run) {
+        int duplicates = 0;
+        try (SystemOfRecord.Load load = tables.begin()) {
+            for (Map.Entry<String, Dataset.Table> target : TABLES.entrySet()) {
+                int lrecl = LRECLS.get(target.getKey());
+                List<byte[]> records = RecordFormat.FB.read(run.data.get(target.getKey()).toByteArray(), lrecl);
+                TableAppender.Result result = load.append(target.getValue(), records);
+                for (String key : result.duplicateKeys()) {
+                    log.warn("CBIMPORT {}: duplicate key {} not loaded into {}", target.getKey(), key,
+                            target.getValue().qualified());
+                }
+                duplicates += result.duplicateKeys().size();
+            }
+            load.commit();
+        }
+        if (duplicates > 0) {
+            ReturnCode.set(contribution, ReturnCode.ERROR);
         }
     }
 

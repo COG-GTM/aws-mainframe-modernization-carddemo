@@ -307,7 +307,7 @@ class GoldenSetIT {
         // before the job the unload must round-trip the samples exactly (reviewed masks only), or the inputs differ
         dataLoader("--source=ASCII", "--data-dir=" + data, "--unload=" + input);
         List<String> batch = new ArrayList<>(List.of(JAVA, "-jar", jar("batch-service").toString(),
-                "--job=" + job.job(), "--param=GOLDEN=" + job.name()));
+                "--job=" + job.job(), "--param=GOLDEN=" + job.name(), "--param=RUN=" + java.util.UUID.randomUUID()));
         Path direct = Files.createDirectories(root.resolve("java-input-dd"));
         for (Ksds k : job.ksds()) {
             if (k.source() != null) {

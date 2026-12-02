@@ -35,6 +35,10 @@ carddemo:
   batch:
     # ADR-0010: datasets and GDG generations (files), cataloged in batch.dataset_generation.
     datasets-root: ${CARDDEMO_BATCH_DATASETS_ROOT:${java.io.tmpdir}/carddemo/datasets}
+    # REPRO into the owning services' tables (COMBTRAN, CBIMPORT): app/cpy for the record layouts, and each
+    # schema's role password from <SCHEMA>_DB_PASSWORD or <owner-secrets-dir>/<schema>/spring.datasource.password.
+    copybook-dir: ${CARDDEMO_BATCH_COPYBOOK_DIR:../app/cpy}
+    owner-secrets-dir: ${CARDDEMO_BATCH_OWNER_SECRETS_DIR:}
 
 server:
   port: 8085
