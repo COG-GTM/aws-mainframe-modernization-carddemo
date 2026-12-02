@@ -156,6 +156,26 @@ class CheckArchitectureTest(unittest.TestCase):
         errors, _ = ca.check(self.tmp)
         self.assertEqual([], errors)
 
+    def test_program_without_paragraph_is_reported(self):
+        path = self.tmp / ca.ARCH
+        path.write_text(path.read_text() + "\nSee `COSGN00C` `PROCESS-ENTER-KEY`, `COUSR02C`.\nAnd `COSGN00C` `COUSR02C`.\n")
+        errors, _ = ca.check(self.tmp)
+        self.assertIn("docs/migration/architecture.md: COUSR02C is cited without a paragraph", errors)
+        self.assertIn("docs/migration/architecture.md: COSGN00C has no paragraph COUSR02C", errors)
+
+    def test_program_shortened_to_a_mapset_is_reported(self):
+        path = self.tmp / ca.ARCH
+        path.write_text(path.read_text() + "\nSee COSGN00 `PROCESS-ENTER-KEY`.\n")
+        errors, _ = ca.check(self.tmp)
+        self.assertIn("docs/migration/architecture.md: unknown program COSGN00 (paragraph PROCESS-ENTER-KEY)", errors)
+
+    def test_header_without_allocation_column_is_reported(self):
+        path = self.tmp / ca.ARCH
+        text = path.read_text().replace("| JCL member | Disposition |\n|---|---|", "| JCL member |\n|---|", 1)
+        path.write_text(text)
+        errors, _ = ca.check(self.tmp)
+        self.assertIn("JCL members: table in section '11.1' has 1 columns, needs 2", errors)
+
     def test_removed_allocation_column_is_reported(self):
         path = self.tmp / ca.ARCH
         lines = path.read_text().split("\n")

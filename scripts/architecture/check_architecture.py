@@ -97,6 +97,14 @@ def first_table(body):
     return rows
 
 
+def table_width(body):
+    """Cell count of the header row of the first markdown table of `body` (0 when there is none)."""
+    for line in body.splitlines():
+        if line.startswith("|"):
+            return len(line.strip().strip("|").split("|"))
+    return 0
+
+
 def first_table_column(body, col=0):
     return [r[col] if col < len(r) else "" for r in first_table(body)]
 
@@ -151,12 +159,13 @@ def check(root=ROOT):
     ]
     for label, heading, width, col, expected, pairs in tables:
         try:
-            rows = first_table(section(arch, heading))
+            body = section(arch, heading)
         except KeyError:
             errors.append(f"architecture.md: section '{heading}' is missing")
             continue
-        if rows and len(rows[0]) < width:
-            errors.append(f"{label}: table in section '{heading}' has {len(rows[0])} columns, needs {width}")
+        rows = first_table(body)
+        if table_width(body) < width:
+            errors.append(f"{label}: table in section '{heading}' has {table_width(body)} columns, needs {width}")
         found = []
         for row in rows:
             key = row[col] if col < len(row) else ""
@@ -182,12 +191,16 @@ def check(root=ROOT):
             for program, para_group in pattern.findall(text):
                 paras = GROUP_PARA.findall(para_group) if i == 0 else [para_group]
                 if program not in paragraphs:
-                    # Only the first pattern can match non-program words (copybooks, maps, jobs).
-                    if i > 0 or (PROGRAM_NAME.match(program) and program not in other_names):
+                    # Only the first pattern can match non-program words (copybooks, maps, jobs), and those are
+                    # followed by their own names (map names, fields), not by a paragraph of the program they shorten.
+                    shortened = program + "C" in paragraphs and any(p in paragraphs[program + "C"] for p in paras)
+                    if i > 0 or shortened or (PROGRAM_NAME.match(program) and program not in other_names):
                         errors.append(f"{rel}: unknown program {program} (paragraph {paras[0]})")
                     continue
-                for para in paras:
-                    if para in paragraphs:  # `PROG1` `A`, `PROG2` `B`: a backticked program starts a new citation
+                for n, para in enumerate(paras):
+                    if para in paragraphs and n > 0:  # `PROG1` `A`, `PROG2` `B`: a program starts a new citation
+                        if n + 1 == len(paras) or paras[n + 1] in paragraphs:
+                            errors.append(f"{rel}: {para} is cited without a paragraph")
                         program = para
                         continue
                     refs += 1
