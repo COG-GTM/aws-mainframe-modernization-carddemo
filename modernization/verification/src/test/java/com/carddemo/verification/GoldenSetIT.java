@@ -510,6 +510,17 @@ class GoldenSetIT {
                     .isNotIn(0, 4);
             assertThat(postingState()).as("the code page is checked before posting").isEqualTo(after2);
 
+            // a staging claimed by another (failed) instance is finished by restarting that instance, not taken over
+            long day3 = latestStaging();
+            execute("batch", "UPDATE batch.dalytran_staging SET posttran_job_instance_id = -1 WHERE job_instance_id = "
+                    + day3);
+            run = postTranDay(env, work, root, "3-CLAIMED", "2022-07-20", "--param=DALYTRAN-INSTANCE=" + day3);
+            assertThat(run.exitCode()).as("claimed by another instance:\n" + tail(run.output())).isNotIn(0, 4);
+            assertThat(run.output()).contains("is claimed by POSTTRAN job instance -1");
+            execute("batch", "UPDATE batch.dalytran_staging SET posttran_job_instance_id = NULL WHERE job_instance_id = "
+                    + day3);
+            assertThat(postingState()).isEqualTo(after2);
+
             long bal3 = cents("account", "curr_bal", "account.accounts");
             long cat3 = cents("transaction", "balance", "transaction.tran_cat_balances");
             run = postTranDay(env, work, root, "3", "2022-07-20");

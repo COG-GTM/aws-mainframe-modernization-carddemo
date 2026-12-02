@@ -195,7 +195,8 @@ public class PostTranJobConfiguration {
 
         /**
          * The staging this job instance posts: {@code DALYTRAN-INSTANCE}; else the one it claimed before (a restart);
-         * else the latest staging no POSTTRAN has completed. A staging another instance completed is refused, and so
+         * else the latest staging no instance has claimed. A claim stays with its instance until it completes, so a
+         * failed run is finished by restarting it: a staging another instance claimed or completed is refused, and so
          * is an explicit {@code CODEPAGE} other than the staging's. The claim commits at once, before any posting.
          */
         private Staging claimStaging(JobParameters parameters, long jobInstance) {
@@ -212,7 +213,7 @@ public class PostTranJobConfiguration {
             } else {
                 found = jdbc.queryForList(columns + "where posttran_job_instance_id = ?", jobInstance);
                 if (found.isEmpty()) {
-                    found = jdbc.queryForList(columns + "where posted_at is null "
+                    found = jdbc.queryForList(columns + "where posted_at is null and posttran_job_instance_id is null "
                             + "order by loaded_at desc, job_instance_id desc limit 1");
                 }
                 if (found.isEmpty()) {
@@ -222,9 +223,10 @@ public class PostTranJobConfiguration {
             Map<String, Object> row = found.get(0);
             long id = ((Number) row.get("job_instance_id")).longValue();
             Object owner = row.get("posttran_job_instance_id");
-            if (row.get("posted_at") != null && (owner == null || ((Number) owner).longValue() != jobInstance)) {
-                throw new IllegalStateException("DALYTRAN staging instance " + id
-                        + " was already posted by POSTTRAN job instance " + owner);
+            if (owner != null && ((Number) owner).longValue() != jobInstance) {
+                throw new IllegalStateException("DALYTRAN staging instance " + id + (row.get("posted_at") != null
+                        ? " was already posted by POSTTRAN job instance " + owner
+                        : " is claimed by POSTTRAN job instance " + owner + ": restart that instance"));
             }
             CodePage codePage = CodePage.valueOf((String) row.get("code_page"));
             if (parameters.getString(CODEPAGE) != null && codePage(parameters) != codePage) {
@@ -233,9 +235,10 @@ public class PostTranJobConfiguration {
             }
             Integer claimed = ownTransaction.execute(status -> jdbc.update("update batch.dalytran_staging "
                     + "set posttran_job_instance_id = ? where job_instance_id = ? "
-                    + "and (posted_at is null or posttran_job_instance_id = ?)", jobInstance, id, jobInstance));
+                    + "and (posttran_job_instance_id is null or posttran_job_instance_id = ?)", jobInstance, id,
+                    jobInstance));
             if (claimed == null || claimed == 0) {
-                throw new IllegalStateException("DALYTRAN staging instance " + id + " was posted meanwhile");
+                throw new IllegalStateException("DALYTRAN staging instance " + id + " was claimed meanwhile");
             }
             return new Staging(id, codePage);
         }
