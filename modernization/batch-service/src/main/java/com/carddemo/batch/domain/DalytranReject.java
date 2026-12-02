@@ -1,6 +1,5 @@
 package com.carddemo.batch.domain;
 
-import com.carddemo.common.traceability.CobolRecord;
 import com.carddemo.common.traceability.CobolSource;
 import jakarta.persistence.Column;
 import jakarta.persistence.EmbeddedId;
@@ -8,13 +7,12 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.Table;
 
 /**
- * One DALYREJS record written by CBTRN02C {@code 2500-WRITE-REJECT-REC} in {@code batch.dalytran_rejects}: the
- * original 350 input bytes ({@code REJECT-TRAN-DATA}) plus the validation trailer, keyed like the rejected
- * {@link DalytranInput} row. Column contract in docs/migration/copybook-to-schema.md.
+ * One DALYREJS record written by CBTRN02C {@code 2500-WRITE-REJECT-REC} in {@code batch.dalytran_rejects}. Its layout
+ * is CBTRN02C's own {@code REJECT-RECORD} (no copybook): the original 350 input bytes ({@code REJECT-TRAN-DATA}) plus
+ * the validation trailer, keyed like the rejected {@link DalytranInput} row. Column contract in docs/migration/copybook-to-schema.md.
  */
 @Entity
 @Table(name = "dalytran_rejects")
-@CobolRecord(copybook = "CVTRA06Y", record = "DALYTRAN-RECORD")
 @CobolSource(program = "CBTRN02C", paragraph = "2500-WRITE-REJECT-REC")
 public class DalytranReject {
 
