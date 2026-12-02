@@ -132,4 +132,26 @@ class ServiceTokenClientTest {
         client.invalidate("account-service", Optional.empty());
         assertThat(client.token("account-service", Optional.empty())).isEqualTo("t2");
     }
+
+    @Test
+    void interceptorResendsTheCallWithAFreshTokenAfterA401() {
+        List<String> seen = new ArrayList<>();
+        server.createContext("/internal/v1/thing", exchange -> {
+            String bearer = exchange.getRequestHeaders().getFirst("Authorization");
+            seen.add(bearer + " " + new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
+            exchange.sendResponseHeaders("Bearer t1".equals(bearer) ? 401 : 204, -1);
+            exchange.close();
+        });
+        RestClient internal = RestClient.builder()
+                .baseUrl("http://127.0.0.1:" + server.getAddress().getPort())
+                .requestInterceptor(new ServiceTokenInterceptor(client(), "account-service", ServiceCallerIdentity.SERVICE))
+                .build();
+
+        int status = internal.post().uri("/internal/v1/thing").body("payload").retrieve().toBodilessEntity()
+                .getStatusCode().value();
+
+        assertThat(status).isEqualTo(204);
+        assertThat(seen).containsExactly("Bearer t1 payload", "Bearer t2 payload");
+        assertThat(issued).hasValue(2);
+    }
 }
