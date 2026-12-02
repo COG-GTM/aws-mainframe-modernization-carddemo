@@ -59,6 +59,9 @@ public class DiscGrpJobConfiguration {
         public long load(List<byte[]> records) {
             SystemOfRecord.Result result = tables.load(Datasets.DISCLOSURE_GROUPS, records);
             if (!result.duplicateKeys().isEmpty()) {
+                // the bulk load committed the other keys: empty the cluster again so a restart of STEP15 with a
+                // corrected DISCGRP.PS loads into the empty cluster STEP05 left
+                tables.truncate(Datasets.DISCLOSURE_GROUPS);
                 throw new IllegalStateException("REPRO DISCGRP: " + result.duplicateKeys().size()
                         + " duplicate keys in DISCGRP.PS");
             }
