@@ -42,10 +42,17 @@ final class GnuCobol {
 
     /** Compiles an executable from {@code sources} (the first is the main program; .cbl or .c). */
     static Path compile(Path outDir, String name, List<Path> sources) throws IOException, InterruptedException {
+        return compile(outDir, name, sources, List.of());
+    }
+
+    /** As {@link #compile(Path, String, List)}, with copybook shim directories searched before app/cpy. */
+    static Path compile(Path outDir, String name, List<Path> sources, List<Path> includes)
+            throws IOException, InterruptedException {
         Files.createDirectories(outDir);
         Path exe = outDir.resolve(name);
-        List<String> command = new ArrayList<>(List.of(COBC, "-x", "-std=ibm", "-fsign=EBCDIC",
-                "-I", REPO.resolve("app/cpy").toString(), "-o", exe.toString()));
+        List<String> command = new ArrayList<>(List.of(COBC, "-x", "-std=ibm", "-fsign=EBCDIC"));
+        includes.forEach(i -> command.addAll(List.of("-I", i.toString())));
+        command.addAll(List.of("-I", REPO.resolve("app/cpy").toString(), "-o", exe.toString()));
         sources.forEach(s -> command.add(s.toString()));
         Run run = exec(command, Map.of(), null, outDir);
         if (run.exitCode() != 0) {

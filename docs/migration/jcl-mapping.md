@@ -167,3 +167,14 @@ Every IDCAMS, REPROC, IEFBR14 and IEBGENER step of the inventory:
 | XREFFILE | STEP30 | IDCAMS | BLDINDEX AWS.M2.CARDDEMO.CARDXREF.VSAM.KSDS | No-op: `Idcams.noOp`; the alternate index is a Flyway index on the owning table |
 | REPROC (proc) | PRC001 | IDCAMS | REPRO FILEIN → FILEOUT (control card REPROCT) | Shared unload step: owning service unload → `GenerationOutput` (see the REPROC rows) |
 | TRANREPT (proc) | STEP01R | REPROC | REPRO AWS.M2.CARDDEMO.TRANSACT.VSAM.KSDS → AWS.M2.CARDDEMO.TRANSACT.BKUP(+1) | Unload to generation: rows of transaction-service `transaction.transactions` in key order → `GenerationOutput` AWS.M2.CARDDEMO.TRANSACT.BKUP(+1) |
+| TRANREPT | STEP05R (SORT) | SORT | INCLUDE TRAN-PROC-DT in PARM-START-DATE..PARM-END-DATE; SORT TRAN-CARD-NUM → AWS.M2.CARDDEMO.TRANSACT.DALY(+1) | Ordered query: `tranrept.TranReptSort` (date filter on the bytes, stable sort by card) → step `STEP05R-SORT` writes DALY(+1) |
+| CREASTMT | STEP010 | SORT | SORT (TRAN-CARD-NUM, TRAN-ID); OUTREC card first → AWS.M2.CARDDEMO.TRXFL.SEQ | Ordered query: `creastmt.CreaStmtSort` (byte order of the CH keys), then STEP020 `Idcams.repro` into work dataset `TRXFL` |
+| PRTCATBL | STEP10R | SORT | SORT (TRANCAT-ACCT-ID ZD, TRANCAT-TYPE-CD CH, TRANCAT-CD ZD); OUTREC EDIT=(TTTTTTTTT.TT) → AWS.M2.CARDDEMO.TCATBALF.REPT | Ordered query: `prtcatbl.CategoryBalanceSort`; the 41-byte OUTREC is cut to LRECL 40 (one trailing blank dropped) |
+
+## 6. Report and statement programs (s4.5)
+
+| Job | Step | Program | Java | Golden set |
+|---|---|---|---|---|
+| TRANREPT | STEP10R | CBTRN03C | `tranrept.TransactionReport` (133-byte report; keeps the NEXT SENTENCE stop, the doubled last amount, the missing last account total and the S9(09)V99 truncation) | `TRANREPT.tsv`, GoldenSetIT TRANREPT and TRANREPT-DATEPARM |
+| CREASTMT | STEP040 | CBSTM03A + CBSTM03B | `creastmt.CustomerStatements`, `creastmt.StatementFiles` (80-byte text, 100-byte HTML; RC 16 abend past 51 cards or 10 transactions per card) | `CREASTMT.tsv`, GoldenSetIT CREASTMT (reference shims: `src/test/cobol/cpy/CUSTREC.cpy`, TIOT walk commented out) |
+| PRTCATBL | STEP10R | SORT only | `prtcatbl.CategoryBalanceSort` | unit test `CategoryBalanceSortTest` (no COBOL program to run as a reference) |
