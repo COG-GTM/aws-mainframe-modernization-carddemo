@@ -24,7 +24,7 @@ rm -rf "$secrets"
 | `--data-dir=PATH` | `app/data` (default: searched upward from the working directory). |
 | `--jdbc-url=URL` | Default `$CARDDEMO_DB_URL` or `jdbc:postgresql://localhost:5432/carddemo`. |
 | `--secrets-dir=PATH` | Reads `<PATH>/<service>/spring.datasource.password`; otherwise `<SERVICE>_DB_PASSWORD`. |
-| `--replace` | Clears every table and work dataset the run writes, children first, then loads (idempotent). |
+| `--replace` | Clears every table and work dataset the run writes, children first, then loads (idempotent). Any run that writes the transaction schema also empties `transaction.transactions`, ASCII included, as TRANFILE's seed does, so posted transactions never outlive the balances they were posted against. |
 | `--sample-users` | Also loads USRSEC into `auth.users` (local only: the demo users have well-known passwords). EBCDIC only: USRSEC has no ASCII copy. |
 
 Each schema is written as its own role `carddemo_<service>` (override with `<SERVICE>_DB_USER`), so the loader needs no
