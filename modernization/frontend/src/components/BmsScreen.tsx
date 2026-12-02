@@ -32,7 +32,7 @@ export function BmsScreen({ tranId, program, title, onEnter, enterLabel = 'Submi
 
   // Implicit submission needs a submit button or a single field; screens without ENTER have neither.
   function onKeyDown(event: KeyboardEvent<HTMLFormElement>) {
-    if (event.key !== 'Enter' || !(event.target instanceof HTMLInputElement)) return;
+    if (event.key !== 'Enter' || event.nativeEvent.isComposing || !(event.target instanceof HTMLInputElement)) return;
     event.preventDefault();
     event.currentTarget.requestSubmit();
   }
