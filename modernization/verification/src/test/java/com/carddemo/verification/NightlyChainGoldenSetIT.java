@@ -42,6 +42,7 @@ class NightlyChainGoldenSetIT {
     /** MONTH-END-BUSINESS-DAY (MonthlyCycleCalendar's default): February 2024 ends on Thursday the 29th. */
     static final LocalDate MONTH_END = LocalDate.parse("2024-02-29");
     static final Path ROOT = GoldenSetIT.TARGET.resolve("NIGHTLY-CHAIN");
+    static final Path REPORT = GoldenSetIT.TARGET.resolve("NIGHTLY-CHAIN.txt");
     static final Path SPECS = GoldenSetIT.GOLDEN.resolve("nightly");
     static final List<String> CHAIN = List.of("CLOSEFIL", "TRANBKP", "DISCGRP", "POSTTRAN", "INTCALC", "COMBTRAN",
             "CREASTMT", "TRANREPT", "WAITSTEP", "OPENFIL");
@@ -62,6 +63,7 @@ class NightlyChainGoldenSetIT {
     @Test
     void theNightlyChainMatchesCobolOverConsecutiveBusinessDays() throws Exception {
         GoldenSetIT.deleteTree(ROOT);
+        Files.deleteIfExists(REPORT);
         for (String spec : List.of("TRANBKP", "POSTTRAN", "POSTTRAN-MONTHLY", "INTCALC", "COMBTRAN", "CREASTMT",
                 "TRANREPT", "END-OF-DAY", "allow-list")) {
             assertThat(SPECS.resolve(spec + ".tsv")).as("golden/nightly spec").isRegularFile();
@@ -147,7 +149,7 @@ class NightlyChainGoldenSetIT {
         List<String[]> allowList = Files.readAllLines(SPECS.resolve("allow-list.tsv")).stream()
                 .filter(l -> !l.isBlank() && !l.startsWith("#")).map(l -> l.split("\t")).toList();
         String report = report(table, checks, masked, allowList);
-        Files.writeString(GoldenSetIT.TARGET.resolve("NIGHTLY-CHAIN.txt"), report, StandardCharsets.UTF_8);
+        Files.writeString(REPORT, report, StandardCharsets.UTF_8);
         System.out.println(report);
         assertThat(green).as("every job and day matches:\n" + report).isTrue();
         for (String[] entry : allowList) {
