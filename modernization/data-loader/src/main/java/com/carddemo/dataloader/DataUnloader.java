@@ -84,24 +84,33 @@ public final class DataUnloader {
         try {
             List<Unloaded> unloaded = new ArrayList<>();
             Map<String, java.util.Set<String>> tables = tablesBySchema(selected());
-            for (Dataset dataset : selected()) {
-                String schema = dataset.table() == null ? "batch" : dataset.table().schema();
-                Connection connection = open.get(schema);
-                if (connection == null) {
-                    connection = connections.open(schema);
-                    // one snapshot per schema: rows and their source forms from the same committed load
-                    connection.setAutoCommit(false);
-                    connection.setTransactionIsolation(Connection.TRANSACTION_REPEATABLE_READ);
-                    connection.setReadOnly(true);
-                    open.put(schema, connection);
+            for (String schema : tables.keySet()) {
+                Connection connection = connections.open(schema);
+                // one snapshot per schema: rows and their source forms from the same committed load
+                connection.setAutoCommit(false);
+                connection.setTransactionIsolation(Connection.TRANSACTION_REPEATABLE_READ);
+                connection.setReadOnly(true);
+                open.put(schema, connection);
+                try (Statement set = connection.createStatement()) {
                     // a --replace holds truncate locks across schemas: give up rather than wait on it forever
-                    try (Statement set = connection.createStatement()) {
-                        set.execute("SET lock_timeout = '" + LOCK_TIMEOUT + "'");
-                        // lock before the snapshot: a TRUNCATE committed after it would read as an empty table
-                        set.execute("LOCK TABLE " + String.join(", ", tables.get(schema)) + " IN ACCESS SHARE MODE");
+                    set.execute("SET lock_timeout = '" + LOCK_TIMEOUT + "'");
+                }
+            }
+            // lock before the snapshot (a TRUNCATE committed after it would read as an empty table), in the
+            // --replace clear order so the two never wait on each other
+            List<String> order = new ArrayList<>(DataLoader.CLEAR_ORDER.stream().map(Table::qualified).toList());
+            tables.values().forEach(set -> set.stream().filter(t -> !order.contains(t)).forEach(order::add));
+            for (String table : order) {
+                String schema = table.substring(0, table.indexOf('.'));
+                if (tables.getOrDefault(schema, java.util.Set.of()).contains(table)) {
+                    try (Statement lock = open.get(schema).createStatement()) {
+                        lock.execute("LOCK TABLE " + table + " IN ACCESS SHARE MODE");
                     }
                 }
-                unloaded.add(unload(dataset, connection));
+            }
+            for (Dataset dataset : selected()) {
+                String schema = dataset.table() == null ? "batch" : dataset.table().schema();
+                unloaded.add(unload(dataset, open.get(schema)));
             }
             // every read succeeded: only now replace files, so a failed unload leaves none half-written
             for (Unloaded u : unloaded) {
