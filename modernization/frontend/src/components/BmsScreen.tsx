@@ -22,7 +22,8 @@ interface Props {
 
 /** Layout shared by every BMS-derived screen: COTTL01Y header, map body, message line, PF-key bar. */
 export function BmsScreen({ tranId, program, title, onEnter, enterLabel = 'Submit', pfKeys, message, messageIsError = true, onInvalidKey, children }: Props) {
-  usePfKeys(pfKeys, onInvalidKey ? () => onInvalidKey(INVALID_KEY_MESSAGE) : undefined);
+  const bindings: PfKeyBinding[] = onEnter ? [{ key: 'ENTER', label: enterLabel, action: onEnter }, ...pfKeys] : [...pfKeys];
+  usePfKeys(bindings, onInvalidKey ? () => onInvalidKey(INVALID_KEY_MESSAGE) : undefined);
 
   function submit(event: FormEvent) {
     event.preventDefault();
@@ -37,7 +38,6 @@ export function BmsScreen({ tranId, program, title, onEnter, enterLabel = 'Submi
     event.currentTarget.requestSubmit();
   }
 
-  const bindings: PfKeyBinding[] = onEnter ? [{ key: 'ENTER', label: enterLabel, action: onEnter }, ...pfKeys] : [...pfKeys];
   return (
     <main className={styles.screen} data-program={program}>
       <ScreenHeader tranId={tranId} program={program} title={title} />
