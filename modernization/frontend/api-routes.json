@@ -1,0 +1,14 @@
+{
+  "$comment": "Public /api/v1 path prefix -> owning service (architecture.md sections 3 and 6). Used by the Vite dev proxy and checked against nginx/default.conf.template.",
+  "routes": [
+    { "prefix": "/api/v1/auth", "service": "auth-service", "port": 8081 },
+    { "prefix": "/api/v1/menus", "service": "auth-service", "port": 8081 },
+    { "prefix": "/api/v1/users", "service": "auth-service", "port": 8081 },
+    { "prefix": "/api/v1/accounts", "service": "account-service", "port": 8082 },
+    { "prefix": "/api/v1/cards", "service": "card-service", "port": 8083 },
+    { "prefix": "/api/v1/transactions", "service": "transaction-service", "port": 8084 },
+    { "prefix": "/api/v1/bill-payments", "service": "transaction-service", "port": 8084 },
+    { "prefix": "/api/v1/reports", "service": "batch-service", "port": 8085 },
+    { "prefix": "/api/v1/batch", "service": "batch-service", "port": 8085 }
+  ]
+}

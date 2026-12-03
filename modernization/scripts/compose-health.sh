@@ -32,7 +32,11 @@ for svc in auth-service account-service card-service transaction-service batch-s
   printf '%-20s %s %s\n' "$svc" "$url" "${body:-<no response>}"
   [[ "$body" == *'"status":"UP"'* ]] || status=1
 done
-unhealthy="$(docker compose ps --format '{{.Service}} {{.Health}}' | awk '$2 != "healthy" {print $1}')"
+# Every configured service (incl. web), so a stopped container, which `ps` omits, counts as not healthy.
+services="$(docker compose config --services)"
+unhealthy="$(for s in $services; do
+  [[ "$(docker compose ps --format '{{.Health}}' "$s")" == healthy ]] || echo "$s"
+done)"
 if [[ -n "$unhealthy" ]]; then
   echo "not healthy: $unhealthy"
   status=1

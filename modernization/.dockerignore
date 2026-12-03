@@ -2,3 +2,7 @@
 .env
 docker-compose.yml
 postgres
+**/node_modules
+**/dist
+**/playwright-report
+**/test-results

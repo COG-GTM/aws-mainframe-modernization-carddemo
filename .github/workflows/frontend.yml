@@ -1,0 +1,77 @@
+name: frontend
+
+on:
+  pull_request:
+    branches: [main, "migrations/**"]
+    paths: ["modernization/frontend/**", "modernization/api/**", "modernization/.dockerignore", "modernization/docker-compose.yml", "app/bms/**", ".github/workflows/frontend.yml"]
+  push:
+    branches: [main, "migrations/**"]
+    paths: ["modernization/frontend/**", "modernization/api/**", "modernization/.dockerignore", "modernization/docker-compose.yml", "app/bms/**", ".github/workflows/frontend.yml"]
+
+defaults:
+  run:
+    working-directory: modernization/frontend
+
+jobs:
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: modernization/frontend/package-lock.json
+      - run: npm ci
+      - name: Generated BMS metadata and API clients are current
+        run: npm run check:generated
+      - name: nginx routes match api-routes.json
+        run: node scripts/check-nginx-routes.mjs
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+
+  e2e:
+    runs-on: ubuntu-24.04  # Playwright 1.55 has no browser builds for ubuntu-latest (26.04)
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: modernization/frontend/package-lock.json
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Start the full Compose stack (clean checkout, no .env)
+        working-directory: modernization
+        run: docker compose up -d --build --wait --wait-timeout 900
+      - name: nginx proxies /api/v1 to the services and masks identifiers
+        working-directory: modernization
+        run: |
+          # The smoke stubs sign-on in the browser (auth-service has no sign-on endpoint yet), so check the
+          # proxy itself: a known prefix is answered by its service (not 502, not the SPA), unknown API paths
+          # get nginx's 404 envelope, and identifiers are masked in the access log.
+          code="$(curl -s -o /tmp/signon.out -w '%{http_code}' -X POST http://127.0.0.1:8080/api/v1/auth/signon)"
+          echo "auth-service answered $code"; test "$code" != 502; ! grep -qi '<!doctype html' /tmp/signon.out
+          curl -s http://127.0.0.1:8080/api/v1/nope | grep -q '"code":"NOTFND"'
+          curl -s http://127.0.0.1:8080/api/v1/auth-extra | grep -q '"code":"NOTFND"'
+          curl -s -o /dev/null 'http://127.0.0.1:8080/x/41000000001?card=4100000000000001'
+          docker compose logs web | grep -F '"GET /x/****?card=****"'
+      - name: Playwright smoke against Compose
+        run: npx playwright test
+        env:
+          BASE_URL: http://127.0.0.1:8080
+      - name: Compose logs
+        if: failure()
+        working-directory: modernization
+        run: docker compose logs --no-color
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: playwright-report
+          path: modernization/frontend/playwright-report
+          if-no-files-found: ignore
+      - if: always()
+        working-directory: modernization
+        run: docker compose down -v
