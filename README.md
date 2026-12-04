@@ -120,7 +120,7 @@ CardDemo includes several optional modules that extend the base functionality:
      | AWS.M2 | CARDDEMO.CNTL | FB     |     80 |
      | AWS.M2 | CARDDEMO.LOADLIB | U   |      - |
 
-     Allocate these libraries as partitioned datasets (PDS or PDSE), since the JCL and PROCs read and write named members; `CARDDEMO.LOADLIB` uses record format U. `CARDDEMO.LOADLIB` is the load library for the compiled programs and mapsets; the batch JCL, the sample compile PROCs and the CICS `LIBRARY` definition all point to it. `CARDDEMO.CNTL` holds the control cards from `app/ctl` (used by jobs such as `TRANBKP`).
+     Allocate these libraries as partitioned datasets, since the JCL and PROCs read and write named members. `CARDDEMO.LOADLIB` must be a PDSE (record format U): the sample compile PROCs default to Enterprise COBOL 6.3, whose program objects cannot be stored in a PDS. `CARDDEMO.LOADLIB` is the load library for the compiled programs and mapsets; the batch JCL, the sample compile PROCs and the CICS `LIBRARY` definition all point to it. `CARDDEMO.CNTL` holds the control cards from `app/ctl` (used by jobs such as `TRANBKP`).
 
 3. **Upload Source Code**
    - Upload the application source folders from the repository to your mainframe
