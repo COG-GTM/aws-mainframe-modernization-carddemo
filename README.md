@@ -105,7 +105,7 @@ CardDemo includes several optional modules that extend the base functionality:
    - Ensure you have appropriate access to your mainframe environment
 
 2. **Create Mainframe Datasets**
-   - Define a High Level Qualifier (HLQ) for your datasets
+   - Define a High Level Qualifier (HLQ) for your datasets. The JCL, PROCs and CSD definitions in this repository use `AWS.M2` (datasets named `AWS.M2.CARDDEMO.*`); use the same HLQ or change the dataset names in those members to match yours
    - Create the following datasets with the specified formats:
 
      | HLQ    | Name          | Format | Length |
@@ -117,14 +117,18 @@ CardDemo includes several optional modules that extend the base functionality:
      | AWS.M2 | CARDDEMO.BMS  | FB     |     80 |
      | AWS.M2 | CARDDEMO.ASM  | FB     |     80 |
      | AWS.M2 | CARDDEMO.MACLIB| FB    |     80 |
+     | AWS.M2 | CARDDEMO.CNTL | FB     |     80 |
+     | AWS.M2 | CARDDEMO.LOADLIB | U   |      - |
+
+     `CARDDEMO.LOADLIB` is the load library for the compiled programs and mapsets; the batch JCL, the sample compile PROCs and the CICS `LIBRARY` definition all point to it. `CARDDEMO.CNTL` holds the control cards from `app/ctl` (used by `TRANBKP`).
 
 3. **Upload Source Code**
    - Upload the application source folders from the repository to your mainframe
-   - Use $INDFILE or your preferred file transfer tool
+   - Use IND$FILE or your preferred file transfer tool
    - Ensure proper transfer modes (binary/text) as appropriate
 
 4. **Upload Sample Data**
-   - Transfer the sample data from the `main/-/data/EBCDIC/` folder to the mainframe
+   - Transfer the sample data from the `app/data/EBCDIC/` folder to the mainframe
    - Use binary transfer mode to preserve data integrity
    - Create the following datasets:
 
@@ -137,11 +141,12 @@ CardDemo includes several optional modules that extend the base functionality:
      | AWS.M2.CARDDEMO.CARDXREF.PS       | Customer Account Card Cross reference        | CVACT03Y     | FB     |     50 |
      | AWS.M2.CARDDEMO.DALYTRAN.PS.INIT  | Transaction database initialization record   | CVTRA06Y     | FB     |    350 |
      | AWS.M2.CARDDEMO.DALYTRAN.PS       | Transaction data for posting                 | CVTRA06Y     | FB     |    350 |
-     | AWS.M2.CARDDEMO.TRANSACT.VSAM.KSDS| Online transaction data                      | CVTRA05Y     | FB     |    350 |
      | AWS.M2.CARDDEMO.DISCGRP.PS        | Disclosure Groups                            | CVTRA02Y     | FB     |     50 |
      | AWS.M2.CARDDEMO.TRANCATG.PS       | Transaction Category Types                   | CVTRA04Y     | FB     |     60 |
      | AWS.M2.CARDDEMO.TRANTYPE.PS       | Transaction Types                            | CVTRA03Y     | FB     |     60 |
      | AWS.M2.CARDDEMO.TCATBALF.PS       | Transaction Category Balance                 | CVTRA01Y     | FB     |     50 |
+
+   - There is no sample file for the online transaction file `AWS.M2.CARDDEMO.TRANSACT.VSAM.KSDS` (copybook CVTRA05Y, 350 bytes): the `TRANFILE` job in step 5 defines it and loads it from `DALYTRAN.PS.INIT`.
 
 5. **Initialize the Environment**
    - Execute the following JCLs in sequence:
@@ -170,7 +175,7 @@ CardDemo includes several optional modules that extend the base functionality:
    - Sample JCLs are provided in the samples folder to assist with compilation
 
 7. **Configure CICS Resources**
-   - Option 1 (Preferred): Use the DFHCSDUP JCL with the CSD file in the CSD folder
+   - Option 1 (Preferred): Run the DFHCSDUP job `app/jcl/CBADMCDJ.jcl` (update its `STEPLIB` and `DFHCSD` dataset names for your CICS region first); `app/csd/CARDDEMO.CSD` holds the same `CARDDEMO` group definitions
    - Option 2: Use CEDA transaction to manually define resources:
 
      ```
