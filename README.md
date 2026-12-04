@@ -194,7 +194,7 @@ CardDemo includes several optional modules that extend the base functionality:
      CEDA INSTALL GROUP(CARDDEMO)
      ```
 
-     Installing the whole group installs every definition from step 7, including the `CC00` sign-on transaction, the menu transactions and the `USRSEC` file; a fresh region needs the whole group. The individual commands below only reinstall single resources, for example after changing them:
+     Installing the whole group installs every definition from step 7, including the `CC00` sign-on transaction, the menu transactions and the `USRSEC` file; a fresh region needs the whole group. The group's `JOBS` transient data queue, which the report screen (`CORPT00C`) uses to submit jobs, writes to DD `INREADER`, so the CICS region JCL needs `//INREADER DD SYSOUT=(A,INTRDR)`. The individual commands below only reinstall single resources, for example after changing them:
 
      ```
      CEDA INSTALL TRANS(CCLI) GROUP(CARDDEMO)
