@@ -181,7 +181,7 @@ CardDemo includes several optional modules that extend the base functionality:
    - Option 2: Use CEDA transaction to manually define resources. The commands below are examples; define every resource in `app/csd/CARDDEMO.CSD` for a complete group:
 
      ```
-     DEFINE LIBRARY(COM2DOLL) GROUP(CARDDEMO) DSNAME01(&HLQ..CARDDEMO.LOADLIB)
+     DEFINE LIBRARY(COM2DOLL) GROUP(CARDDEMO) DSNAME01(AWS.M2.CARDDEMO.LOADLIB)
      DEF PROGRAM(COCRDLIC) GROUP(CARDDEMO)
      DEF MAPSET(COCRDLI) GROUP(CARDDEMO)
      DEFINE PROGRAM(COSGN00C) GROUP(CARDDEMO) DA(ANY) TRANSID(CC00) DESCRIPTION(LOGIN)
