@@ -196,7 +196,7 @@ CardDemo includes several optional modules that extend the base functionality:
      CEDA INSTALL GROUP(CARDDEMO)
      ```
 
-     Installing the whole group installs every definition from step 7 (with Option 1, the full `CARDDEMO.CSD` group), including the `CC00` sign-on transaction, the menu transactions and the `USRSEC` file; a fresh region needs the whole group. The individual commands below only reinstall single resources, for example after changing them:
+     Installing the whole group installs every definition from step 7 (with Option 1, the full `CARDDEMO.CSD` group), including the `CC00` sign-on transaction, the menu transactions and the `USRSEC` file; a fresh region needs the whole group. To have it reinstalled on every cold or initial start, also add `CARDDEMO` to a list in the region's `GRPLIST` (`CEDA ADD GROUP(CARDDEMO) LIST(<your list>)`). The individual commands below only reinstall single resources, for example after changing them:
 
      ```
      CEDA INSTALL TRANS(CCLI) GROUP(CARDDEMO)
