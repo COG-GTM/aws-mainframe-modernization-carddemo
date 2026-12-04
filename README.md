@@ -146,7 +146,6 @@ CardDemo includes several optional modules that extend the base functionality:
      | AWS.M2.CARDDEMO.TRANTYPE.PS       | Transaction Types                            | CVTRA03Y     | FB     |     60 |
      | AWS.M2.CARDDEMO.TCATBALF.PS       | Transaction Category Balance                 | CVTRA01Y     | FB     |     50 |
 
-   - Uploading `USRSEC.PS` is optional: the `DUSRSECJ` job in step 5 deletes and recreates it from the same records in-stream.
    - There is no sample file for the online transaction file `AWS.M2.CARDDEMO.TRANSACT.VSAM.KSDS` (copybook CVTRA05Y, 350 bytes): the `TRANFILE` job in step 5 defines it and loads it from `DALYTRAN.PS.INIT`.
 
 5. **Initialize the Environment**
