@@ -149,6 +149,7 @@ CardDemo includes several optional modules that extend the base functionality:
    - There is no sample file for the online transaction file `AWS.M2.CARDDEMO.TRANSACT.VSAM.KSDS` (copybook CVTRA05Y, 350 bytes): the `TRANFILE` job in step 5 defines it and loads it from `DALYTRAN.PS.INIT`.
 
 5. **Initialize the Environment**
+   - The VSAM define steps in these jobs name volume `AWSHJ1` (`VOLUMES(AWSHJ1)`); change it to a volume at your site, or remove it on SMS-managed storage
    - Execute the following JCLs in sequence:
 
      | Jobname  | Purpose                                           | Optional Module |
