@@ -173,7 +173,7 @@ CardDemo includes several optional modules that extend the base functionality:
 6. **Compile the Programs**
    - Use your standard mainframe compilation procedures
    - Sample JCLs are provided in the samples folder to assist with compilation
-   - The sample compile jobs `BATCMP`, `CICCMP` and `BMSCMP` find their PROCs through `JCLLIB ORDER=&HLQ..CARDDEMO.PRC.UTIL` (`CICDBCMP` uses `&HLQ..PROC.UTIL`), and the PROCs write listing members to `&HLQ..CARDDEMO.LST`: copy `samples/proc` into that PROC library (FB 80) and allocate `CARDDEMO.LST` as a partitioned library before using them. `CICDBCMP` (Db2) also needs partitioned `&HLQ..DBRMLIB` (precompiler output) and `&HLQ..DCL` (DCLGEN members) libraries
+   - The sample compile jobs `BATCMP`, `CICCMP` and `BMSCMP` find their PROCs through `JCLLIB ORDER=&HLQ..CARDDEMO.PRC.UTIL` (`CICDBCMP` uses `&HLQ..PROC.UTIL`), and the PROCs write listing members to `&HLQ..CARDDEMO.LST`: copy `samples/proc` into that PROC library (FB 80) and allocate `CARDDEMO.LST` as a partitioned library before using them. `CICDBCMP` (Db2) also needs partitioned `&HLQ..DBRMLIB` (precompiler output) and `&HLQ..DCL` libraries; upload the DCLGEN members from `app/app-transaction-type-db2/dcl` into `DCL`
 
 7. **Configure CICS Resources**
    - Option 1 (Preferred): Run DFHCSDUP with `app/csd/CARDDEMO.CSD` as its `SYSIN`; it defines the full `CARDDEMO` group, including `CC00`, `CCLI` and the VSAM `FILE` resources. `app/jcl/CBADMCDJ.jcl` is a sample DFHCSDUP job you can adapt: update its `STEPLIB` and `DFHCSD` dataset names for your CICS region and replace its inline definitions, which are only a subset (no `CC00` transaction or `FILE` resources), with the CSD file
