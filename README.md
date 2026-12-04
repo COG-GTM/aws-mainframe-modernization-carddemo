@@ -120,7 +120,7 @@ CardDemo includes several optional modules that extend the base functionality:
      | AWS.M2 | CARDDEMO.CNTL | FB     |     80 |
      | AWS.M2 | CARDDEMO.LOADLIB | U   |      - |
 
-     `CARDDEMO.LOADLIB` is the load library for the compiled programs and mapsets; the batch JCL, the sample compile PROCs and the CICS `LIBRARY` definition all point to it. `CARDDEMO.CNTL` holds the control cards from `app/ctl` (used by jobs such as `TRANBKP`).
+     Allocate these libraries as partitioned datasets (PDS or PDSE), since the JCL and PROCs read and write named members; `CARDDEMO.LOADLIB` uses record format U. `CARDDEMO.LOADLIB` is the load library for the compiled programs and mapsets; the batch JCL, the sample compile PROCs and the CICS `LIBRARY` definition all point to it. `CARDDEMO.CNTL` holds the control cards from `app/ctl` (used by jobs such as `TRANBKP`).
 
 3. **Upload Source Code**
    - Upload the application source folders from the repository to your mainframe
@@ -175,7 +175,7 @@ CardDemo includes several optional modules that extend the base functionality:
    - Sample JCLs are provided in the samples folder to assist with compilation
 
 7. **Configure CICS Resources**
-   - Option 1 (Preferred): Run the DFHCSDUP job `app/jcl/CBADMCDJ.jcl` (update its `STEPLIB` and `DFHCSD` dataset names for your CICS region first); `app/csd/CARDDEMO.CSD` holds the same `CARDDEMO` group definitions
+   - Option 1 (Preferred): Run DFHCSDUP with `app/csd/CARDDEMO.CSD` as its `SYSIN`; it defines the full `CARDDEMO` group, including `CC00`, `CCLI` and the VSAM `FILE` resources. `app/jcl/CBADMCDJ.jcl` is a sample DFHCSDUP job you can adapt: update its `STEPLIB` and `DFHCSD` dataset names for your CICS region and replace its inline definitions, which are only a subset (no `CC00` transaction or `FILE` resources), with the CSD file
    - Option 2: Use CEDA transaction to manually define resources:
 
      ```
