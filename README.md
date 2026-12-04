@@ -177,7 +177,7 @@ CardDemo includes several optional modules that extend the base functionality:
 
 7. **Configure CICS Resources**
    - Option 1 (Preferred): Run DFHCSDUP with `app/csd/CARDDEMO.CSD` as its `SYSIN`; it defines the full `CARDDEMO` group, including `CC00`, `CCLI` and the VSAM `FILE` resources. `app/jcl/CBADMCDJ.jcl` is a sample DFHCSDUP job you can adapt: update its `STEPLIB` and `DFHCSD` dataset names for your CICS region and replace its inline definitions, which are only a subset (no `CC00` transaction or `FILE` resources), with the CSD file
-   - Option 2: Use CEDA transaction to manually define resources:
+   - Option 2: Use CEDA transaction to manually define resources. The commands below are examples; define every resource in `app/csd/CARDDEMO.CSD` for a complete group:
 
      ```
      DEFINE LIBRARY(COM2DOLL) GROUP(CARDDEMO) DSNAME01(&HLQ..LOADLIB)
@@ -195,7 +195,7 @@ CardDemo includes several optional modules that extend the base functionality:
      CEDA INSTALL GROUP(CARDDEMO)
      ```
 
-     Installing the whole group installs every definition from step 7, including the `CC00` sign-on transaction, the menu transactions and the `USRSEC` file; a fresh region needs the whole group. The individual commands below only reinstall single resources, for example after changing them:
+     Installing the whole group installs every definition from step 7 (with Option 1, the full `CARDDEMO.CSD` group), including the `CC00` sign-on transaction, the menu transactions and the `USRSEC` file; a fresh region needs the whole group. The individual commands below only reinstall single resources, for example after changing them:
 
      ```
      CEDA INSTALL TRANS(CCLI) GROUP(CARDDEMO)
