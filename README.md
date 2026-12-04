@@ -190,6 +190,12 @@ CardDemo includes several optional modules that extend the base functionality:
    - Install the resources in your CICS region:
 
      ```
+     CEDA INSTALL GROUP(CARDDEMO)
+     ```
+
+     Installing the whole group installs every definition from step 7, including the `CC00` sign-on transaction. To install individual resources instead:
+
+     ```
      CEDA INSTALL TRANS(CCLI) GROUP(CARDDEMO)
      CEDA INSTALL FILE(CARDDAT) GROUP(CARDDEMO)
      CECI LOAD PROG(COCRDUP)
