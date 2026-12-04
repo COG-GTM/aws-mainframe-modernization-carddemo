@@ -189,7 +189,7 @@ CardDemo includes several optional modules that extend the base functionality:
      ```
 
 8. **Install and Load Resources**
-   - Before installing, add `//INREADER DD SYSOUT=(A,INTRDR)` to the CICS region JCL: the group's `JOBS` transient data queue, which the report screen (`CORPT00C`) uses to submit jobs, opens DD `INREADER` when it is installed
+   - Before installing, add `//INREADER DD SYSOUT=(A,INTRDR)` to the CICS region JCL and restart the region: the group's `JOBS` transient data queue, which the report screen (`CORPT00C`) uses to submit jobs, opens DD `INREADER` when it is installed
    - Install the resources in your CICS region:
 
      ```
