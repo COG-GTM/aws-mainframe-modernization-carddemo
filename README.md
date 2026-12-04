@@ -105,7 +105,7 @@ CardDemo includes several optional modules that extend the base functionality:
    - Ensure you have appropriate access to your mainframe environment
 
 2. **Create Mainframe Datasets**
-   - Define a High Level Qualifier (HLQ) for your datasets. The JCL, PROCs and CSD definitions in this repository use `AWS.M2` (datasets named `AWS.M2.CARDDEMO.*`); use the same HLQ or change the dataset names in those members to match yours
+   - Define a High Level Qualifier (HLQ) for your datasets. The JCL, PROCs and CSD definitions in this repository use `AWS.M2` (datasets named `AWS.M2.CARDDEMO.*`); use the same HLQ or change the dataset names in those members to match yours (the report job that `app/cbl/CORPT00C.cbl` submits also hardcodes `AWS.M2.CARDDEMO.PROC`)
    - Create the following datasets with the specified formats:
 
      | HLQ    | Name          | Format | Length |
