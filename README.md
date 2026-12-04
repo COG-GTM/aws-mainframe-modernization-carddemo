@@ -105,7 +105,7 @@ CardDemo includes several optional modules that extend the base functionality:
    - Ensure you have appropriate access to your mainframe environment
 
 2. **Create Mainframe Datasets**
-   - Define a High Level Qualifier (HLQ) for your datasets
+   - Define a High Level Qualifier (HLQ) for your datasets. The JCL, PROCs and CSD definitions in this repository use `AWS.M2` (datasets named `AWS.M2.CARDDEMO.*`); use the same HLQ or change the dataset names in those members to match yours (the report job that `app/cbl/CORPT00C.cbl` submits also hardcodes `AWS.M2.CARDDEMO.PROC`)
    - Create the following datasets with the specified formats:
 
      | HLQ    | Name          | Format | Length |
@@ -117,14 +117,18 @@ CardDemo includes several optional modules that extend the base functionality:
      | AWS.M2 | CARDDEMO.BMS  | FB     |     80 |
      | AWS.M2 | CARDDEMO.ASM  | FB     |     80 |
      | AWS.M2 | CARDDEMO.MACLIB| FB    |     80 |
+     | AWS.M2 | CARDDEMO.CNTL | FB     |     80 |
+     | AWS.M2 | CARDDEMO.LOADLIB | U   |      - |
+
+     Allocate these libraries as partitioned datasets, since the JCL and PROCs read and write named members. `CARDDEMO.LOADLIB` must be a PDSE (record format U): the sample compile PROCs default to Enterprise COBOL 6.3, whose program objects cannot be stored in a PDS. `CARDDEMO.LOADLIB` is the load library for the compiled programs and mapsets; the batch JCL, the sample compile PROCs and the CICS `LIBRARY` definition all point to it. `CARDDEMO.CNTL` holds the control cards from `app/ctl` (used by jobs such as `TRANBKP`); for the optional Db2 module also add `app/app-transaction-type-db2/ctl` (`CREADB21` reads `DB2TIAD1` and `DB2CREAT`; remove `TYPRUN=SCAN` from its JOB card before submitting it, or JES only checks the JCL and creates no tables).
 
 3. **Upload Source Code**
    - Upload the application source folders from the repository to your mainframe
-   - Use $INDFILE or your preferred file transfer tool
+   - Use IND$FILE or your preferred file transfer tool
    - Ensure proper transfer modes (binary/text) as appropriate
 
 4. **Upload Sample Data**
-   - Transfer the sample data from the `main/-/data/EBCDIC/` folder to the mainframe
+   - Transfer the sample data from the `app/data/EBCDIC/` folder to the mainframe
    - Use binary transfer mode to preserve data integrity
    - Create the following datasets:
 
@@ -137,13 +141,15 @@ CardDemo includes several optional modules that extend the base functionality:
      | AWS.M2.CARDDEMO.CARDXREF.PS       | Customer Account Card Cross reference        | CVACT03Y     | FB     |     50 |
      | AWS.M2.CARDDEMO.DALYTRAN.PS.INIT  | Transaction database initialization record   | CVTRA06Y     | FB     |    350 |
      | AWS.M2.CARDDEMO.DALYTRAN.PS       | Transaction data for posting                 | CVTRA06Y     | FB     |    350 |
-     | AWS.M2.CARDDEMO.TRANSACT.VSAM.KSDS| Online transaction data                      | CVTRA05Y     | FB     |    350 |
      | AWS.M2.CARDDEMO.DISCGRP.PS        | Disclosure Groups                            | CVTRA02Y     | FB     |     50 |
      | AWS.M2.CARDDEMO.TRANCATG.PS       | Transaction Category Types                   | CVTRA04Y     | FB     |     60 |
      | AWS.M2.CARDDEMO.TRANTYPE.PS       | Transaction Types                            | CVTRA03Y     | FB     |     60 |
      | AWS.M2.CARDDEMO.TCATBALF.PS       | Transaction Category Balance                 | CVTRA01Y     | FB     |     50 |
 
+   - There is no sample file for the online transaction file `AWS.M2.CARDDEMO.TRANSACT.VSAM.KSDS` (copybook CVTRA05Y, 350 bytes): the `TRANFILE` job in step 5 defines it and loads it from `DALYTRAN.PS.INIT`.
+
 5. **Initialize the Environment**
+   - The VSAM define steps in these jobs name volume `AWSHJ1` (`VOLUMES(AWSHJ1)`); change it to a volume at your site, or remove it on SMS-managed storage
    - Execute the following JCLs in sequence:
 
      | Jobname  | Purpose                                           | Optional Module |
@@ -168,13 +174,14 @@ CardDemo includes several optional modules that extend the base functionality:
 6. **Compile the Programs**
    - Use your standard mainframe compilation procedures
    - Sample JCLs are provided in the samples folder to assist with compilation
+   - The sample compile jobs `BATCMP`, `CICCMP` and `BMSCMP` find their PROCs through `JCLLIB ORDER=&HLQ..CARDDEMO.PRC.UTIL` (`CICDBCMP` differs, see below), and the PROCs write listing members to `&HLQ..CARDDEMO.LST`: copy `samples/proc` into that PROC library (FB 80) and allocate `CARDDEMO.LST` as a partitioned library before using them. `CICDBCMP` (Db2) sets `HLQ=AWS.M2.CARDDEMO`, so it reads its PROCs from `AWS.M2.CARDDEMO.PROC.UTIL` (copy `samples/proc`, including `BLDCIDB2`, into that library as well) and also needs partitioned `AWS.M2.CARDDEMO.DBRMLIB` (precompiler output) and `AWS.M2.CARDDEMO.DCL` libraries; upload the DCLGEN members from `app/app-transaction-type-db2/dcl` into `DCL`
 
 7. **Configure CICS Resources**
-   - Option 1 (Preferred): Use the DFHCSDUP JCL with the CSD file in the CSD folder
-   - Option 2: Use CEDA transaction to manually define resources:
+   - Option 1 (Preferred): Run DFHCSDUP with `app/csd/CARDDEMO.CSD` as its `SYSIN`; it defines the full `CARDDEMO` group, including `CC00`, `CCLI` and the VSAM `FILE` resources. `app/jcl/CBADMCDJ.jcl` is a sample DFHCSDUP job you can adapt: update its `STEPLIB` and `DFHCSD` dataset names for your CICS region and replace its inline definitions, which are only a subset (no `CC00` transaction or `FILE` resources), with the CSD file
+   - Option 2: Use CEDA transaction to manually define resources. The commands below are examples; define every resource in `app/csd/CARDDEMO.CSD` for a complete group:
 
      ```
-     DEFINE LIBRARY(COM2DOLL) GROUP(CARDDEMO) DSNAME01(&HLQ..LOADLIB)
+     DEFINE LIBRARY(COM2DOLL) GROUP(CARDDEMO) DSNAME01(AWS.M2.CARDDEMO.LOADLIB)
      DEF PROGRAM(COCRDLIC) GROUP(CARDDEMO)
      DEF MAPSET(COCRDLI) GROUP(CARDDEMO)
      DEFINE PROGRAM(COSGN00C) GROUP(CARDDEMO) DA(ANY) TRANSID(CC00) DESCRIPTION(LOGIN)
@@ -182,7 +189,14 @@ CardDemo includes several optional modules that extend the base functionality:
      ```
 
 8. **Install and Load Resources**
+   - Before installing, add `//INREADER DD SYSOUT=(A,INTRDR)` to the CICS region JCL and restart the region: the group's `JOBS` transient data queue, which the report screen (`CORPT00C`) uses to submit jobs, opens DD `INREADER` when it is installed
    - Install the resources in your CICS region:
+
+     ```
+     CEDA INSTALL GROUP(CARDDEMO)
+     ```
+
+     Installing the whole group installs every definition from step 7 (with Option 1, the full `CARDDEMO.CSD` group), including the `CC00` sign-on transaction, the menu transactions and the `USRSEC` file; a fresh region needs the whole group. To have it reinstalled on every cold or initial start, also add `CARDDEMO` to a list in the region's `GRPLIST` (`CEDA ADD GROUP(CARDDEMO) LIST(<your list>)`). The individual commands below only reinstall single resources, for example after changing them:
 
      ```
      CEDA INSTALL TRANS(CCLI) GROUP(CARDDEMO)
