@@ -120,7 +120,7 @@ CardDemo includes several optional modules that extend the base functionality:
      | AWS.M2 | CARDDEMO.CNTL | FB     |     80 |
      | AWS.M2 | CARDDEMO.LOADLIB | U   |      - |
 
-     Allocate these libraries as partitioned datasets, since the JCL and PROCs read and write named members. `CARDDEMO.LOADLIB` must be a PDSE (record format U): the sample compile PROCs default to Enterprise COBOL 6.3, whose program objects cannot be stored in a PDS. `CARDDEMO.LOADLIB` is the load library for the compiled programs and mapsets; the batch JCL, the sample compile PROCs and the CICS `LIBRARY` definition all point to it. `CARDDEMO.CNTL` holds the control cards from `app/ctl` (used by jobs such as `TRANBKP`); for the optional Db2 module also add `app/app-transaction-type-db2/ctl` (`CREADB21` reads `DB2TIAD1` and `DB2CREAT`).
+     Allocate these libraries as partitioned datasets, since the JCL and PROCs read and write named members. `CARDDEMO.LOADLIB` must be a PDSE (record format U): the sample compile PROCs default to Enterprise COBOL 6.3, whose program objects cannot be stored in a PDS. `CARDDEMO.LOADLIB` is the load library for the compiled programs and mapsets; the batch JCL, the sample compile PROCs and the CICS `LIBRARY` definition all point to it. `CARDDEMO.CNTL` holds the control cards from `app/ctl` (used by jobs such as `TRANBKP`); for the optional Db2 module also add `app/app-transaction-type-db2/ctl` (`CREADB21` reads `DB2TIAD1` and `DB2CREAT`; remove `TYPRUN=SCAN` from its JOB card before submitting it, or JES only checks the JCL and creates no tables).
 
 3. **Upload Source Code**
    - Upload the application source folders from the repository to your mainframe
