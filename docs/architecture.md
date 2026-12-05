@@ -30,7 +30,7 @@ JCL in [`app/jcl/`](../app/jcl) binds COBOL file names to datasets and runs util
 | Artifact | Scope |
 | --- | --- |
 | [`CardDemo.controlm`](../app/scheduler/CardDemo.controlm) | Control-M XML with daily transaction backup, weekly disclosure-group and Db2 transaction-type refresh, and monthly interest-calculation workflows. For example, the daily folder orders `CLOSEFIL`, `TRANBKP`, `WAITSTEP`, and `OPENFIL` through conditions. |
-| [`CardDemo.ca7`](../app/scheduler/CardDemo.ca7) | CA 7 job listing with schedule IDs, prerequisites, and triggered jobs; it includes `POSTTRAN` and file-close/open jobs. |
+| [`CardDemo.ca7`](../app/scheduler/CardDemo.ca7) | CA 7 job listing with schedule IDs, prerequisites, and triggered jobs; its daily chain is `CLOSEFIL` → `CBPAUP0J` (authorization purge) → `POSTTRAN` → `WAITSTEP` → `OPENFIL`, so it depends on the authorization extension's purge job. |
 
 These are separate scheduler examples, not prerequisites for submitting JCL. Neither schedules the branch migration jobs below.
 
@@ -38,6 +38,8 @@ These are separate scheduler examples, not prerequisites for submitting JCL. Nei
 
 1. [`CBEXPORT.jcl`](../app/jcl/CBEXPORT.jcl) uses IDCAMS to replace the indexed `AWS.M2.CARDDEMO.EXPORT.DATA` cluster. Then [`CBEXPORT`](../app/cbl/CBEXPORT.cbl) reads the customer, account, card cross-reference, transaction, and card VSAM files. Each export record carries a type marker (`C`, `A`, `X`, `T`, or `D`), a sequence number, and type-specific data defined in [`CVEXPORT`](../app/cpy/CVEXPORT.cpy). The cluster is defined for fixed 500-byte records.
 2. [`CBIMPORT.jcl`](../app/jcl/CBIMPORT.jcl) points to that same indexed cluster. [`CBIMPORT`](../app/cbl/CBIMPORT.cbl) dispatches records by type to sequential staging outputs and writes unrecognized types to an error output. The supplied JCL allocates the customer, account, cross-reference, and transaction staging datasets and the error dataset, but not the card output `CARDOUT`. `CBIMPORT` opens `CARDOUT` unconditionally and stops if the open fails, so add that DD (fixed 150-byte records, the `CARD-OUTPUT` layout) before running the job. The job does not load any target VSAM clusters.
+
+As checked in, neither program compiles: both name `EXPORT-SEQUENCE-NUM` as the indexed `RECORD KEY`, but it is defined in working storage, not in the export file's record. The key must move into the FD record before either job can be built.
 
 The [EBCDIC export sample](../app/data/EBCDIC/AWS.M2.CARDDEMO.EXPORT.DATA.PS) is a separate sequential file in the repository, not the indexed input allocated by the import job.
 

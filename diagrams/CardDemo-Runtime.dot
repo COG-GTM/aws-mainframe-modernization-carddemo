@@ -28,7 +28,7 @@ digraph CardDemo {
     batch -> sequential [dir=both];
 
     subgraph cluster_transfer {
-        label="Separate branch migration jobs";
+        label="Separate branch migration jobs (programs do not compile as checked in)";
         fontname="DejaVu Sans Bold";
         fontsize=12;
         fontcolor="#152238";

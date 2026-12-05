@@ -218,7 +218,7 @@ The table is an example batch sequence, not a universal schedule. Initialize the
 | TRANIDX  | Define alternate index on transaction file          |                 |
 | OPENFIL  | Makes files available to CICS                       |                 |
 
-`WAITSTEP` is available to workflows that need a delay. The authorization extension's `CBPAUP0J` purge is an independent optional job.
+`WAITSTEP` is available to workflows that need a delay. The authorization extension's `CBPAUP0J` purge is optional for manual runs, but in the [CA 7 example](app/scheduler/CardDemo.ca7) `CLOSEFIL` triggers `CBPAUP0J`, which triggers `POSTTRAN`; removing it from that chain means `POSTTRAN` needs another trigger.
 
 ## Application Details
 
