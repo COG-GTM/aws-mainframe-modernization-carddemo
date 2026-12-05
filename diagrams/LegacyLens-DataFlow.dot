@@ -15,7 +15,7 @@ digraph LegacyLens {
         fontname="DejaVu Sans Bold"; fontsize=12; fontcolor="#152238";
         style="rounded,filled"; fillcolor="#fbf8ef"; color="#9b8050"; margin=12;
         node [fillcolor="#fff3d8", color="#977345"];
-        source [label=<<B>Repository source</B><BR/>Tracked files outside legacylens/;<BR/>samples/ in Source view only, not the graph>];
+        source [label=<<B>Repository source</B><BR/>Tracked files outside legacylens/;<BR/>samples/ (except zips) in Source view only, not the graph>];
         scans [label=<<B>Scan exports</B><BR/>raw/findings.txt<BR/>raw/compliance.txt>];
         rules [label=<<B>Business-rules catalog</B><BR/>branch devin/cd-107-business-rules-catalog>];
         prs [label=<<B>Pull request list</B><BR/>raw/prs.json (gh pr list)>];

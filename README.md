@@ -162,7 +162,7 @@ For rehosting, [Micro Focus and UniKix sample runtime archives](samples/m2) are 
      | CLOSEFIL | Closes files opened by CICS                       |                 |
      | DEFGDGB  | Defines base generation data groups               |                 |
      | DALYREJS | Defines the `DALYREJS` GDG base for `POSTTRAN` rejects |            |
-     | DUSRSECJ | Generates demo user records and loads the user security VSAM file | |
+     | DUSRSECJ | Generates demo user records and loads the user security VSAM file; its `PREDEL` step allocates `USRSEC.PS` without `SPACE`, so pre-allocate it (FB 80) where your site has no space default | |
      | ACCTFILE | Loads Account database using sample data          |                 |
      | CARDFILE | Loads Card database with credit card sample data  |                 |
      | CUSTFILE | Creates customer database                         |                 |
@@ -271,7 +271,7 @@ Admin users can perform the following functions:
 | CPVS        | COPAU00 | COPAUS0C | Pending Authorization Summary   | IMS-DB2-MQ: Pending Authorizations | Read IMS and VSAM                                         |
 | CPVD        | COPAU01 | COPAUS1C | Pending Authorization Details   | IMS-DB2-MQ: Pending Authorizations | Update IMS and Insert DB2                                 |
 | CP00        |         | COPAUA0C | Process Authorization Requests  | IMS-DB2-MQ: Pending Authorizations | MQ trigger, request and response; Insert and Update to IMS|
-| CA00        | COADM01 | COADM01C | Admin Menu                      | Db2: Transaction Type Mgmt         |                                                           |
+| CA00        | COADM01 | COADM01C | Admin Menu                      |                                    |                                                           |
 | CU00        | COUSR00 | COUSR00C | List Users                      |                                    |                                                           |
 | CU01        | COUSR01 | COUSR01C | Add User                        |                                    |                                                           |
 | CU02        | COUSR02 | COUSR02C | Update User                     |                                    |                                                           |
