@@ -1,6 +1,6 @@
 # CardDemo architecture
 
-CardDemo simulates credit-card servicing on a mainframe. The base application is a 3270 interface running in CICS plus COBOL batch programs submitted through JES. The two paths share VSAM files. Optional modules add Db2, IMS DB, and IBM MQ; they are not required to run the base application.
+CardDemo simulates credit-card servicing on a mainframe. The base application is a 3270 interface running in CICS plus COBOL batch programs submitted through JES. The two paths share VSAM files. Optional modules add Db2, IMS DB, and IBM MQ; they are not required to run the base application. The repository also contains [LegacyLens](#legacylens-analysis-app), a separate Node web app that maps and tracks the estate for migration; it does not run CardDemo.
 
 ![CardDemo runtime: 3270 connects to CICS; CICS and JCL share VSAM; export and import move records through a separate VSAM cluster.](../diagrams/CardDemo-Runtime.svg)
 
@@ -49,6 +49,18 @@ The [EBCDIC export sample](../app/data/EBCDIC/AWS.M2.CARDDEMO.EXPORT.DATA.PS) is
 | [Transaction type management](../app/app-transaction-type-db2) | CICS and batch maintain Db2 reference data. Batch extraction feeds the VSAM copies used by the base application. |
 | [Account extractions](../app/app-vsam-mq) | MQ request/reply for system-date and VSAM account inquiries. |
 
+## LegacyLens analysis app
+
+[`legacylens/`](../legacylens) is a browser app for analyzing and planning the migration of this estate. It reads the repository; it does not execute CICS transactions or batch jobs. See its [README](../legacylens/README.md) for run and rebuild steps.
+
+![LegacyLens: build_data.py turns the repository source, scan exports, rules catalog and PR list into data JSON; server.js serves it, source files and tracker edits to the browser UI.](../diagrams/LegacyLens-DataFlow.svg)
+
+- [`tools/build_data.py`](../legacylens/tools/build_data.py) statically parses the tracked source outside `legacylens/` (excluding the `samples/` zips): COPY, CALL, EXEC CICS, EXEC SQL, JCL DD, and Control-M references. It combines that graph with the exported scan findings in [`raw/`](../legacylens/raw), the business-rules catalog on branch `devin/cd-107-business-rules-catalog`, and `raw/prs.json`, and writes `data/*.json`. The JSON is committed and regenerated, not hand-edited; the script exits if the rules branch has not been fetched.
+- [`server.js`](../legacylens/server.js) needs Node 22.13 or later for `node:sqlite`. It listens on port 4310 (`PORT`), loads `data/*.json` at start, serves the static UI in [`public/`](../legacylens/public) and the d3, marked and mermaid bundles from `node_modules`, returns source files listed in the estate index through `/api/file`, and stores tracker stage, owner, and note edits in `tracker.db` under `~/legacylens-data` (`LEGACYLENS_DATA`).
+- The UI views are the estate map, source, decomposition, scan findings, approach, tracker, compliance, and evidence. The compliance view shows findings from a scan of a different COBOL repository.
+
+Names assembled at run time can be missing from the estate map, and a file added after the last data rebuild is not listed in the Source view until `build_data.py` runs again.
+
 ## Where things live
 
 | Path | Contents |
@@ -57,14 +69,16 @@ The [EBCDIC export sample](../app/data/EBCDIC/AWS.M2.CARDDEMO.EXPORT.DATA.PS) is
 | [`app/bms/`](../app/bms), [`app/cpy-bms/`](../app/cpy-bms), [`app/csd/`](../app/csd) | BMS map source, map copybooks, and CICS resource definitions. |
 | [`app/jcl/`](../app/jcl), [`app/proc/`](../app/proc), [`app/scheduler/`](../app/scheduler) | Jobs, callable JCL procedures, and scheduler examples. |
 | [`app/data/`](../app/data), [`app/catlg/`](../app/catlg) | ASCII and EBCDIC sample inputs and a sample dataset catalog listing. |
+| [`legacylens/`](../legacylens) | LegacyLens analysis app: data builder, generated JSON, Node server, and browser UI. |
 | [`samples/`](../samples), [`scripts/`](../scripts) | Sample z/OS compile JCL and procedures, Micro Focus and UniKix archives, and site-specific helper scripts. |
 
 See the [installation guide](../README.md#installation) for z/OS prerequisites and setup. The helper scripts are not a self-contained Linux build or test harness.
 
-## Update the diagram
+## Update the diagrams
 
-Edit the [Graphviz source](../diagrams/CardDemo-Runtime.dot), then regenerate the SVG from the repository root:
+Edit the Graphviz sources, [`CardDemo-Runtime.dot`](../diagrams/CardDemo-Runtime.dot) and [`LegacyLens-DataFlow.dot`](../diagrams/LegacyLens-DataFlow.dot), then regenerate the SVGs from the repository root:
 
 ```sh
 dot -Tsvg diagrams/CardDemo-Runtime.dot -o diagrams/CardDemo-Runtime.svg
+dot -Tsvg diagrams/LegacyLens-DataFlow.dot -o diagrams/LegacyLens-DataFlow.svg
 ```

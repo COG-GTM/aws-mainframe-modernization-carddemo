@@ -40,9 +40,11 @@ The application intentionally incorporates various coding styles and patterns to
 
 ## Architecture and repository layout
 
-See the [architecture guide](docs/architecture.md) for the CICS and batch runtime, shared VSAM files, scheduler examples, and branch migration jobs.
+See the [architecture guide](docs/architecture.md) for the CICS and batch runtime, shared VSAM files, scheduler examples, branch migration jobs, and the LegacyLens analysis app.
 
 ![CardDemo runtime: 3270 connects to CICS; CICS and JCL share VSAM; export and import move records through a separate VSAM cluster.](diagrams/CardDemo-Runtime.svg)
+
+[LegacyLens](legacylens/README.md) is a separate Node web app in `legacylens/` that builds an estate map, decomposition, and migration tracker from this repository's source and exported Devin scans. It needs Node 22.13 or later and runs on Linux (`npm ci && npm start` in `legacylens/`, then open http://localhost:4310); it does not run CardDemo itself. See [its architecture](docs/architecture.md#legacylens-analysis-app).
 
 ## Technologies
 

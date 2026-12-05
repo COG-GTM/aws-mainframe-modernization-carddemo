@@ -1,0 +1,38 @@
+digraph LegacyLens {
+    graph [
+        rankdir=TB, bgcolor="white", pad=0.22, nodesep=0.32, ranksep=0.5,
+        labelloc=t, label="LegacyLens data flow", fontname="DejaVu Sans Bold",
+        fontsize=22, fontcolor="#152238"
+    ];
+    node [
+        shape=box, style="rounded,filled", color="#4e6986", fillcolor="#eef5fc",
+        fontname="DejaVu Sans", fontsize=11, fontcolor="#152238", margin="0.17,0.10"
+    ];
+    edge [color="#435971", fontname="DejaVu Sans", fontsize=9, fontcolor="#2e4660", arrowsize=0.7];
+
+    subgraph cluster_inputs {
+        label="Inputs";
+        fontname="DejaVu Sans Bold"; fontsize=12; fontcolor="#152238";
+        style="rounded,filled"; fillcolor="#fbf8ef"; color="#9b8050"; margin=12;
+        node [fillcolor="#fff3d8", color="#977345"];
+        source [label=<<B>Repository source</B><BR/>Tracked files outside legacylens/,<BR/>excluding the samples/ zips>];
+        scans [label=<<B>Scan exports</B><BR/>raw/findings.txt<BR/>raw/compliance.txt>];
+        rules [label=<<B>Business-rules catalog</B><BR/>branch devin/cd-107-business-rules-catalog>];
+        prs [label=<<B>Pull request list</B><BR/>raw/prs.json (gh pr list)>];
+        {rank=same; source; scans; rules; prs}
+    }
+
+    build [label=<<B>tools/build_data.py</B><BR/>Parses COPY, CALL, EXEC CICS/SQL,<BR/>JCL DD and Control-M references>];
+    data [label=<<B>data/*.json</B><BR/>estate, findings, rules,<BR/>prs, compliance (committed)>, fillcolor="#eaf6ef", color="#397255"];
+    server [label=<<B>server.js</B> (Node 22.13+)<BR/>Static UI, /api/data, /api/file,<BR/>/api/tracker on port 4310>];
+    tracker [label="tracker.db (node:sqlite)\n~/legacylens-data, outside the repo", fillcolor="#eaf6ef", color="#397255"];
+    browser [label=<<B>Browser UI</B> (public/)<BR/>Estate map, source, decomposition, findings,<BR/>approach, tracker, compliance, evidence>];
+
+    source -> build; scans -> build; rules -> build; prs -> build;
+    build -> data [label="writes"];
+    data -> server [label="loaded at start"];
+    source -> server [label="reads files on request", style=dashed];
+    server -> tracker [dir=both, label="stage, owner, note"];
+    server -> browser [dir=both, label="HTTP"];
+    {rank=same; server; tracker}
+}
