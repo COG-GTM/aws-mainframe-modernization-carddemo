@@ -44,7 +44,7 @@ See the [architecture guide](docs/architecture.md) for the CICS and batch runtim
 
 ![CardDemo runtime: 3270 connects to CICS; CICS and JCL share VSAM; export and import move records through a separate VSAM cluster.](diagrams/CardDemo-Runtime.svg)
 
-[LegacyLens](legacylens/README.md) is a separate Node web app in `legacylens/` that builds an estate map, decomposition, and migration tracker from this repository's source and exported Devin scans. It needs Node 22.13 or later and runs on Linux (`npm ci && npm start` in `legacylens/`, then open http://localhost:4310); it does not run CardDemo itself. See [its architecture](docs/architecture.md#legacylens-analysis-app).
+[LegacyLens](legacylens/README.md) is a separate Node web app in `legacylens/` that builds an estate map, decomposition, and migration tracker from this repository's source and exported Devin scans. It needs Node 22.13 or later and runs on Linux (`npm ci && npm start` in `legacylens/`, then open http://localhost:4310); it does not run CardDemo itself. The server listens on all IPv4 interfaces without sign-in, so anyone who can reach the port can read the data and change tracker entries; run it on a trusted machine or firewall the port. See [its architecture](docs/architecture.md#legacylens-analysis-app).
 
 ## Technologies
 
@@ -130,9 +130,10 @@ For rehosting, [Micro Focus and UniKix sample runtime archives](samples/m2) are 
      | AWS.M2 | CARDDEMO.BMS  | FB     |     80 |
      | AWS.M2 | CARDDEMO.ASM  | FB     |     80 |
      | AWS.M2 | CARDDEMO.MACLIB | FB   |     80 |
+     | AWS.M2 | CARDDEMO.CNTL | FB     |     80 |
 
 3. **Upload Source Code**
-   - Transfer the members under [`app/`](app) into the corresponding libraries. Put the application procedures from [`app/proc/`](app/proc) on the runtime JCL procedure search path, and put the compile procedures from [`samples/proc/`](samples/proc) where the sample compile jobs' `JCLLIB` can find them.
+   - Transfer the members under [`app/`](app) into the corresponding libraries. Put the application procedures from [`app/proc/`](app/proc) on the runtime JCL procedure search path, and put the compile procedures from [`samples/proc/`](samples/proc) where the sample compile jobs' `JCLLIB` can find them. Copy [`app/ctl/REPROCT.ctl`](app/ctl/REPROCT.ctl) to member `REPROCT` of `CARDDEMO.CNTL`; the `REPROC` procedure reads it in `TRANBKP` and the `TRANREPT` procedure.
    - Transfer source as text using your site's tool (such as IND$FILE); transfer the EBCDIC data separately as binary.
 
 4. **Upload Sample Data**
@@ -154,12 +155,13 @@ For rehosting, [Micro Focus and UniKix sample runtime archives](samples/m2) are 
 
 5. **Initialize the Environment**
    - Adapt and submit the following [base JCL](app/jcl) and any jobs required by the selected extensions. Use demo datasets: initialization jobs can replace existing clusters.
-   - Stop online access or close the affected files before loading; reopen them after the loads and CICS resource installation are complete. `TRANFILE` also issues CICS file commands, so configure its target region first.
+   - Stop online access or close the affected files before loading; reopen them after the loads and CICS resource installation are complete. `TRANFILE` ends with a step that reopens `TRANSACT` and `CXACAIX` in region `CICSAWSA`: change the region name, and remove that step if online access must stay closed until initialization is complete.
 
      | Jobname  | Purpose                                           | Optional Module |
      | :------- | :------------------------------------------------ |:--------------- |
      | CLOSEFIL | Closes files opened by CICS                       |                 |
      | DEFGDGB  | Defines base generation data groups               |                 |
+     | DALYREJS | Defines the `DALYREJS` GDG base for `POSTTRAN` rejects |            |
      | DUSRSECJ | Generates demo user records and loads the user security VSAM file | |
      | ACCTFILE | Loads Account database using sample data          |                 |
      | CARDFILE | Loads Card database with credit card sample data  |                 |
@@ -179,7 +181,7 @@ For rehosting, [Micro Focus and UniKix sample runtime archives](samples/m2) are 
    - Assemble and link the utilities in [`app/asm/`](app/asm) using your site's procedures.
 
 7. **Configure CICS Resources**
-   - Use [`app/csd/CARDDEMO.CSD`](app/csd/CARDDEMO.CSD) as input to your site's DFHCSDUP job, or define the equivalent resources with CEDA. It defines the `CARDDEMO` group, including `CC00`, the enabled `CARDDLIB` load library, and the `JOBS` transient data queue backed by the `INREADER` DD for report submission.
+   - Use [`app/csd/CARDDEMO.CSD`](app/csd/CARDDEMO.CSD) as input to your site's DFHCSDUP job, or define the equivalent resources with CEDA. It defines the `CARDDEMO` group, including `CC00`, the enabled `CARDDLIB` load library, and the `JOBS` transient data queue backed by the `INREADER` DD for report submission. The CSD only names that DD: add it to the CICS region startup JCL, pointing at the JES internal reader (for example `//INREADER DD SYSOUT=(A,INTRDR)`), or report submission from `CORPT00C` fails.
 
 8. **Install and Load Resources**
    - Install the group in the target CICS region (`CEDA INSTALL GROUP(CARDDEMO)`), verify that the files point to the initialized VSAM clusters, and run the site-adapted [OPENFIL](app/jcl/OPENFIL.jcl) as needed. Use CICS NEWCOPY when refreshing already loaded programs or mapsets.

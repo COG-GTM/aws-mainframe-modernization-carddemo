@@ -40,7 +40,7 @@ digraph CardDemo {
         export [label="CBEXPORT\nPackage typed records"];
         interchange [label="Indexed export cluster\nFixed 500-byte records"];
         import [label="CBIMPORT\nSplit records by type"];
-        staging [label="Sequential staging\nand error datasets"];
+        staging [label="Sequential staging\nand error datasets\n(add CARDOUT DD to the JCL)"];
         {rank=same; export; interchange; import; staging}
         export -> interchange -> import -> staging;
     }
