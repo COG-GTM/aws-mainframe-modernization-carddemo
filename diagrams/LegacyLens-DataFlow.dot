@@ -24,7 +24,7 @@ digraph LegacyLens {
 
     build [label=<<B>tools/build_data.py</B><BR/>Parses COPY, CALL, EXEC CICS/SQL,<BR/>JCL DD and Control-M references>];
     data [label=<<B>data/*.json</B><BR/>estate, findings, rules,<BR/>prs, compliance (committed)>, fillcolor="#eaf6ef", color="#397255"];
-    server [label=<<B>server.js</B> (Node 22.13+)<BR/>Static UI, /api/data, /api/file,<BR/>/api/tracker on port 4310>];
+    server [label=<<B>server.js</B> (Node 22.13+)<BR/>Static UI, /api/data/&lt;name&gt;, /api/file,<BR/>/api/tracker on port 4310>];
     tracker [label="tracker.db (node:sqlite)\n~/legacylens-data, outside the repo", fillcolor="#eaf6ef", color="#397255"];
     browser [label=<<B>Browser UI</B> (public/)<BR/>Estate map, source, decomposition, findings,<BR/>approach, tracker, compliance, evidence>];
 

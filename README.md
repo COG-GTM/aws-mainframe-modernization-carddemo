@@ -119,7 +119,7 @@ For rehosting, [Micro Focus and UniKix sample runtime archives](samples/m2) are 
 
 2. **Create Mainframe Datasets**
    - Choose a high-level qualifier (HLQ). `AWS.M2` is the sample: review dataset names, volumes, job cards, and the target CICS region in the JCL, PROCs, CSD, and report submission template before use.
-   - Create source libraries with the following sample formats. Allocate a load library as required by your site's build procedures.
+   - Create source libraries with the following sample formats. Also allocate `CARDDEMO.LOADLIB` and a `CARDDEMO.LST` library for compiler listings as your site's build procedures require; the sample build procedures `BUILDBAT`, `BUILDONL`, and `BUILDBMS` write listings to `CARDDEMO.LST`.
 
      | HLQ    | Name          | Format | Length |
      | :----- | :------------ | :----- | -----: |
@@ -155,7 +155,7 @@ For rehosting, [Micro Focus and UniKix sample runtime archives](samples/m2) are 
 
 5. **Initialize the Environment**
    - Adapt and submit the following [base JCL](app/jcl) and any jobs required by the selected extensions. Use demo datasets: initialization jobs can replace existing clusters.
-   - Stop online access or close the affected files before loading; reopen them after the loads and CICS resource installation are complete. `TRANFILE` ends with a step that reopens `TRANSACT` and `CXACAIX` in region `CICSAWSA`: change the region name, and remove that step if online access must stay closed until initialization is complete.
+   - Stop online access or close the affected files before loading; reopen them after the loads and CICS resource installation are complete. `CARDFILE`, `CUSTFILE`, and `TRANFILE` each close their files in region `CICSAWSA` first and reopen them in a last step (`CARDDAT`/`CARDAIX`, `CUSTDAT`, `TRANSACT`/`CXACAIX`): change the region name, and remove those reopen steps if online access must stay closed until initialization is complete. `OPENFIL` reopens only `TRANSACT`, `CCXREF`, `ACCTDAT`, `CXACAIX`, and `USRSEC`, so open `CARDDAT`, `CARDAIX`, and `CUSTDAT` yourself afterwards.
 
      | Jobname  | Purpose                                           | Optional Module |
      | :------- | :------------------------------------------------ |:--------------- |

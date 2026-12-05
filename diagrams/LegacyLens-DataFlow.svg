@@ -40,10 +40,10 @@
 <!-- server -->
 <g id="node7" class="node">
 <title>server</title>
-<path fill="#eef5fc" stroke="#4e6986" d="M277.5,-140C277.5,-140 122.5,-140 122.5,-140 116.5,-140 110.5,-134 110.5,-128 110.5,-128 110.5,-105 110.5,-105 110.5,-99 116.5,-93 122.5,-93 122.5,-93 277.5,-93 277.5,-93 283.5,-93 289.5,-99 289.5,-105 289.5,-105 289.5,-128 289.5,-128 289.5,-134 283.5,-140 277.5,-140"/>
+<path fill="#eef5fc" stroke="#4e6986" d="M304,-140C304,-140 96,-140 96,-140 90,-140 84,-134 84,-128 84,-128 84,-105 84,-105 84,-99 90,-93 96,-93 96,-93 304,-93 304,-93 310,-93 316,-99 316,-105 316,-105 316,-128 316,-128 316,-134 310,-140 304,-140"/>
 <text text-anchor="start" x="130.5" y="-125.2" font-family="DejaVu Sans" font-weight="bold" font-size="11.00" fill="#152238">server.js</text>
 <text text-anchor="start" x="184.5" y="-125.2" font-family="DejaVu Sans" font-size="11.00" fill="#152238"> (Node 22.13+)</text>
-<text text-anchor="start" x="122.5" y="-114.2" font-family="DejaVu Sans" font-size="11.00" fill="#152238">Static UI, /api/data, /api/file,</text>
+<text text-anchor="start" x="96" y="-114.2" font-family="DejaVu Sans" font-size="11.00" fill="#152238">Static UI, /api/data/&lt;name&gt;, /api/file,</text>
 <text text-anchor="start" x="131" y="-103.2" font-family="DejaVu Sans" font-size="11.00" fill="#152238">/api/tracker on port 4310</text>
 </g>
 <!-- source&#45;&gt;server -->
@@ -118,17 +118,17 @@
 <!-- tracker -->
 <g id="node8" class="node">
 <title>tracker</title>
-<path fill="#eaf6ef" stroke="#397255" d="M608.5,-135.5C608.5,-135.5 409.5,-135.5 409.5,-135.5 403.5,-135.5 397.5,-129.5 397.5,-123.5 397.5,-123.5 397.5,-109.5 397.5,-109.5 397.5,-103.5 403.5,-97.5 409.5,-97.5 409.5,-97.5 608.5,-97.5 608.5,-97.5 614.5,-97.5 620.5,-103.5 620.5,-109.5 620.5,-109.5 620.5,-123.5 620.5,-123.5 620.5,-129.5 614.5,-135.5 608.5,-135.5"/>
-<text text-anchor="middle" x="509" y="-119.7" font-family="DejaVu Sans" font-size="11.00" fill="#152238">tracker.db (node:sqlite)</text>
-<text text-anchor="middle" x="509" y="-107.7" font-family="DejaVu Sans" font-size="11.00" fill="#152238">~/legacylens&#45;data, outside the repo</text>
+<path fill="#eaf6ef" stroke="#397255" d="M634.5,-135.5C634.5,-135.5 435.5,-135.5 435.5,-135.5 429.5,-135.5 423.5,-129.5 423.5,-123.5 423.5,-123.5 423.5,-109.5 423.5,-109.5 423.5,-103.5 429.5,-97.5 435.5,-97.5 435.5,-97.5 634.5,-97.5 634.5,-97.5 640.5,-97.5 646.5,-103.5 646.5,-109.5 646.5,-109.5 646.5,-123.5 646.5,-123.5 646.5,-129.5 640.5,-135.5 634.5,-135.5"/>
+<text text-anchor="middle" x="535" y="-119.7" font-family="DejaVu Sans" font-size="11.00" fill="#152238">tracker.db (node:sqlite)</text>
+<text text-anchor="middle" x="535" y="-107.7" font-family="DejaVu Sans" font-size="11.00" fill="#152238">~/legacylens&#45;data, outside the repo</text>
 </g>
 <!-- server&#45;&gt;tracker -->
 <g id="edge8" class="edge">
 <title>server&#45;&gt;tracker</title>
-<path fill="none" stroke="#435971" d="M296.95,-116.5C326.42,-116.5 359.16,-116.5 389.92,-116.5"/>
-<polygon fill="#435971" stroke="#435971" points="296.79,-114.05 289.79,-116.5 296.79,-118.95 296.79,-114.05"/>
-<polygon fill="#435971" stroke="#435971" points="390.28,-118.95 397.28,-116.5 390.28,-114.05 390.28,-118.95"/>
-<text text-anchor="middle" x="343.5" y="-122.3" font-family="DejaVu Sans" font-size="9.00" fill="#2e4660">stage, owner, note</text>
+<path fill="none" stroke="#435971" d="M323.61,-116.5C353.9,-116.5 386.25,-116.5 416.31,-116.5"/>
+<polygon fill="#435971" stroke="#435971" points="323.23,-114.05 316.23,-116.5 323.23,-118.95 323.23,-114.05"/>
+<polygon fill="#435971" stroke="#435971" points="416.49,-118.95 423.49,-116.5 416.49,-114.05 416.49,-118.95"/>
+<text text-anchor="middle" x="369.75" y="-122.3" font-family="DejaVu Sans" font-size="9.00" fill="#2e4660">stage, owner, note</text>
 </g>
 <!-- browser -->
 <g id="node9" class="node">
