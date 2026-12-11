@@ -3,7 +3,6 @@ package com.carddemo.batch.intcalc.file;
 import com.carddemo.batch.intcalc.repository.FileStatusException;
 import java.io.BufferedReader;
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
@@ -75,7 +74,7 @@ final class FixedLengthRecords implements AutoCloseable {
         try {
             reader.close();
         } catch (IOException e) {
-            throw new UncheckedIOException(e);
+            throw new FileStatusException("30", "ERROR CLOSING " + name, e);
         }
     }
 }
