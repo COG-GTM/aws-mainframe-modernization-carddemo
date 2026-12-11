@@ -146,6 +146,39 @@ class FileBasedRunTest {
     }
 
     @Test
+    void rejectsAccountOutputThatCollidesWithAnInput() throws IOException {
+        write("tcatbal.txt");
+        assertEquals(InterestCalculatorApp.EXIT_USAGE, InterestCalculatorApp.run(new String[] {"2022071800",
+                "--data-dir", dir.toString(), "--acctfile-out", dir.resolve("tcatbal.txt").toString()}, CLOCK));
+    }
+
+    @Test
+    void rejectsTransactSymlinkToAnInput() throws IOException {
+        write("discgrp.txt", "GOLD      01000100150{");
+        Path link = Files.createSymbolicLink(dir.resolve("systran.txt"), dir.resolve("discgrp.txt"));
+        assertEquals(InterestCalculatorApp.EXIT_USAGE, InterestCalculatorApp.run(new String[] {"2022071800",
+                "--data-dir", dir.toString(), "--transact", link.toString()}, CLOCK));
+        assertEquals(List.of("GOLD      01000100150{"), Files.readAllLines(dir.resolve("discgrp.txt")));
+    }
+
+    @Test
+    void inPlaceUpdateKeepsSymlinkedAccountMaster() throws IOException {
+        write("tcatbal.txt", "000000000010100010000010000{");
+        write("cardxref.txt", "411111111111111100000000100000000001");
+        write("discgrp.txt", "GOLD      01000100150{");
+        write("master.txt", account("00000000001", "00000001000{", "GOLD"));
+        Path link = Files.createSymbolicLink(dir.resolve("acctdata.txt"), dir.resolve("master.txt"));
+
+        int rc = InterestCalculatorApp.run(new String[] {"2022071800", "--data-dir", dir.toString(),
+                "--transact", dir.resolve("systran.txt").toString()}, CLOCK);
+
+        assertEquals(InterestCalculatorApp.EXIT_OK, rc);
+        assertTrue(Files.isSymbolicLink(link));
+        assertEquals(new BigDecimal("112.50"), RecordCodecs.parseAccount(
+                Files.readAllLines(dir.resolve("master.txt"), StandardCharsets.ISO_8859_1).get(0)).getCurrBal());
+    }
+
+    @Test
     void writesAccountSnapshotEvenWhenNoAccountChanges() throws IOException {
         write("tcatbal.txt");
         write("cardxref.txt");

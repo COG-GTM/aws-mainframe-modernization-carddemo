@@ -66,9 +66,9 @@ public final class InterestCalculatorApp {
         Path acctIn = dataDir.resolve(options.getOrDefault("--acctfile", "acctdata.txt"));
         Path acctOut = options.containsKey("--acctfile-out") ? Path.of(options.get("--acctfile-out")) : acctIn;
         Path transact = Path.of(options.getOrDefault("--transact", "transact.txt"));
-        Path transactAbs = transact.toAbsolutePath().normalize();
-        if (Stream.of(tcatbal, xref, discgrp, acctIn, acctOut).anyMatch(p -> p.toAbsolutePath().normalize().equals(transactAbs))) {
-            System.err.println("--transact must not name an input or account output file");
+        if (Stream.of(tcatbal, xref, discgrp, acctIn, acctOut).anyMatch(p -> samePath(p, transact))
+                || Stream.of(tcatbal, xref, discgrp).anyMatch(p -> samePath(p, acctOut))) {
+            System.err.println("--transact and --acctfile-out must not name another input or output file");
             return EXIT_USAGE;
         }
 
@@ -93,6 +93,16 @@ public final class InterestCalculatorApp {
                 deleteQuietly(transact);
             }
             return EXIT_ABEND;
+        }
+    }
+
+    /** Compares existing files by identity so symlinks and hard links are caught, others by normalized path. */
+    private static boolean samePath(Path a, Path b) {
+        try {
+            return Files.exists(a) && Files.exists(b) ? Files.isSameFile(a, b)
+                    : a.toAbsolutePath().normalize().equals(b.toAbsolutePath().normalize());
+        } catch (IOException e) {
+            return false;
         }
     }
 
