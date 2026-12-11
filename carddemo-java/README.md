@@ -28,8 +28,10 @@ cd carddemo-java
 ```
 
 - `*Test` classes are unit tests (Surefire); `*IT` classes are integration tests (Failsafe).
-- An integration test in any module gets a database with
-  `@Import(com.carddemo.data.test.PostgresTestcontainersConfiguration.class)` from the `carddemo-data` test-jar.
+- An integration test in a Spring module (`carddemo-data`, `carddemo-batch`, `carddemo-api`) gets a database with
+  `@Import(com.carddemo.data.test.PostgresTestcontainersConfiguration.class)` from the `carddemo-data` test-jar;
+  other modules add the `carddemo-data` `test-jar` and Testcontainers test dependencies first (not `carddemo-domain`,
+  which stays framework-free).
 - Override the image with `-Dpostgres.image=...`.
 - CI: [`.github/workflows/carddemo-java-ci.yml`](../.github/workflows/carddemo-java-ci.yml) runs `./mvnw verify` on changes under `carddemo-java/`.
 
@@ -40,8 +42,10 @@ Both apps read `CARDDEMO_DB_URL` (default `jdbc:postgresql://localhost:5432/card
 
 ```sh
 java -jar carddemo-api/target/carddemo-api-0.1.0-SNAPSHOT.jar      # /actuator/health only, for now
-java -jar carddemo-batch/target/carddemo-batch-0.1.0-SNAPSHOT.jar --spring.batch.job.name=<JOB>
+java -jar carddemo-batch/target/carddemo-batch-0.1.0-SNAPSHOT.jar  # starts and exits 0; no jobs are registered yet
 ```
+
+Once a job exists, pick it with `--spring.batch.job.name=<JOB>` (or `CARDDEMO_JOB`).
 
 ## Rules for every PR
 
