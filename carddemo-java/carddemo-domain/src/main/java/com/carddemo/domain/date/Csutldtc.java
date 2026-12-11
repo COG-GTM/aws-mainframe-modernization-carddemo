@@ -7,9 +7,14 @@ import java.util.Locale;
  * {@code app/cbl/CSUTLDTC.cbl}: validates a date against a date format through {@code CEEDAYS} and
  * returns the 80-byte {@code LS-RESULT} message and {@code RETURN-CODE} the program sets.
  *
- * <p>Callers ({@code CORPT00C}, {@code COTRN02C}, the {@code CSUTLDPY} copybook) pass {@code PIC X(10)}
- * fields with the format {@code YYYY-MM-DD} or {@code YYYYMMDD}, treat severity {@code 0000} as valid,
- * and {@code CORPT00C}/{@code COTRN02C} also accept message number {@code 2513}.
+ * <p>{@code CORPT00C} and {@code COTRN02C} pass {@code PIC X(10)} fields with the format {@code YYYY-MM-DD};
+ * {@code COACTUPC}, through {@code EDIT-DATE-LE} in the {@code CSUTLDPY} copybook, passes the 8-byte
+ * {@code WS-EDIT-DATE-CCYYMMDD} and {@code WS-DATE-FORMAT} ({@code YYYYMMDD}) from {@code CSUTLDWY}. The
+ * program still reads 10 bytes, so there the last 2 are whatever storage follows each field (the start of
+ * {@code WS-EDIT-DATE-BINARY}, and the start of {@code WS-DATE-VALIDATION-RESULT}, which {@code INITIALIZE}
+ * just set to spaces); {@link #call} pads short inputs with spaces, and CEEDAYS ignores date characters
+ * past the picture. Callers treat severity {@code 0000} as valid, and {@code CORPT00C}/{@code COTRN02C}
+ * also accept message number {@code 2513}.
  *
  * <p>{@code LS-RESULT} is {@code WS-MESSAGE}: severity (4), {@code 'Mesg Code:'} (11), message number
  * (4), space, {@code WS-RESULT} (15), space, {@code 'TstDate:'} (9), {@code WS-DATE} (10), space,
@@ -55,7 +60,10 @@ public final class Csutldtc {
     private Csutldtc() {
     }
 
-    /** {@code CALL 'CSUTLDTC' USING date, date-format, result}; both inputs are read as {@code PIC X(10)}. */
+    /**
+     * {@code CALL 'CSUTLDTC' USING date, date-format, result}; both inputs are read as {@code PIC X(10)},
+     * cut to 10 characters or padded with spaces.
+     */
     public static Result call(String date, String dateFormat) {
         String lsDate = fit(date);
         String lsDateFormat = fit(dateFormat);
