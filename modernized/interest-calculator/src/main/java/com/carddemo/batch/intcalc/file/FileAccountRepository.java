@@ -9,22 +9,26 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
 
 /**
  * Loads ACCTFILE into memory; rewritten records are written back (in original order) to
- * {@code outputPath} on close, which may be the input path to update in place like the VSAM file.
+ * {@code outputPath} on close via a temp file and atomic move, so a failed write never truncates the
+ * master; the output may be the input path to update in place like the VSAM file.
  * Close runs on abend too, so rewrites done before the failure persist, as they would on VSAM.
  */
 public final class FileAccountRepository implements AccountRepository {
 
     private final Map<Long, Account> accounts = new LinkedHashMap<>();
+    private final Path inputPath;
     private final Path outputPath;
     private boolean dirty;
 
     public FileAccountRepository(Path inputPath, Path outputPath) {
+        this.inputPath = inputPath;
         this.outputPath = outputPath;
         for (String record : FixedLengthRecords.readAll(inputPath, RecordCodecs.ACCOUNT_LENGTH, "ACCOUNT FILE")) {
             Account account = RecordCodecs.parseAccount(record);
@@ -50,14 +54,22 @@ public final class FileAccountRepository implements AccountRepository {
 
     @Override
     public void close() {
-        if (!dirty) {
+        if (!dirty && outputPath.equals(inputPath)) {
             return;
         }
-        try (BufferedWriter out = Files.newBufferedWriter(outputPath, StandardCharsets.ISO_8859_1)) {
-            for (Account account : accounts.values()) {
-                out.write(RecordCodecs.formatAccount(account));
-                out.newLine();
+        Path absoluteOutput = outputPath.toAbsolutePath();
+        try {
+            Path temp = Files.createTempFile(absoluteOutput.getParent(), absoluteOutput.getFileName().toString(), ".tmp");
+            try (BufferedWriter out = Files.newBufferedWriter(temp, StandardCharsets.ISO_8859_1)) {
+                for (Account account : accounts.values()) {
+                    out.write(RecordCodecs.formatAccount(account));
+                    out.newLine();
+                }
+            } catch (IOException e) {
+                Files.deleteIfExists(temp);
+                throw e;
             }
+            Files.move(temp, absoluteOutput, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
         } catch (IOException e) {
             throw new FileStatusException("30", "ERROR CLOSING ACCOUNT FILE", e);
         }
