@@ -17,10 +17,13 @@ public final class LegacyFile {
     private LegacyFile() {
     }
 
-    /** Reads a CardDemo file in the sample-data format for its encoding (EBCDIC fixed, ASCII line sequential). */
+    /**
+     * Reads a CardDemo file in the sample-data format for its encoding (EBCDIC fixed, ASCII line sequential; files
+     * with binary or packed fields are fixed in both, see {@link RecordFormat#defaultFor(RecordLayout, Encoding)}).
+     */
     public static List<Record> read(Path path, CardDemoFile file, Encoding encoding) throws IOException {
         try (InputStream in = Files.newInputStream(path)) {
-            return read(in, file, encoding, RecordFormat.defaultFor(encoding));
+            return read(in, file, encoding, RecordFormat.defaultFor(file.layout(), encoding));
         }
     }
 
@@ -78,11 +81,13 @@ public final class LegacyFile {
     }
 
     /**
-     * Writes records in the sample-data format for the encoding. Every record is encoded before the file is opened, so
-     * a rejected record leaves an existing file unchanged.
+     * Writes records in the format {@link #read(Path, CardDemoFile, Encoding)} expects. Every record is encoded before
+     * the file is opened, so a rejected record leaves an existing file unchanged.
      */
     public static void write(Path path, List<Record> records, Encoding encoding) throws IOException {
-        Files.write(path, toBytes(records, encoding, RecordFormat.defaultFor(encoding)));
+        RecordFormat format = records.stream().map(r -> RecordFormat.defaultFor(r.layout(), encoding))
+                .filter(RecordFormat.FIXED::equals).findAny().orElse(RecordFormat.defaultFor(encoding));
+        Files.write(path, toBytes(records, encoding, format));
     }
 
     /**

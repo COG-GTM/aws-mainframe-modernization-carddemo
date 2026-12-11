@@ -71,6 +71,19 @@ class LegacyFileTest {
     }
 
     @Test
+    void writesAndReadsAsciiExportFilesAsFixedLengthRecords(@TempDir Path dir) throws IOException {
+        Record record = Record.blank(CardDemoFile.EXPORT.layout("EXPORT-ACCOUNT-DATA"))
+                .set("EXPORT-REC-TYPE", "A").set("EXPORT-SEQUENCE-NUM", 10);
+        Path file = dir.resolve("export.dat");
+
+        LegacyFile.write(file, List.of(record, record), Encoding.ASCII);
+
+        assertThat(Files.size(file)).isEqualTo(2L * CardDemoFile.EXPORT.recordLength());
+        List<Record> reread = LegacyFile.read(file, CardDemoFile.EXPORT, Encoding.ASCII);
+        assertThat(reread).hasSize(2).allSatisfy(r -> assertThat(r.getLong("EXPORT-SEQUENCE-NUM")).isEqualTo(10));
+    }
+
+    @Test
     void leavesAnExistingFileUnchangedWhenARecordIsRejected(@TempDir Path dir) throws IOException {
         RecordLayout text = RecordLayout.of(Copybook.parse("X", "       01  X-REC.\n           05  S  PIC X(3)."));
         Path file = dir.resolve("data.txt");
