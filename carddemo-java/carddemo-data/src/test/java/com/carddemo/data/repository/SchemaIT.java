@@ -22,7 +22,8 @@ class SchemaIT extends RepositoryIT {
     void createsTheElevenCoreTables() {
         List<String> tables = jdbc.queryForList(
                 "SELECT table_name FROM information_schema.tables WHERE table_schema = 'public'"
-                        + " AND table_name <> 'flyway_schema_history' ORDER BY table_name", String.class);
+                        + " AND table_name <> 'flyway_schema_history' AND table_name NOT LIKE 'batch\\_%'"
+                        + " ORDER BY table_name", String.class);
 
         assertThat(tables).containsExactly("account", "app_user", "card", "card_xref", "customer",
                 "daily_transaction", "disclosure_group", "tran_cat_balance", "tran_category", "tran_type",
@@ -63,7 +64,7 @@ class SchemaIT extends RepositoryIT {
     void recordsV1InFlywayHistory() {
         assertThat(jdbc.queryForList(
                 "SELECT version FROM flyway_schema_history WHERE success ORDER BY installed_rank", String.class))
-                .containsExactly("0", "1");
+                .containsExactly("0", "0.1", "1");
     }
 
     private String indexDef(String name) {
