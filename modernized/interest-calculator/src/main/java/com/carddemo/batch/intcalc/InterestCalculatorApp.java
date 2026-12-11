@@ -72,18 +72,16 @@ public final class InterestCalculatorApp {
             return EXIT_USAGE;
         }
 
+        boolean transactOpened = false;
         try (FileTranCatBalanceSource tcatbalFile = new FileTranCatBalanceSource(tcatbal);
              FileCardXrefRepository xrefFile = new FileCardXrefRepository(xref);
              FileDisclosureGroupRepository discgrpFile = new FileDisclosureGroupRepository(discgrp);
              FileAccountRepository accountFile = new FileAccountRepository(acctIn, acctOut)) {
-            FileTransactionSink transactFile = new FileTransactionSink(transact);
             JobResult result;
-            try (transactFile) {
+            try (FileTransactionSink transactFile = new FileTransactionSink(transact)) {
+                transactOpened = true;
                 result = new InterestCalculationJob(tcatbalFile, xrefFile, discgrpFile, accountFile,
                         transactFile, FeeCalculator.NO_OP, clock, parmDate).run();
-            } catch (BatchAbendException | FileStatusException | IllegalArgumentException e) {
-                deleteQuietly(transact);
-                throw e;
             }
             LOG.info(() -> "Records read: " + result.recordsRead()
                     + ", interest transactions written: " + result.transactionsWritten()
@@ -91,6 +89,9 @@ public final class InterestCalculatorApp {
             return EXIT_OK;
         } catch (BatchAbendException | FileStatusException | IllegalArgumentException e) {
             LOG.severe(e.toString());
+            if (transactOpened) {
+                deleteQuietly(transact);
+            }
             return EXIT_ABEND;
         }
     }
