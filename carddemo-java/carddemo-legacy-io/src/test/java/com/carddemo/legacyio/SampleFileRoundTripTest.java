@@ -2,6 +2,7 @@ package com.carddemo.legacyio;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.carddemo.legacyio.copybook.Copybook;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -99,10 +100,14 @@ class SampleFileRoundTripTest {
         List<Record> ascii = LegacyFile.read(SampleData.ascii(asciiName), file, Encoding.ASCII);
 
         assertThat(ebcdic).hasSameSizeAs(ascii);
-        String key = file.layout().fields().get(0).name();
+        int keyLength = Copybook.load(file.copybook()).record().children().get(0).totalLength();
+        List<String> keyFields = file.layout().fields().stream()
+                .filter(f -> f.offset() < keyLength).map(FieldDefinition::name).toList();
         for (int i = 0; i < ascii.size(); i++) {
-            assertThat(ebcdic.get(i).get(key)).as("%s record %d %s", fileName, i + 1, key)
-                    .isEqualTo(ascii.get(i).get(key));
+            for (String key : keyFields) {
+                assertThat(ebcdic.get(i).get(key)).as("%s record %d %s", fileName, i + 1, key)
+                        .isEqualTo(ascii.get(i).get(key));
+            }
         }
     }
 
