@@ -96,6 +96,54 @@ class FileBasedRunTest {
     }
 
     @Test
+    void invalidBalanceDigitsAbendAndDeleteTransactOutput() throws IOException {
+        write("tcatbal.txt", "000000000010100010000010000{", "00000000001020001000000X000{");
+        write("cardxref.txt", "411111111111111100000000100000000001");
+        write("discgrp.txt", "GOLD      01000100150{", "GOLD      02000100150{");
+        write("acctdata.txt", account("00000000001", "00000001000{", "GOLD"));
+        Path transact = dir.resolve("systran.txt");
+
+        int rc = InterestCalculatorApp.run(new String[] {"2022071800", "--data-dir", dir.toString(),
+                "--transact", transact.toString()}, CLOCK);
+
+        assertEquals(InterestCalculatorApp.EXIT_ABEND, rc);
+        assertFalse(Files.exists(transact));
+    }
+
+    @Test
+    void inputFailureBeforeOpeningTransactKeepsExistingFile() throws IOException {
+        write("systran.txt", "previous run");
+
+        int rc = InterestCalculatorApp.run(new String[] {"2022071800", "--data-dir", dir.toString(),
+                "--transact", dir.resolve("systran.txt").toString()}, CLOCK);
+
+        assertEquals(InterestCalculatorApp.EXIT_ABEND, rc);
+        assertEquals(List.of("previous run"), Files.readAllLines(dir.resolve("systran.txt")));
+    }
+
+    @Test
+    void rejectsTransactPathThatCollidesWithAccountOutput() {
+        String out = dir.resolve("out.txt").toString();
+        assertEquals(InterestCalculatorApp.EXIT_USAGE, InterestCalculatorApp.run(new String[] {"2022071800",
+                "--data-dir", dir.toString(), "--acctfile-out", out, "--transact", out}, CLOCK));
+    }
+
+    @Test
+    void writesAccountSnapshotEvenWhenNoAccountChanges() throws IOException {
+        write("tcatbal.txt");
+        write("cardxref.txt");
+        write("discgrp.txt");
+        write("acctdata.txt", account("00000000001", "00000001000{", "GOLD"));
+        Path snapshot = dir.resolve("acct-out.txt");
+
+        int rc = InterestCalculatorApp.run(new String[] {"2022071800", "--data-dir", dir.toString(),
+                "--acctfile-out", snapshot.toString(), "--transact", dir.resolve("systran.txt").toString()}, CLOCK);
+
+        assertEquals(InterestCalculatorApp.EXIT_OK, rc);
+        assertEquals(Files.readAllLines(dir.resolve("acctdata.txt")), Files.readAllLines(snapshot));
+    }
+
+    @Test
     void missingInputFileAbends() {
         int rc = InterestCalculatorApp.run(new String[] {"2022071800", "--data-dir", dir.toString(),
                 "--transact", dir.resolve("systran.txt").toString()}, CLOCK);

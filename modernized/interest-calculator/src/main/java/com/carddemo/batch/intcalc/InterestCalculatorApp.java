@@ -17,6 +17,7 @@ import java.time.Clock;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.logging.Logger;
+import java.util.stream.Stream;
 
 /**
  * Command-line entry point replacing {@code //STEP15 EXEC PGM=CBACT04C,PARM='2022071800'} in INTCALC.jcl.
@@ -65,26 +66,36 @@ public final class InterestCalculatorApp {
         Path acctIn = dataDir.resolve(options.getOrDefault("--acctfile", "acctdata.txt"));
         Path acctOut = options.containsKey("--acctfile-out") ? Path.of(options.get("--acctfile-out")) : acctIn;
         Path transact = Path.of(options.getOrDefault("--transact", "transact.txt"));
+        Path transactAbs = transact.toAbsolutePath().normalize();
+        if (Stream.of(tcatbal, xref, discgrp, acctIn, acctOut).anyMatch(p -> p.toAbsolutePath().normalize().equals(transactAbs))) {
+            System.err.println("--transact must not name an input or account output file");
+            return EXIT_USAGE;
+        }
 
         try (FileTranCatBalanceSource tcatbalFile = new FileTranCatBalanceSource(tcatbal);
              FileCardXrefRepository xrefFile = new FileCardXrefRepository(xref);
              FileDisclosureGroupRepository discgrpFile = new FileDisclosureGroupRepository(discgrp);
-             FileAccountRepository accountFile = new FileAccountRepository(acctIn, acctOut);
-             FileTransactionSink transactFile = new FileTransactionSink(transact)) {
-            JobResult result = new InterestCalculationJob(tcatbalFile, xrefFile, discgrpFile, accountFile,
-                    transactFile, FeeCalculator.NO_OP, clock, parmDate).run();
+             FileAccountRepository accountFile = new FileAccountRepository(acctIn, acctOut)) {
+            FileTransactionSink transactFile = new FileTransactionSink(transact);
+            JobResult result;
+            try (transactFile) {
+                result = new InterestCalculationJob(tcatbalFile, xrefFile, discgrpFile, accountFile,
+                        transactFile, FeeCalculator.NO_OP, clock, parmDate).run();
+            } catch (BatchAbendException | FileStatusException | IllegalArgumentException e) {
+                deleteQuietly(transact);
+                throw e;
+            }
             LOG.info(() -> "Records read: " + result.recordsRead()
                     + ", interest transactions written: " + result.transactionsWritten()
                     + ", accounts updated: " + result.accountsUpdated());
             return EXIT_OK;
-        } catch (BatchAbendException | FileStatusException e) {
-            LOG.severe(e.getMessage());
-            deleteQuietly(transact);
+        } catch (BatchAbendException | FileStatusException | IllegalArgumentException e) {
+            LOG.severe(e.toString());
             return EXIT_ABEND;
         }
     }
 
-    /** TRANSACT is allocated DISP=(NEW,CATLG,DELETE): an abend leaves no output dataset behind. */
+    /** TRANSACT is allocated DISP=(NEW,CATLG,DELETE): an abend after it is opened leaves no output dataset behind. */
     private static void deleteQuietly(Path path) {
         try {
             Files.deleteIfExists(path);
