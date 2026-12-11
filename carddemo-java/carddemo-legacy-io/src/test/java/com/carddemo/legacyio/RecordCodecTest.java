@@ -212,4 +212,11 @@ class RecordCodecTest {
         assertThat(record.invalidFields()).containsExactly("N");
         assertThat(codec.encode(record)).isEqualTo(bytes);
     }
+
+    @Test
+    void toStringLeavesOutFieldValues() {
+        Record record = Record.blank(CardDemoFile.USER_SECURITY.layout()).set("SEC-USR-PWD", "SECRET1");
+
+        assertThat(record.toString()).contains("SEC-USR-PWD").doesNotContain("SECRET1");
+    }
 }

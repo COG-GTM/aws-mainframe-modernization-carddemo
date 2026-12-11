@@ -129,8 +129,9 @@ public final class Record {
         return this;
     }
 
+    /** The layout and field names only: records hold passwords and customer data that must not reach logs. */
     @Override
     public String toString() {
-        return layout.name() + values;
+        return layout.name() + values.keySet();
     }
 }
