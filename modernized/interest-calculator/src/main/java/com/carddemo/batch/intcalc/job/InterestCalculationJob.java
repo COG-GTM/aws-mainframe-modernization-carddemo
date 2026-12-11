@@ -18,6 +18,7 @@ import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.function.Supplier;
 import java.util.logging.Logger;
@@ -203,7 +204,7 @@ public final class InterestCalculationJob {
      * into the first two fractional digits followed by '0000'.
      */
     static String db2FormatTimestamp(LocalDateTime now) {
-        return String.format("%04d-%02d-%02d-%02d.%02d.%02d.%02d0000",
+        return String.format(Locale.ROOT, "%04d-%02d-%02d-%02d.%02d.%02d.%02d0000",
                 now.getYear(), now.getMonthValue(), now.getDayOfMonth(),
                 now.getHour(), now.getMinute(), now.getSecond(), now.getNano() / 10_000_000);
     }
@@ -212,7 +213,7 @@ public final class InterestCalculationJob {
     static String displayIoStatus(String ioStatus) {
         boolean numeric = ioStatus.length() == 2 && ioStatus.chars().allMatch(Character::isDigit);
         if (!numeric || ioStatus.charAt(0) == '9') {
-            return ioStatus.charAt(0) + String.format("%03d", ioStatus.length() > 1 ? ioStatus.charAt(1) & 0xFF : 0);
+            return ioStatus.charAt(0) + String.format(Locale.ROOT, "%03d", ioStatus.length() > 1 ? ioStatus.charAt(1) & 0xFF : 0);
         }
         return "00" + ioStatus;
     }
