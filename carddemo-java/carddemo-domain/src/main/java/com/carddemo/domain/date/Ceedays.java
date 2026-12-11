@@ -20,11 +20,14 @@ import java.util.Locale;
  *       picture are ignored. Other tokens ({@code YY}, {@code MMM}, eras, ...) are not used by any
  *       CardDemo caller and are reported as {@link CeedaysFeedback#BAD_PIC_STRING}, as is a picture
  *       without a year, month and day (or year and day of year).
- *   <li>Leading blanks of the date are ignored. If what is left (without trailing blanks) is shorter
- *       than the picture: {@link CeedaysFeedback#INSUFFICIENT_DATA}. Characters past the picture are
- *       ignored.
- *   <li>A non-digit where the picture has a digit token, or a character other than the picture's own
- *       separator in a separator position: {@link CeedaysFeedback#NON_NUMERIC_DATA}.
+ *   <li>Leading blanks of the date are ignored; characters past the picture are ignored.
+ *   <li>Without separators the date is read at the picture's fixed widths: shorter than the picture
+ *       (without trailing blanks) is {@link CeedaysFeedback#INSUFFICIENT_DATA}, a non-digit in a digit
+ *       token {@link CeedaysFeedback#NON_NUMERIC_DATA}.
+ *   <li>With separators, leading zeros can be omitted ({@code 2024-2-9} for {@code YYYY-MM-DD}): each
+ *       digit token reads one up to its width of digits, and each separator is a placeholder for any one
+ *       character. Running out of date is {@link CeedaysFeedback#INSUFFICIENT_DATA}; a digit token with
+ *       no digit is {@link CeedaysFeedback#NON_NUMERIC_DATA}.
  *   <li>Month outside 1-12: {@link CeedaysFeedback#INVALID_MONTH}. Day 0 or past the end of the month
  *       (Gregorian leap years), or day of year outside the year: {@link CeedaysFeedback#BAD_DATE_VALUE}.
  *   <li>A valid date before 15 October 1582: {@link CeedaysFeedback#UNSUPPORTED_RANGE}.
@@ -56,8 +59,9 @@ public final class Ceedays {
             return fail(CeedaysFeedback.BAD_PIC_STRING);
         }
         String input = stripTrailing(date.stripLeading());
+        boolean delimited = tokens.stream().anyMatch(t -> !Character.isLetter(t.charAt(0)));
         int width = tokens.stream().mapToInt(String::length).sum();
-        if (input.length() < width) {
+        if (!delimited && input.length() < width) {
             return fail(CeedaysFeedback.INSUFFICIENT_DATA);
         }
         int year = -1;
@@ -66,17 +70,26 @@ public final class Ceedays {
         int dayOfYear = -1;
         int pos = 0;
         for (String token : tokens) {
-            String field = input.substring(pos, pos + token.length());
-            pos += token.length();
             if (!Character.isLetter(token.charAt(0))) {
-                if (!field.equals(token)) {
-                    return fail(CeedaysFeedback.NON_NUMERIC_DATA);
+                if (pos >= input.length()) {
+                    return fail(CeedaysFeedback.INSUFFICIENT_DATA);
                 }
+                pos++;
                 continue;
             }
-            if (!field.chars().allMatch(c -> c >= '0' && c <= '9')) {
+            int max = Math.min(input.length(), pos + token.length());
+            int end = pos;
+            while (end < max && input.charAt(end) >= '0' && input.charAt(end) <= '9') {
+                end++;
+            }
+            if (end == pos && pos >= input.length()) {
+                return fail(CeedaysFeedback.INSUFFICIENT_DATA);
+            }
+            if (end == pos || (!delimited && end < pos + token.length())) {
                 return fail(CeedaysFeedback.NON_NUMERIC_DATA);
             }
+            String field = input.substring(pos, end);
+            pos = end;
             int value = Integer.parseInt(field);
             switch (token) {
                 case "YYYY" -> year = value;

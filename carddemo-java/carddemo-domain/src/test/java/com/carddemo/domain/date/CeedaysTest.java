@@ -35,6 +35,26 @@ class CeedaysTest {
     }
 
     @Test
+    void withSeparatorsLeadingZerosCanBeOmitted() {
+        assertThat(Ceedays.ceedays("2024-2-9", "YYYY-MM-DD")).isEqualTo(Ceedays.ceedays("2024-02-09", "YYYY-MM-DD"));
+        assertThat(Ceedays.ceedays("2024-2-9", "YYYY-MM-DD").valid()).isTrue();
+        assertThat(Ceedays.ceedays("2024-2-", "YYYY-MM-DD").feedback()).isEqualTo(CeedaysFeedback.INSUFFICIENT_DATA);
+        assertThat(Ceedays.ceedays("2024-2-X", "YYYY-MM-DD").feedback()).isEqualTo(CeedaysFeedback.NON_NUMERIC_DATA);
+    }
+
+    @Test
+    void separatorsArePlaceholdersForAnyCharacter() {
+        assertThat(Ceedays.ceedays("2024/02/29", "YYYY-MM-DD")).isEqualTo(Ceedays.ceedays("2024-02-29", "YYYY-MM-DD"));
+        assertThat(Ceedays.ceedays("2024.2.29", "YYYY-MM-DD").valid()).isTrue();
+    }
+
+    @Test
+    void withoutSeparatorsEveryDigitIsRequired() {
+        assertThat(Ceedays.ceedays("2024229", "YYYYMMDD").feedback()).isEqualTo(CeedaysFeedback.INSUFFICIENT_DATA);
+        assertThat(Ceedays.ceedays("2024 229", "YYYYMMDD").feedback()).isEqualTo(CeedaysFeedback.NON_NUMERIC_DATA);
+    }
+
+    @Test
     void pictureLettersAreCaseInsensitive() {
         assertThat(Ceedays.ceedays("2024-02-29", "yyyy-mm-dd").valid()).isTrue();
     }
