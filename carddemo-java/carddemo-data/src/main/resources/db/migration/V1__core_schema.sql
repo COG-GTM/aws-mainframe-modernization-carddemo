@@ -178,8 +178,8 @@ CREATE TABLE app_user (
     first_name            varchar(20)   NOT NULL,  -- SEC-USR-FNAME  PIC X(20)
     last_name             varchar(20)   NOT NULL,  -- SEC-USR-LNAME  PIC X(20)
     password_hash         varchar(100)  NOT NULL,  -- SEC-USR-PWD    PIC X(08), stored hashed, never in clear
-    user_type             varchar(1)    NOT NULL,  -- SEC-USR-TYPE   PIC X(01): A = admin, U = user
+    user_type             varchar(1)    NOT NULL,  -- SEC-USR-TYPE   PIC X(01): A = admin, any other nonblank = user
     CONSTRAINT app_user_pk PRIMARY KEY (user_id),
-    CONSTRAINT app_user_user_type_chk CHECK (user_type IN ('A', 'U'))
+    CONSTRAINT app_user_user_type_chk CHECK (btrim(user_type) <> '')
 );
 COMMENT ON TABLE app_user IS 'USRSEC (CSUSR01Y), VSAM KSDS key SEC-USR-ID; password kept only as a hash';

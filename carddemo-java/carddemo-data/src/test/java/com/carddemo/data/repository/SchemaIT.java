@@ -44,7 +44,7 @@ class SchemaIT extends RepositoryIT {
             INSERT INTO tran_cat_balance VALUES (1, '01', 10000, 0)               | tran_cat_balance_cat_cd_pic
             INSERT INTO tran_cat_balance VALUES (1, '01', 1, 1000000000.00)       | numeric field overflow
             INSERT INTO tran_type VALUES ('001', 'too long')                      | character varying(2)
-            INSERT INTO app_user VALUES ('U1', 'A', 'B', 'h', 'X')                | app_user_user_type_chk
+            INSERT INTO app_user VALUES ('U1', 'A', 'B', 'h', ' ')                | app_user_user_type_chk
             """)
     void enforcesPicRanges(String insert, String violation) {
         assertThatThrownBy(() -> jdbc.update(insert))
