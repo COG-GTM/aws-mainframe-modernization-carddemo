@@ -26,8 +26,8 @@ class FlywayPostgresIT {
     @Test
     void appliesFlywayMigrations() {
         Integer applied = jdbc.queryForObject(
-                "SELECT count(*) FROM flyway_schema_history WHERE success AND version = '0'", Integer.class);
+                "SELECT count(*) FROM flyway_schema_history WHERE success AND version IN ('0', '0.1')", Integer.class);
 
-        assertThat(applied).isEqualTo(1);
+        assertThat(applied).isEqualTo(2);
     }
 }

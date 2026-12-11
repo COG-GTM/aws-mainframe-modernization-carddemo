@@ -13,7 +13,7 @@ spring:
       ddl-auto: validate
   batch:
     jdbc:
-      initialize-schema: always
+      initialize-schema: never
     job:
       # Pick the job on the command line, e.g. --spring.batch.job.name=POSTTRAN
       name: ${CARDDEMO_JOB:}

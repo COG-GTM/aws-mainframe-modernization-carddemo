@@ -20,7 +20,8 @@ schema changes that are versioned and reviewable.
 - **JPA (Hibernate)** in `carddemo-data`: one entity and repository per VSAM dataset, with alternate
   indexes as database indexes. `carddemo-domain` stays framework-free, and an enforcer rule backs that.
 - **Flyway**: owns the schema from V0, and every change is a versioned SQL migration. Hibernate only
-  validates the schema (`ddl-auto: validate`).
+  validates the schema (`ddl-auto: validate`). The Spring Batch job repository tables are a Flyway
+  migration too (`V0_1`), with `spring.batch.jdbc.initialize-schema: never`.
 - **PostgreSQL 16**: one database for online and batch, plus the Spring Batch job repository.
   Tests run against the same engine through Testcontainers, never an in-memory substitute.
 
