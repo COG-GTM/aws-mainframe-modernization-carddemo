@@ -155,8 +155,8 @@ class RecordCodecTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"12345f, 12345.67", "12345a, 12345.67", "12345e, 12345.67", "12345b, -12345.67"})
-    void keepsAlternatePackedSignNibbles(String signByte, BigDecimal ignored) {
+    @CsvSource({"12345f, 12345", "12345a, 12345", "12345e, 12345", "12345b, -12345"})
+    void keepsAlternatePackedSignNibbles(String signByte, BigDecimal expected) {
         RecordLayout layout = RecordLayout.of(Copybook.parse("P",
                 "       01  P-REC.\n           05  N  PIC S9(5) COMP-3."));
         RecordCodec codec = new RecordCodec(layout, Encoding.EBCDIC);
@@ -164,7 +164,7 @@ class RecordCodecTest {
 
         Record record = codec.decode(bytes);
 
-        assertThat(record.getDecimal("N").abs()).isEqualByComparingTo("12345");
+        assertThat(record.getDecimal("N")).isEqualByComparingTo(expected);
         assertThat(codec.encode(record)).isEqualTo(bytes);
     }
 
