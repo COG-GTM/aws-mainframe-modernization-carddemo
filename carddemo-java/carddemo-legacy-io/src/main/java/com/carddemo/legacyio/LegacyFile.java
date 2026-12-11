@@ -93,8 +93,8 @@ public final class LegacyFile {
     /**
      * Writes records. In line-sequential format a record keeps the line length and ending it was read with, as long
      * as the bytes past that length are still spaces; other records are written in full and end with LF. Only the
-     * last record may be left without a line ending. A record whose bytes contain LF, or end in CR before a line
-     * ending, cannot be read back line by line and is rejected; write such records (e.g. binary export fields) in
+     * last record may be left without a line ending. A record whose bytes contain LF, or end in CR before an LF
+     * line ending, cannot be read back line by line and is rejected; write such records (e.g. binary export fields) in
      * {@link RecordFormat#FIXED}.
      */
     public static void write(OutputStream out, List<Record> records, Encoding encoding, RecordFormat format)
@@ -123,9 +123,9 @@ public final class LegacyFile {
                 throw new IllegalArgumentException("Record " + (index + 1) + " (" + record.layout().name()
                         + ") has a line-feed byte at offset " + lineFeed + "; write it in FIXED format");
             }
-            if (terminator.length > 0 && length > 0 && bytes[length - 1] == '\r') {
+            if (Arrays.equals(terminator, LineFraming.Terminator.LF.bytes()) && length > 0 && bytes[length - 1] == '\r') {
                 throw new IllegalArgumentException("Record " + (index + 1) + " (" + record.layout().name()
-                        + ") ends in a carriage-return byte; write it in FIXED format");
+                        + ") ends in a carriage-return byte before an LF line ending; write it in FIXED format");
             }
             out.write(bytes, 0, length);
             out.write(terminator);

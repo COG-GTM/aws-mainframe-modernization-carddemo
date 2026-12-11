@@ -48,6 +48,17 @@ class LegacyFileTest {
     }
 
     @Test
+    void keepsACarriageReturnInTheDataOfACrlfLine() throws IOException {
+        RecordLayout text = RecordLayout.of(Copybook.parse("X", "       01  X-REC.\n           05  S  PIC X(3)."));
+        byte[] source = "AB\r\r\n".getBytes(StandardCharsets.ISO_8859_1);
+        List<Record> records = LegacyFile.read(new ByteArrayInputStream(source), 3, RecordFormat.LINE_SEQUENTIAL,
+                bytes -> new RecordCodec(text, Encoding.ASCII));
+        assertThat(records.get(0).getString("S")).isEqualTo("AB\r");
+
+        assertThat(LegacyFile.toBytes(records, Encoding.ASCII, RecordFormat.LINE_SEQUENTIAL)).isEqualTo(source);
+    }
+
+    @Test
     void terminatesAnUnterminatedLineWhenRecordsFollowIt() throws IOException {
         List<Record> records = new ArrayList<>(read("12C"));
         assertThat(records.get(0).framing().terminator()).isEqualTo(LineFraming.Terminator.NONE);
