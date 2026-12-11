@@ -57,8 +57,8 @@ public final class FileAccountRepository implements AccountRepository {
         if (!dirty && outputPath.equals(inputPath)) {
             return;
         }
-        Path absoluteOutput = outputPath.toAbsolutePath();
         try {
+            Path absoluteOutput = Files.exists(outputPath) ? outputPath.toRealPath() : outputPath.toAbsolutePath();
             Path temp = Files.createTempFile(absoluteOutput.getParent(), absoluteOutput.getFileName().toString(), ".tmp");
             try (BufferedWriter out = Files.newBufferedWriter(temp, StandardCharsets.ISO_8859_1)) {
                 for (Account account : accounts.values()) {
