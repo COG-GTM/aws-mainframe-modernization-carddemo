@@ -8,9 +8,12 @@ import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 class LegacyFileTest {
 
@@ -65,6 +68,19 @@ class LegacyFileTest {
 
         assertThat(new String(written, StandardCharsets.ISO_8859_1)).isEqualTo("12C\n45D");
         assertThat(records.get(1).getDecimal("N")).isEqualTo(new BigDecimal("454"));
+    }
+
+    @Test
+    void leavesAnExistingFileUnchangedWhenARecordIsRejected(@TempDir Path dir) throws IOException {
+        RecordLayout text = RecordLayout.of(Copybook.parse("X", "       01  X-REC.\n           05  S  PIC X(3)."));
+        Path file = dir.resolve("data.txt");
+        Files.writeString(file, "OLD\n", StandardCharsets.ISO_8859_1);
+        List<Record> records = List.of(Record.blank(text).set("S", "NEW"), Record.blank(text).set("S", "AB\r"));
+
+        assertThatThrownBy(() -> LegacyFile.write(file, records, Encoding.ASCII))
+                .isInstanceOf(IllegalArgumentException.class);
+
+        assertThat(Files.readString(file, StandardCharsets.ISO_8859_1)).isEqualTo("OLD\n");
     }
 
     private static List<Record> read(String text) throws IOException {

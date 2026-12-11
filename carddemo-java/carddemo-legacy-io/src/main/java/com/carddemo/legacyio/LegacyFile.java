@@ -77,11 +77,12 @@ public final class LegacyFile {
         return records;
     }
 
-    /** Writes records in the sample-data format for the encoding. */
+    /**
+     * Writes records in the sample-data format for the encoding. Every record is encoded before the file is opened, so
+     * a rejected record leaves an existing file unchanged.
+     */
     public static void write(Path path, List<Record> records, Encoding encoding) throws IOException {
-        try (OutputStream out = Files.newOutputStream(path)) {
-            write(out, records, encoding, RecordFormat.defaultFor(encoding));
-        }
+        Files.write(path, toBytes(records, encoding, RecordFormat.defaultFor(encoding)));
     }
 
     /**
