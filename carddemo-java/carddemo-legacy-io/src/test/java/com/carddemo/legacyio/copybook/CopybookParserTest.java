@@ -71,6 +71,14 @@ class CopybookParserTest {
     }
 
     @Test
+    void rejectsNativeBinaryUsage() {
+        String source = "       01  REC.\n           05  N  PIC S9(4) COMP-5.";
+
+        assertThatThrownBy(() -> Copybook.parse("BAD", source)).isInstanceOf(CopybookParseException.class)
+                .hasMessageContaining("COMP-5");
+    }
+
+    @Test
     void reportsMissingCopybook() {
         assertThatThrownBy(() -> Copybook.load("NOSUCHMEMBER")).isInstanceOf(NoSuchElementException.class);
     }

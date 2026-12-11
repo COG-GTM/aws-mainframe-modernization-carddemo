@@ -162,7 +162,9 @@ final class CopybookParser {
                     i++;
                 }
                 case "USAGE" -> i = skip(tokens, i + 1, "IS");
-                case "COMP", "COMP-4", "COMP-5", "COMPUTATIONAL", "COMPUTATIONAL-4", "COMPUTATIONAL-5", "BINARY" -> {
+                case "COMP-5", "COMPUTATIONAL-5" -> throw error(word + " (native binary) is not supported (" + entry.name
+                        + ")");
+                case "COMP", "COMP-4", "COMPUTATIONAL", "COMPUTATIONAL-4", "BINARY" -> {
                     entry.usage = Usage.BINARY;
                     i++;
                 }
