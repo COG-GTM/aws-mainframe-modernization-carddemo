@@ -10,6 +10,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.nio.file.attribute.PosixFileAttributeView;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
@@ -60,6 +61,10 @@ public final class FileAccountRepository implements AccountRepository {
         try {
             Path absoluteOutput = Files.exists(outputPath) ? outputPath.toRealPath() : outputPath.toAbsolutePath();
             Path temp = Files.createTempFile(absoluteOutput.getParent(), absoluteOutput.getFileName().toString(), ".tmp");
+            if (Files.exists(absoluteOutput)
+                    && Files.getFileStore(absoluteOutput).supportsFileAttributeView(PosixFileAttributeView.class)) {
+                Files.setPosixFilePermissions(temp, Files.getPosixFilePermissions(absoluteOutput));
+            }
             try (BufferedWriter out = Files.newBufferedWriter(temp, StandardCharsets.ISO_8859_1)) {
                 for (Account account : accounts.values()) {
                     out.write(RecordCodecs.formatAccount(account));
