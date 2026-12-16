@@ -525,7 +525,7 @@ footer{color:var(--muted);font-size:12.5px;margin-top:24px}
   <table>
     <tr><th>Topic</th><th>Plan</th></tr>
     <tr><td>Data migration</td><td>Convert ACCTDATA, CARDXREF, TCATBALF (and TRANSACT history if kept) from EBCDIC zoned decimal using the layouts in section 8, keeping TRAN-ORIG-TS and TRAN-PROC-TS as raw text because online-entered history holds date-only values; reconcile record counts and balance totals per file.</td></tr>
-    <tr><td>Parallel run</td><td>TBD number of daily cycles. Feed the same DALYTRAN to both systems and compare every control total in 13.2, the full reject set, and every ACCTDATA, TCATBALF and TRANSACT record field by field. Totals alone can match when amounts post to the wrong account or category, which INTCALC and TRANREPT would then use.</td></tr>
+    <tr><td>Parallel run</td><td>TBD number of daily cycles. Feed the same DALYTRAN to both systems and compare every control total in 13.2, the full reject set, and every ACCTDATA, TCATBALF and TRANSACT record field by field, except TRAN-PROC-TS, which is checked against each system&#39;s own run window as in TC-01. Totals alone can match when amounts post to the wrong account or category, which INTCALC and TRANREPT would then use.</td></tr>
     <tr><td>Go / no-go criteria</td><td>Zero unexplained differences in control totals for all parallel cycles; KD decisions signed off.</td></tr>
     <tr><td>Rollback</td><td>TBD. Requires a pre-cutover snapshot of account and category balances, since POSTTRAN updates them in place.</td></tr>
   </table>
