@@ -388,7 +388,7 @@ footer{color:var(--muted);font-size:12.5px;margin-top:24px}
     <tr><td>PA-AUTH-ID-CODE</td><td class="num">56</td><td class="num">6</td><td>X(06)</td><td>CHAR(6)</td><td></td></tr>
     <tr><td>PA-AUTH-RESP-CODE</td><td class="num">62</td><td class="num">2</td><td>X(02); 88 PA-AUTH-APPROVED '00'</td><td>CHAR(2)</td><td>Drives BR-07</td></tr>
     <tr><td>PA-AUTH-RESP-REASON</td><td class="num">64</td><td class="num">4</td><td>X(04)</td><td>CHAR(4)</td><td></td></tr>
-    <tr><td>PA-PROCESSING-CODE</td><td class="num">68</td><td class="num">6</td><td>9(06)</td><td>CHAR(6) or INTEGER</td><td>Zoned, unsigned</td></tr>
+    <tr><td>PA-PROCESSING-CODE</td><td class="num">68</td><td class="num">6</td><td>9(06)</td><td>CHAR(6)</td><td>Zoned, unsigned. Keep as six-character text with leading zeros (e.g. <code>000010</code>): COPAUS1C displays six digits and AUTHFRDS stores CHAR(6)</td></tr>
     <tr><td>PA-TRANSACTION-AMT</td><td class="num">74</td><td class="num">7</td><td>S9(10)V99 COMP-3</td><td>DECIMAL(12,2)</td><td>Subtracted from declined amount (BR-07)</td></tr>
     <tr><td>PA-APPROVED-AMT</td><td class="num">81</td><td class="num">7</td><td>S9(10)V99 COMP-3</td><td>DECIMAL(12,2)</td><td>Subtracted from approved amount (BR-07). Summary amount is S9(09)V99, one digit shorter</td></tr>
     <tr><td>PA-MERCHANT-CATAGORY-CODE</td><td class="num">88</td><td class="num">4</td><td>X(04)</td><td>CHAR(4)</td><td>Spelling as in source</td></tr>
