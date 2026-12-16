@@ -1,0 +1,626 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>POSTTRAN - Daily Transaction Posting Cycle - Functional Requirements Document</title>
+<style>
+:root{--ink:#1d2433;--muted:#5b6476;--line:#d7dce5;--bg:#f6f7fa;--card:#fff;--accent:#1f5fae;--accent-soft:#e8f0fb;--warn:#a15c00;--warn-soft:#fff4e0;--ok:#1e7a46;--bad:#b42318;--mig:#6b3fa0;--mig-soft:#f3edfa}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;font:15px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:var(--ink);background:var(--bg)}
+code,pre,.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.88em}
+code{background:#eef1f6;padding:1px 4px;border-radius:3px}
+.layout{display:grid;grid-template-columns:260px 1fr;min-height:100vh}
+nav.toc{position:sticky;top:0;height:100vh;overflow:auto;background:#fff;border-right:1px solid var(--line);padding:20px 16px;font-size:13.5px}
+nav.toc h2{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:16px 0 6px}
+nav.toc a{display:block;color:var(--ink);text-decoration:none;padding:3px 6px;border-radius:4px}
+nav.toc a:hover{background:var(--accent-soft)}
+nav.toc .mig a{color:var(--mig)}
+main{padding:28px 40px 80px;max-width:1180px}
+header.doc{background:#fff;border:1px solid var(--line);border-left:6px solid var(--accent);border-radius:8px;padding:20px 24px;margin-bottom:24px}
+header.doc h1{margin:0 0 4px;font-size:26px}
+header.doc .sub{color:var(--muted)}
+.badges{margin-top:10px;display:flex;gap:8px;flex-wrap:wrap}
+.badge{font-size:12px;padding:2px 8px;border-radius:12px;background:var(--accent-soft);color:var(--accent);border:1px solid #c9dbf3}
+.badge.mig{background:var(--mig-soft);color:var(--mig);border-color:#dccbef}
+.badge.warn{background:var(--warn-soft);color:var(--warn);border-color:#f3d9a8}
+.toolbar{display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin-top:14px;font-size:13.5px}
+.toolbar label{cursor:pointer}
+section{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:20px 24px;margin-bottom:20px}
+section.mig{border-top:4px solid var(--mig)}
+section h2{margin:0 0 12px;font-size:20px}
+section h3{margin:20px 0 8px;font-size:16px}
+section.mig h2::after{content:"Migration";font-size:11px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--mig);background:var(--mig-soft);border:1px solid #dccbef;border-radius:10px;padding:1px 8px;margin-left:10px;vertical-align:middle}
+table{width:100%;border-collapse:collapse;margin:8px 0 4px;font-size:13.5px}
+th,td{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
+th{background:#f0f3f8;font-weight:600}
+table.kv th{width:220px}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.none{color:var(--muted);font-style:italic}
+.guide{background:var(--accent-soft);border-left:3px solid var(--accent);padding:8px 12px;margin:8px 0 12px;font-size:13.5px;color:#23426b;border-radius:0 4px 4px 0}
+.guide::before{content:"Guidance: ";font-weight:600}
+body.hide-guide .guide{display:none}
+.ph{background:#fff7d6;border:1px dashed #d8b84a;border-radius:3px;padding:0 4px;color:#7a5d00}
+.note{background:var(--warn-soft);border-left:3px solid var(--warn);padding:8px 12px;margin:8px 0;font-size:13.5px;border-radius:0 4px 4px 0}
+.evidence{font-size:12.5px;color:var(--muted)}
+.diagram{overflow-x:auto;border:1px solid var(--line);border-radius:6px;background:#fbfcfe;padding:8px;margin:8px 0}
+.diagram svg{display:block;margin:0 auto;max-width:100%;height:auto}
+.legend{font-size:12.5px;color:var(--muted);margin-top:4px}
+.tag{display:inline-block;font-size:11.5px;padding:0 6px;border-radius:3px;border:1px solid var(--line);background:#f6f7fa;white-space:nowrap}
+.tag.r{color:#1f5fae;border-color:#c9dbf3;background:#eef4fc}
+.tag.w{color:#1e7a46;border-color:#bfe3cd;background:#edf8f1}
+.tag.u{color:#a15c00;border-color:#f3d9a8;background:#fff6e6}
+.tag.x{color:#b42318;border-color:#f4c7c3;background:#fdf0ef}
+body[data-stream="batch"] .online-only{display:none}
+body[data-stream="online"] .batch-only{display:none}
+.signoff td{height:34px}
+footer{color:var(--muted);font-size:12.5px;margin-top:24px}
+@media print{nav.toc,.toolbar{display:none}.layout{display:block}main{padding:0;max-width:none}section{break-inside:avoid-page}body{background:#fff}}
+@media (max-width:900px){.layout{display:block}nav.toc{position:static;height:auto}main{padding:16px}}
+</style>
+</head>
+<body data-stream="batch" class="hide-guide">
+<div class="layout">
+<nav class="toc">
+  <strong>FRD: POSTTRAN</strong>
+  <h2>Core</h2>
+  <a href="#s0">0. Document control</a>
+  <a href="#s1">1. Stream identity</a>
+  <a href="#s2">2. Purpose and scope</a>
+  <a href="#s3">3. Flow diagram</a>
+  <a href="#s4">4. Dependencies</a>
+  <a href="#s6">6. Functional requirements</a>
+  <a href="#s7">7. Business rules catalog</a>
+  <h2>Migration</h2>
+  <div class="mig">
+  <a href="#s8">8. Data and record layouts</a>
+  <a href="#s9">9. Error handling, restart, recovery</a>
+  <a href="#s10">10. Scheduling, SLAs, volumes</a>
+  <a href="#s11">11. Non-functional requirements</a>
+  <a href="#s12">12. Target-state mapping</a>
+  <a href="#s13">13. Parity test plan</a>
+  <a href="#s14">14. Cutover and rollback</a>
+  <a href="#s15">15. Known defects, risks, open questions</a>
+  <a href="#s16">16. Traceability matrix</a>
+  <a href="#s17">17. Glossary</a>
+  <a href="#s18">18. Sign-off</a>
+  </div>
+</nav>
+<main>
+
+<header class="doc">
+  <h1>POSTTRAN: Daily Transaction Posting Cycle</h1>
+  <div class="sub">CardDemo · Batch job stream · Functional Requirements Document</div>
+  <div class="badges">
+    <span class="badge">Status: Draft (example)</span>
+    <span class="badge">Version 0.1</span>
+    <span class="badge mig">Migration wave: TBD</span>
+  </div>
+  <p class="evidence">Filled-in example of <code>docs/frd-template.html</code>. Facts are taken from the repository source; values marked <strong>TBD</strong> are not in the repository and need an owner. Section 5 (Screens and interaction) applies to online streams only and is omitted here.</p>
+</header>
+
+<section id="s0">
+  <h2>0. Document control</h2>
+  <table class="kv">
+    <tr><th>Document ID</th><td>FRD-CARDDEMO-POSTTRAN</td></tr>
+    <tr><th>Author</th><td>Devin (draft for review)</td></tr>
+    <tr><th>Reviewers</th><td>TBD: business SME (card operations), application SME, target architect, QA lead</td></tr>
+    <tr><th>Source baseline</th><td><code>COG-GTM/aws-mainframe-modernization-carddemo</code>, branch <code>main</code>, commit <code>0fadce64</code></td></tr>
+    <tr><th>Last updated</th><td>2026-12-15</td></tr>
+  </table>
+  <h3>Revision history</h3>
+  <table>
+    <tr><th>Version</th><th>Date</th><th>Author</th><th>Change</th></tr>
+    <tr><td>0.1</td><td>2026-12-15</td><td>Devin</td><td>Initial draft from source analysis and a baseline run on sample data</td></tr>
+  </table>
+</section>
+
+<section id="s1">
+  <h2>1. Stream identity</h2>
+  <table class="kv">
+    <tr><th>Stream name</th><td>Daily transaction posting cycle</td></tr>
+    <tr><th>Stream type</th><td>Batch</td></tr>
+    <tr><th>Job(s)</th><td><code>app/jcl/POSTTRAN.jcl</code>, single step <code>STEP15</code></td></tr>
+    <tr><th>Programs</th><td><code>CBTRN02C</code> (COBOL, <code>app/cbl/CBTRN02C.cbl</code>)</td></tr>
+    <tr><th>Application</th><td>CardDemo (credit card management)</td></tr>
+    <tr><th>Business owner</th><td>TBD</td></tr>
+    <tr><th>Technical owner</th><td>TBD</td></tr>
+    <tr><th>Frequency and trigger</th><td>Daily. In CA-7 (<code>app/scheduler/CardDemo.ca7</code>) POSTTRAN is triggered by completion of <code>CBPAUP0J</code> (SCHID 030) and triggers <code>WAITSTEP</code>. Clock time: TBD.</td></tr>
+    <tr><th>Criticality</th><td>High. It is the only job that moves daily card activity into account balances, category balances and the transaction master that statements, interest and online inquiry read.</td></tr>
+  </table>
+</section>
+
+<section id="s2">
+  <h2>2. Purpose and scope</h2>
+  <h3>2.1 Business purpose</h3>
+  <p>Posts the day's card transactions to customer accounts. Each transaction is checked against the card cross-reference and the account (credit limit, account expiry). Accepted transactions update the account balance and current-cycle credit or debit totals, add to the per-account balance for that transaction type and category (used later by interest calculation), and are added to the transaction master. Transactions that fail a check go to a daily rejects file with a reason code.</p>
+  <h3>2.2 Technical summary</h3>
+  <p><code>CBTRN02C</code> reads the sequential file <code>DALYTRAN</code> record by record. For each record it reads <code>XREFFILE</code> by card number and <code>ACCTFILE</code> by account ID, applies four validations, then either updates <code>TCATBALF</code> and <code>ACCTFILE</code> and writes <code>TRANFILE</code>, or writes a 430-byte reject record to the new GDG generation <code>DALYREJS(+1)</code>. It ends with RC=4 if any record was rejected, RC=0 otherwise, and abends with user code 999 on an unexpected file status for the operations in FR-11. The XREF and account keyed reads and the account rewrite only handle INVALID KEY, so other statuses there do not abend (KD-10).</p>
+  <h3>2.3 In scope / out of scope</h3>
+  <table>
+    <tr><th>In scope</th><th>Out of scope</th></tr>
+    <tr><td>
+      <ul>
+        <li>Job POSTTRAN and program CBTRN02C</li>
+        <li>Validation, posting and reject logic</li>
+        <li>Files read and written by STEP15</li>
+        <li>Scheduler position (CA-7) and the CICS file close/open around it</li>
+      </ul></td>
+    <td>
+      <ul>
+        <li>Production of the DALYTRAN input (no job in the repository creates it; see OQ-01)</li>
+        <li>Downstream jobs (TRANBKP, INTCALC, COMBTRAN, CREASTMT, TRANREPT), referenced only as dependencies</li>
+        <li>Online transaction entry (COTRN02C, COBIL00C)</li>
+      </ul></td></tr>
+  </table>
+</section>
+
+<section id="s3">
+  <h2>3. Flow diagram</h2>
+  <h3>3.1 Job chain (CA-7)</h3>
+  <div class="diagram">
+    <svg viewBox="0 0 960 190" width="960" role="img" aria-label="CA-7 job chain: CLOSEFIL, CBPAUP0J, POSTTRAN, WAITSTEP, OPENFIL">
+      <defs><marker id="m1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#5b6476"/></marker></defs>
+      <g font-size="13" text-anchor="middle">
+        <rect x="10" y="40" width="160" height="66" rx="6" fill="#fff" stroke="#9aa3b5"/>
+        <text x="90" y="64" font-weight="600">CLOSEFIL</text><text x="90" y="82" font-size="11.5">SDSF: CEMT SET FIL CLO</text><text x="90" y="97" font-size="11.5">close CICS files</text>
+        <rect x="205" y="40" width="160" height="66" rx="6" fill="#fff" stroke="#9aa3b5" stroke-dasharray="5 3"/>
+        <text x="285" y="64" font-weight="600">CBPAUP0J</text><text x="285" y="82" font-size="11.5">IMS BMP CBPAUP0C</text><text x="285" y="97" font-size="11.5">purge expired auths</text>
+        <rect x="400" y="34" width="160" height="78" rx="6" fill="#e8f0fb" stroke="#1f5fae" stroke-width="2.5"/>
+        <text x="480" y="62" font-weight="700" font-size="14">POSTTRAN</text><text x="480" y="80" font-size="11.5">STEP15 PGM=CBTRN02C</text><text x="480" y="96" font-size="11.5">post daily transactions</text>
+        <rect x="595" y="40" width="160" height="66" rx="6" fill="#fff" stroke="#9aa3b5"/>
+        <text x="675" y="64" font-weight="600">WAITSTEP</text><text x="675" y="82" font-size="11.5">PGM=COBSWAIT</text><text x="675" y="97" font-size="11.5">timed wait</text>
+        <rect x="790" y="40" width="160" height="66" rx="6" fill="#fff" stroke="#9aa3b5"/>
+        <text x="870" y="64" font-weight="600">OPENFIL</text><text x="870" y="82" font-size="11.5">SDSF: CEMT SET FIL OPE</text><text x="870" y="97" font-size="11.5">reopen CICS files</text>
+        <line x1="170" y1="73" x2="203" y2="73" stroke="#5b6476" stroke-width="1.5" marker-end="url(#m1)"/>
+        <line x1="365" y1="73" x2="398" y2="73" stroke="#5b6476" stroke-width="1.5" marker-end="url(#m1)"/>
+        <line x1="560" y1="73" x2="593" y2="73" stroke="#5b6476" stroke-width="1.5" marker-end="url(#m1)"/>
+        <line x1="755" y1="73" x2="788" y2="73" stroke="#5b6476" stroke-width="1.5" marker-end="url(#m1)"/>
+        <text x="480" y="150" font-size="12" fill="#5b6476">Each arrow is a CA-7 trigger on job completion (SCHID 030). Dashed box: optional IMS-DB2-MQ module (app/app-authorization-ims-db2-mq).</text>
+        <text x="480" y="170" font-size="12" fill="#5b6476">CICS online files are closed for the whole chain, so online inquiry and bill payment are unavailable while POSTTRAN runs.</text>
+      </g>
+    </svg>
+  </div>
+  <p class="note">Related chains in <code>app/scheduler/CardDemo.controlm</code>: <strong>DAILY-TransactionBackup</strong> CLOSEFIL → TRANBKP → WAITSTEP → OPENFIL, and <strong>MONTHLY-InterestCalculation</strong> CLOSEFIL → INTCALC → COMBTRAN → WAITSTEP → OPENFIL. POSTTRAN itself is not defined in the Control-M file (see OQ-02).</p>
+
+  <h3>3.2 Step and dataset flow (STEP15)</h3>
+  <div class="diagram">
+    <svg viewBox="0 0 960 330" width="960" role="img" aria-label="STEP15 CBTRN02C datasets">
+      <defs><marker id="m2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="#5b6476"/></marker></defs>
+      <g font-size="12.5" text-anchor="middle">
+        <rect x="10" y="40" width="270" height="56" rx="4" fill="#eef4fc" stroke="#1f5fae"/>
+        <text x="145" y="62" font-weight="600">DALYTRAN</text><text x="145" y="80" font-size="11.5">AWS.M2.CARDDEMO.DALYTRAN.PS (FB 350)</text>
+        <rect x="10" y="130" width="270" height="56" rx="4" fill="#eef4fc" stroke="#1f5fae"/>
+        <text x="145" y="152" font-weight="600">XREFFILE</text><text x="145" y="170" font-size="11.5">CARDXREF.VSAM.KSDS (key card no.)</text>
+        <rect x="380" y="95" width="200" height="76" rx="6" fill="#e8f0fb" stroke="#1f5fae" stroke-width="2.5"/>
+        <text x="480" y="125" font-weight="700" font-size="14">STEP15</text><text x="480" y="145">PGM=CBTRN02C</text>
+        <rect x="680" y="40" width="270" height="56" rx="4" fill="#edf8f1" stroke="#1e7a46"/>
+        <text x="815" y="62" font-weight="600">TRANFILE</text><text x="815" y="80" font-size="11.5">TRANSACT.VSAM.KSDS (OPEN OUTPUT)</text>
+        <rect x="680" y="130" width="270" height="56" rx="4" fill="#edf8f1" stroke="#1e7a46"/>
+        <text x="815" y="152" font-weight="600">DALYREJS</text><text x="815" y="170" font-size="11.5">DALYREJS(+1) GDG, F 430, new</text>
+        <rect x="250" y="250" width="210" height="56" rx="4" fill="#fff6e6" stroke="#a15c00"/>
+        <text x="355" y="272" font-weight="600">ACCTFILE</text><text x="355" y="290" font-size="11.5">ACCTDATA.VSAM.KSDS (I-O)</text>
+        <rect x="500" y="250" width="210" height="56" rx="4" fill="#fff6e6" stroke="#a15c00"/>
+        <text x="605" y="272" font-weight="600">TCATBALF</text><text x="605" y="290" font-size="11.5">TCATBALF.VSAM.KSDS (I-O)</text>
+        <line x1="280" y1="68" x2="378" y2="118" stroke="#5b6476" stroke-width="1.5" marker-end="url(#m2)"/>
+        <text x="318" y="72" font-size="11" fill="#1f5fae">read seq</text>
+        <line x1="280" y1="158" x2="378" y2="146" stroke="#5b6476" stroke-width="1.5" marker-end="url(#m2)"/>
+        <text x="325" y="168" font-size="11" fill="#1f5fae">read by key</text>
+        <line x1="580" y1="118" x2="678" y2="68" stroke="#5b6476" stroke-width="1.5" marker-end="url(#m2)"/>
+        <text x="645" y="72" font-size="11" fill="#1e7a46">write</text>
+        <line x1="580" y1="146" x2="678" y2="158" stroke="#5b6476" stroke-width="1.5" marker-end="url(#m2)"/>
+        <text x="630" y="168" font-size="11" fill="#1e7a46">write rejects</text>
+        <line x1="440" y1="173" x2="370" y2="248" stroke="#5b6476" stroke-width="1.5" marker-start="url(#m2)" marker-end="url(#m2)"/>
+        <text x="370" y="215" font-size="11" fill="#a15c00">read + rewrite</text>
+        <line x1="520" y1="173" x2="590" y2="248" stroke="#5b6476" stroke-width="1.5" marker-start="url(#m2)" marker-end="url(#m2)"/>
+        <text x="610" y="215" font-size="11" fill="#a15c00">read + write/rewrite</text>
+      </g>
+    </svg>
+  </div>
+  <p class="legend">Blue: input. Green: output. Orange: updated in place. All dataset names have the prefix <code>AWS.M2.CARDDEMO.</code></p>
+
+  <h3>3.3 Program logic flow (CBTRN02C)</h3>
+  <div class="diagram">
+    <svg viewBox="0 0 960 690" width="960" role="img" aria-label="CBTRN02C logic flow">
+      <defs><marker id="m3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#5b6476"/></marker></defs>
+      <g font-size="12.5" text-anchor="middle" stroke-width="1.5">
+        <rect x="330" y="10" width="260" height="40" rx="20" fill="#e8f0fb" stroke="#1f5fae"/><text x="460" y="35">Open 6 files (0000–0500)</text>
+        <rect x="330" y="80" width="260" height="40" rx="4" fill="#fff" stroke="#9aa3b5"/><text x="460" y="105">Read next DALYTRAN record (1000)</text>
+        <polygon points="460,150 560,185 460,220 360,185" fill="#fff" stroke="#9aa3b5"/><text x="460" y="190">End of file?</text>
+        <rect x="20" y="160" width="260" height="56" rx="20" fill="#e8f0fb" stroke="#1f5fae"/><text x="150" y="183">Close files, display counts</text><text x="150" y="201">RC=4 if any reject (9000–9500)</text>
+        <polygon points="460,250 580,290 460,330 340,290" fill="#fff" stroke="#9aa3b5"/><text x="460" y="287">Card number in</text><text x="460" y="303">XREFFILE? (1500-A)</text>
+        <polygon points="460,360 580,400 460,440 340,400" fill="#fff" stroke="#9aa3b5"/><text x="460" y="397">Account found in</text><text x="460" y="413">ACCTFILE? (1500-B)</text>
+        <rect x="320" y="470" width="280" height="56" rx="4" fill="#fff" stroke="#9aa3b5"/><text x="460" y="493">Over credit limit? set 102</text><text x="460" y="511">Account expired? set 103</text>
+        <polygon points="460,555 550,585 460,615 370,585" fill="#fff" stroke="#9aa3b5"/><text x="460" y="590">Reason = 0?</text>
+        <rect x="290" y="638" width="340" height="44" rx="4" fill="#edf8f1" stroke="#1e7a46"/><text x="460" y="656">Post: TCATBALF (2700) → ACCTFILE (2800)</text><text x="460" y="673">→ write TRANFILE (2900)</text>
+        <rect x="660" y="270" width="160" height="40" rx="4" fill="#fdf0ef" stroke="#b42318"/><text x="740" y="295">Reason 100</text>
+        <rect x="660" y="380" width="160" height="40" rx="4" fill="#fdf0ef" stroke="#b42318"/><text x="740" y="405">Reason 101</text>
+        <rect x="640" y="565" width="200" height="40" rx="4" fill="#fdf0ef" stroke="#b42318"/><text x="740" y="583">Write DALYREJS record</text><text x="740" y="598" font-size="11">(2500)</text>
+        <g stroke="#5b6476" fill="none">
+          <line x1="460" y1="50" x2="460" y2="78" marker-end="url(#m3)"/>
+          <line x1="460" y1="120" x2="460" y2="148" marker-end="url(#m3)"/>
+          <line x1="360" y1="185" x2="282" y2="188" marker-end="url(#m3)"/>
+          <line x1="460" y1="220" x2="460" y2="248" marker-end="url(#m3)"/>
+          <line x1="580" y1="290" x2="658" y2="290" marker-end="url(#m3)"/>
+          <line x1="460" y1="330" x2="460" y2="358" marker-end="url(#m3)"/>
+          <line x1="580" y1="400" x2="658" y2="400" marker-end="url(#m3)"/>
+          <line x1="460" y1="440" x2="460" y2="468" marker-end="url(#m3)"/>
+          <line x1="460" y1="526" x2="460" y2="553" marker-end="url(#m3)"/>
+          <line x1="550" y1="585" x2="638" y2="585" marker-end="url(#m3)"/>
+          <line x1="460" y1="615" x2="460" y2="636" marker-end="url(#m3)"/>
+          <polyline points="820,290 860,290 860,550 790,550 790,563" marker-end="url(#m3)"/>
+          <line x1="740" y1="420" x2="740" y2="563" marker-end="url(#m3)"/>
+          <polyline points="840,585 920,585 920,100 592,100" marker-end="url(#m3)"/>
+          <polyline points="630,660 920,660 920,585"/>
+        </g>
+        <g font-size="11" fill="#5b6476">
+          <text x="320" y="178">yes</text><text x="474" y="238">no</text>
+          <text x="610" y="282">not found</text><text x="474" y="348">found</text>
+          <text x="610" y="392">not found</text><text x="474" y="458">found</text>
+          <text x="594" y="577">no</text><text x="476" y="630">yes</text>
+          <text x="890" y="92">next record</text>
+        </g>
+      </g>
+    </svg>
+  </div>
+  <p class="legend">Paragraph numbers in brackets refer to <code>app/cbl/CBTRN02C.cbl</code>. Both checks in the 102/103 box always run; if both fail, 103 is recorded (KD-03).</p>
+</section>
+
+<section id="s4">
+  <h2>4. Dependencies</h2>
+  <p class="evidence">Access: <span class="tag r">R</span> read, <span class="tag w">W</span> write, <span class="tag u">U</span> update/rewrite.</p>
+  <h3>4.1 Files (VSAM, sequential, GDG)</h3>
+  <table>
+    <tr><th>DD</th><th>Dataset (prefix AWS.M2.CARDDEMO.)</th><th>Organization</th><th>Key</th><th>Layout</th><th>Access</th><th>Purpose</th></tr>
+    <tr><td><code>DALYTRAN</code></td><td>DALYTRAN.PS</td><td>PS, FB, LRECL 350</td><td>n/a</td><td>CVTRA06Y</td><td><span class="tag r">R</span> sequential</td><td>Daily transactions to post</td></tr>
+    <tr><td><code>XREFFILE</code></td><td>CARDXREF.VSAM.KSDS</td><td>KSDS, 50</td><td>Card number, 0, 16</td><td>CVACT03Y</td><td><span class="tag r">R</span> random</td><td>Card → account (and customer) lookup</td></tr>
+    <tr><td><code>ACCTFILE</code></td><td>ACCTDATA.VSAM.KSDS</td><td>KSDS, 300</td><td>Account ID, 0, 11</td><td>CVACT01Y</td><td><span class="tag r">R</span> <span class="tag u">U</span> random</td><td>Limit/expiry checks; balance update</td></tr>
+    <tr><td><code>TCATBALF</code></td><td>TCATBALF.VSAM.KSDS</td><td>KSDS, 50</td><td>Account + type + category, 0, 17</td><td>CVTRA01Y</td><td><span class="tag r">R</span> <span class="tag w">W</span> <span class="tag u">U</span> random</td><td>Running balance per account, type and category</td></tr>
+    <tr><td><code>TRANFILE</code></td><td>TRANSACT.VSAM.KSDS</td><td>KSDS, 350</td><td>Transaction ID, 0, 16</td><td>CVTRA05Y</td><td><span class="tag w">W</span> (OPEN OUTPUT)</td><td>Posted transactions</td></tr>
+    <tr><td><code>DALYREJS</code></td><td>DALYREJS(+1)</td><td>GDG (LIMIT 5, SCRATCH), RECFM=F (unblocked), LRECL 430</td><td>n/a</td><td>Inline in CBTRN02C (<code>REJECT-RECORD</code>)</td><td><span class="tag w">W</span> new generation</td><td>Rejected transactions with reason</td></tr>
+  </table>
+  <h3>4.2 Db2 tables</h3>
+  <p class="none">None. CBTRN02C has no EXEC SQL. Paragraph <code>Z-GET-DB2-FORMAT-TIMESTAMP</code> only formats the processing timestamp as a Db2-style string.</p>
+  <h3>4.3 IMS databases</h3>
+  <p class="none">None in POSTTRAN. The predecessor job CBPAUP0J is an IMS BMP (PSB <code>PSBPAUTB</code>) but shares no data with POSTTRAN.</p>
+  <h3>4.4 MQ queues</h3>
+  <p class="none">None.</p>
+  <h3>4.5 Copybooks</h3>
+  <table>
+    <tr><th>Copybook</th><th>Defines</th><th>Used for</th><th>Also used by (examples)</th></tr>
+    <tr><td><code>CVTRA06Y</code></td><td><code>DALYTRAN-RECORD</code></td><td>Daily transaction input</td><td>CBTRN01C</td></tr>
+    <tr><td><code>CVTRA05Y</code></td><td><code>TRAN-RECORD</code></td><td>Transaction master record</td><td>CBTRN03C, COTRN00C–02C, COBIL00C</td></tr>
+    <tr><td><code>CVACT03Y</code></td><td><code>CARD-XREF-RECORD</code></td><td>Card cross-reference</td><td>CBACT04C, CBSTM03A, online programs</td></tr>
+    <tr><td><code>CVACT01Y</code></td><td><code>ACCOUNT-RECORD</code></td><td>Account master</td><td>CBACT04C, COACTVWC, COACTUPC, COBIL00C</td></tr>
+    <tr><td><code>CVTRA01Y</code></td><td><code>TRAN-CAT-BAL-RECORD</code></td><td>Category balance</td><td>CBACT04C</td></tr>
+  </table>
+  <h3>4.6 Shared utilities and called programs</h3>
+  <table>
+    <tr><th>Module</th><th>Type</th><th>Called from</th><th>Purpose</th></tr>
+    <tr><td><code>CEE3ABD</code></td><td>Language Environment service</td><td><code>9999-ABEND-PROGRAM</code></td><td>Abend with user code 999, timing 0</td></tr>
+    <tr><td><code>FUNCTION CURRENT-DATE</code></td><td>COBOL intrinsic</td><td><code>Z-GET-DB2-FORMAT-TIMESTAMP</code></td><td>Processing timestamp</td></tr>
+  </table>
+  <h3>4.7 Other applications and jobs</h3>
+  <table>
+    <tr><th>System / job</th><th>Relationship</th><th>Interface</th><th>Notes</th></tr>
+    <tr><td>DALYTRAN producer</td><td>Upstream</td><td>DALYTRAN.PS</td><td>Not in the repository; sample data only (OQ-01)</td></tr>
+    <tr><td>TRANBKP</td><td>Before and after posting</td><td>TRANSACT.VSAM.KSDS</td><td>Backs up TRANSACT to TRANSACT.BKUP(+1), then deletes and redefines an empty cluster. POSTTRAN opens TRANSACT for OUTPUT (OQ-06). In <code>scripts/run_full_batch.sh</code> it runs after POSTTRAN and INTCALC, so the backup holds the newly posted transactions that COMBTRAN merges.</td></tr>
+    <tr><td>CLOSEFIL / OPENFIL</td><td>Contention control</td><td>CICS files TRANSACT, CCXREF, ACCTDAT, CXACAIX, USRSEC</td><td>Close the CICS copies before batch update and reopen after</td></tr>
+    <tr><td>CICS online (COBIL00C, COTRN02C, COACTUPC)</td><td>Shares data</td><td>ACCTDAT, TRANSACT</td><td>Online bill payment and transaction add write the same files during the online day</td></tr>
+    <tr><td>INTCALC (CBACT04C)</td><td>Downstream</td><td>TCATBALF, ACCTDATA, CARDXREF</td><td>Interest is computed from the category balances POSTTRAN maintains. INTCALC also zeros ACCT-CURR-CYC-CREDIT and ACCT-CURR-CYC-DEBIT, which resets the base of the next POSTTRAN credit-limit check (BR-03); the parallel run must span an INTCALC cycle</td></tr>
+    <tr><td>COMBTRAN</td><td>Downstream</td><td>TRANSACT.BKUP(0) + SYSTRAN(0) → TRANSACT</td><td>Merges interest transactions with posted transactions. TRANREPT also catalogs a new TRANSACT.BKUP(+1), so it must not run between TRANBKP and COMBTRAN or COMBTRAN will merge the wrong generation. Requires a TRANBKP run after POSTTRAN; otherwise BKUP(0) is the pre-posting snapshot and the day's postings are lost.</td></tr>
+    <tr><td>CREASTMT (CBSTM03A), TRANREPT (CBTRN03C)</td><td>Downstream</td><td>TRANSACT; ACCTDATA (CREASTMT STEP040)</td><td>Statements and transaction report. Statements also print the account balances POSTTRAN updates</td></tr>
+    <tr><td>PRTCATBL</td><td>Downstream</td><td>TCATBALF</td><td>Category balance report</td></tr>
+    <tr><td>DALYREJS consumer</td><td>Downstream</td><td>DALYREJS GDG</td><td>No program in the repository reads it (OQ-05)</td></tr>
+  </table>
+</section>
+
+<section id="s6">
+  <h2>6. Functional requirements</h2>
+  <table>
+    <tr><th>ID</th><th>Requirement</th><th>Acceptance criteria</th><th>Source</th><th>Priority</th></tr>
+    <tr><td>FR-01</td><td>The system shall read every DALYTRAN record in file order until end of file and count each record read.</td><td>Given a DALYTRAN file of N records, when the job runs, then "TRANSACTIONS PROCESSED" equals N.</td><td>PROCEDURE DIVISION main loop, lines 202–219; 1000-DALYTRAN-GET-NEXT</td><td>Must</td></tr>
+    <tr><td>FR-02</td><td>The system shall reject a transaction whose card number is not in the card cross-reference.</td><td>Given a card number absent from XREFFILE, then the record is written to DALYREJS with reason 0100 "INVALID CARD NUMBER FOUND" and nothing else is updated.</td><td>1500-A-LOOKUP-XREF, lines 380–392</td><td>Must</td></tr>
+    <tr><td>FR-03</td><td>The system shall reject a transaction whose cross-referenced account does not exist.</td><td>Given a valid card whose XREF-ACCT-ID is absent from ACCTFILE, then reason 0101 "ACCOUNT RECORD NOT FOUND".</td><td>1500-B-LOOKUP-ACCT, lines 393–399</td><td>Must</td></tr>
+    <tr><td>FR-04</td><td>The system shall reject a transaction that would take the account over its credit limit, using the rule in BR-03.</td><td>Given ACCT-CREDIT-LIMIT &lt; ACCT-CURR-CYC-CREDIT − ACCT-CURR-CYC-DEBIT + amount, then reason 0102 "OVERLIMIT TRANSACTION", unless BR-04 also fails, in which case 0103 overwrites it (KD-03, TC-06).</td><td>1500-B-LOOKUP-ACCT, lines 403–413</td><td>Must</td></tr>
+    <tr><td>FR-05</td><td>The system shall reject a transaction that originated after the account expiration date.</td><td>Given ACCT-EXPIRAION-DATE &lt; first 10 characters of DALYTRAN-ORIG-TS, then reason 0103 "TRANSACTION RECEIVED AFTER ACCT EXPIRATION".</td><td>1500-B-LOOKUP-ACCT, lines 414–420</td><td>Must</td></tr>
+    <tr><td>FR-06</td><td>The system shall write each rejected transaction to a new DALYREJS generation as the 350-byte input record followed by an 80-byte trailer (4-digit reason, 76-character description).</td><td>Given a rejected record, then DALYREJS contains one 430-byte record whose bytes 1–350 equal the input, bytes 351–354 equal the reason code, and bytes 355–430 equal that reason's description (BR-01–BR-04).</td><td>2500-WRITE-REJECT-REC, lines 446–465</td><td>Must</td></tr>
+    <tr><td>FR-07</td><td>The system shall add the amount of each accepted transaction to the category balance for (account ID, type code, category code), creating the record with that amount if it does not exist.</td><td>Given no TCATBALF record for the key, then one is written with TRAN-CAT-BAL = amount. Given an existing record, then TRAN-CAT-BAL increases by amount.</td><td>2700-UPDATE-TCATBAL, 2700-A, 2700-B, lines 467–544</td><td>Must</td></tr>
+    <tr><td>FR-08</td><td>The system shall add the amount of each accepted transaction to the account current balance, and to current-cycle credit if amount ≥ 0 or current-cycle debit if amount &lt; 0.</td><td>Given amount +25.00, then ACCT-CURR-BAL and ACCT-CURR-CYC-CREDIT each increase by 25.00. Given amount −10.00, then ACCT-CURR-BAL decreases by 10.00 and ACCT-CURR-CYC-DEBIT changes by −10.00.</td><td>2800-UPDATE-ACCOUNT-REC, lines 545–560</td><td>Must</td></tr>
+    <tr><td>FR-09</td><td>The system shall write each accepted transaction to the transaction master, copying all input fields and setting the processing timestamp to the current time in the format <code>YYYY-MM-DD-HH.MM.SS.hh0000</code>.</td><td>Given an accepted record, then TRANFILE contains a record with the same TRAN-ID and fields, and TRAN-PROC-TS set to run time (input DALYTRAN-PROC-TS ignored).</td><td>2000-POST-TRANSACTION, 2900-WRITE-TRANSACTION-FILE, Z-GET-DB2-FORMAT-TIMESTAMP</td><td>Must</td></tr>
+    <tr><td>FR-10</td><td>The system shall report the counts of transactions processed and rejected, and end with RC=4 if any were rejected, otherwise RC=0.</td><td>Given at least one reject, then the step ends with RC=4 and SYSOUT shows both counts.</td><td>Lines 227–231</td><td>Must</td></tr>
+    <tr><td>FR-11</td><td>The system shall stop with abend U0999 after displaying the file status when an open, close, DALYTRAN read, TCATBALF read/write/rewrite, TRANFILE write or DALYREJS write returns an unexpected status. XREFFILE and ACCTFILE reads and the ACCTFILE rewrite handle only INVALID KEY and do not check other statuses (KD-10).</td><td>Given ACCTFILE cannot be opened, then SYSOUT shows "ERROR OPENING ACCOUNT MASTER FILE" and "FILE STATUS IS: NNNN…" and the step abends U0999.</td><td>0000–0500 open paragraphs, 9000–9500, 9910, 9999</td><td>Must</td></tr>
+  </table>
+</section>
+
+<section id="s7">
+  <h2>7. Business rules catalog</h2>
+  <table>
+    <tr><th>ID</th><th>Rule</th><th>Condition (as coded)</th><th>Outcome</th><th>Code / message</th><th>Source</th></tr>
+    <tr><td>BR-01</td><td>Card must be known</td><td>READ XREFFILE by DALYTRAN-CARD-NUM → INVALID KEY</td><td>Reject; account checks skipped</td><td>0100 INVALID CARD NUMBER FOUND</td><td>Lines 380–392</td></tr>
+    <tr><td>BR-02</td><td>Account must exist</td><td>READ ACCTFILE by XREF-ACCT-ID → INVALID KEY</td><td>Reject</td><td>0101 ACCOUNT RECORD NOT FOUND</td><td>Lines 393–399</td></tr>
+    <tr><td>BR-03</td><td>Credit limit</td><td><code>WS-TEMP-BAL = ACCT-CURR-CYC-CREDIT − ACCT-CURR-CYC-DEBIT + DALYTRAN-AMT</code>; reject if <code>ACCT-CREDIT-LIMIT &lt; WS-TEMP-BAL</code></td><td>Reject</td><td>0102 OVERLIMIT TRANSACTION</td><td>Lines 403–413</td></tr>
+    <tr><td>BR-04</td><td>Account expiry</td><td>Reject if <code>ACCT-EXPIRAION-DATE &lt; DALYTRAN-ORIG-TS(1:10)</code> (character comparison of YYYY-MM-DD)</td><td>Reject; overrides 0102 if both fail</td><td>0103 TRANSACTION RECEIVED AFTER ACCT EXPIRATION</td><td>Lines 414–420</td></tr>
+    <tr><td>BR-05</td><td>Credit/debit split</td><td>Amount ≥ 0 → cycle credit; amount &lt; 0 → cycle debit</td><td>Account totals updated</td><td>n/a</td><td>Lines 548–552</td></tr>
+    <tr><td>BR-06</td><td>Category balance key</td><td>Key = XREF-ACCT-ID + DALYTRAN-TYPE-CD + DALYTRAN-CAT-CD; status 23 on read → create</td><td>Create or add</td><td>SYSOUT "TCATBAL record not found for key : … Creating."</td><td>Lines 467–502</td></tr>
+    <tr><td>BR-07</td><td>Run outcome</td><td>WS-REJECT-COUNT &gt; 0</td><td>RC=4</td><td>n/a</td><td>Lines 229–231</td></tr>
+    <tr><td>BR-08</td><td>Processing order</td><td>Records are validated and posted one at a time in file order; each posting changes the account values used to validate the next record for that account</td><td>Result depends on input order</td><td>n/a</td><td>Main loop, 2800</td></tr>
+  </table>
+</section>
+
+<section id="s8" class="mig">
+  <h2>8. Data and record layouts</h2>
+  <p>All numeric fields in these records are <strong>zoned decimal (DISPLAY)</strong>; there are no COMP or COMP-3 fields. Signed fields carry the sign as an overpunch in the last byte (EBCDIC zone; in the ASCII sample data, <code>{</code> = +0, <code>A</code>–<code>I</code> = +1…+9, <code>}</code> = −0, <code>J</code>–<code>R</code> = −1…−9). Offsets are 0-based.</p>
+  <h3>8.1 DALYTRAN-RECORD / TRAN-RECORD (CVTRA06Y / CVTRA05Y, 350 bytes, identical layouts)</h3>
+  <table>
+    <tr><th>Field</th><th class="num">Offset</th><th class="num">Length</th><th>PIC</th><th>Target type (proposed)</th><th>Conversion note</th></tr>
+    <tr><td>TRAN-ID</td><td class="num">0</td><td class="num">16</td><td>X(16)</td><td>CHAR(16), primary key</td><td>Numeric-looking, keep as text</td></tr>
+    <tr><td>TRAN-TYPE-CD</td><td class="num">16</td><td class="num">2</td><td>X(02)</td><td>CHAR(2)</td><td>Reference to transaction type. CBTRN02C posts without checking it exists, so an enforced FK would reject records the mainframe posts (OQ-09)</td></tr>
+    <tr><td>TRAN-CAT-CD</td><td class="num">18</td><td class="num">4</td><td>9(04)</td><td>SMALLINT</td><td>Reference to category by (TRAN-TYPE-CD, TRAN-CAT-CD); the code alone is not unique. Not validated by CBTRN02C (OQ-09)</td></tr>
+    <tr><td>TRAN-SOURCE</td><td class="num">22</td><td class="num">10</td><td>X(10)</td><td>VARCHAR(10)</td><td>Trim trailing spaces</td></tr>
+    <tr><td>TRAN-DESC</td><td class="num">32</td><td class="num">100</td><td>X(100)</td><td>VARCHAR(100)</td><td>Trim; check code page</td></tr>
+    <tr><td>TRAN-AMT</td><td class="num">132</td><td class="num">11</td><td>S9(09)V99</td><td>DECIMAL(11,2)</td><td>Signed overpunch, implied 2 decimals</td></tr>
+    <tr><td>TRAN-MERCHANT-ID</td><td class="num">143</td><td class="num">9</td><td>9(09)</td><td>INTEGER</td><td></td></tr>
+    <tr><td>TRAN-MERCHANT-NAME</td><td class="num">152</td><td class="num">50</td><td>X(50)</td><td>VARCHAR(50)</td><td></td></tr>
+    <tr><td>TRAN-MERCHANT-CITY</td><td class="num">202</td><td class="num">50</td><td>X(50)</td><td>VARCHAR(50)</td><td></td></tr>
+    <tr><td>TRAN-MERCHANT-ZIP</td><td class="num">252</td><td class="num">10</td><td>X(10)</td><td>VARCHAR(10)</td><td></td></tr>
+    <tr><td>TRAN-CARD-NUM</td><td class="num">262</td><td class="num">16</td><td>X(16)</td><td>CHAR(16)</td><td>PAN: needs protection in target (NFR-03)</td></tr>
+    <tr><td>TRAN-ORIG-TS</td><td class="num">278</td><td class="num">26</td><td>X(26)</td><td>CHAR(26), plus a parsed TIMESTAMP(6) column if wanted</td><td>Sample data uses <code>YYYY-MM-DD HH:MM:SS.ffffff</code>, but only the date prefix is validated (BR-04) and all 26 characters are copied, so keep the raw text</td></tr>
+    <tr><td>TRAN-PROC-TS</td><td class="num">304</td><td class="num">26</td><td>X(26)</td><td>CHAR(26), plus a parsed TIMESTAMP(6) column if wanted</td><td>POSTTRAN writes <code>YYYY-MM-DD-HH.MM.SS.hh0000</code> (Db2 style, hundredths). Records added online by COTRN02C hold only a 10-character date, so retained history has both formats</td></tr>
+    <tr><td>FILLER</td><td class="num">330</td><td class="num">20</td><td>X(20)</td><td>drop</td><td></td></tr>
+  </table>
+  <h3>8.2 ACCOUNT-RECORD (CVACT01Y, 300 bytes)</h3>
+  <table>
+    <tr><th>Field</th><th class="num">Offset</th><th class="num">Length</th><th>PIC</th><th>Target type (proposed)</th><th>Conversion note</th></tr>
+    <tr><td>ACCT-ID</td><td class="num">0</td><td class="num">11</td><td>9(11)</td><td>BIGINT, primary key</td><td></td></tr>
+    <tr><td>ACCT-ACTIVE-STATUS</td><td class="num">11</td><td class="num">1</td><td>X(01)</td><td>CHAR(1)</td><td>Not checked by POSTTRAN (KD-05)</td></tr>
+    <tr><td>ACCT-CURR-BAL</td><td class="num">12</td><td class="num">12</td><td>S9(10)V99</td><td>DECIMAL(12,2)</td><td>Updated</td></tr>
+    <tr><td>ACCT-CREDIT-LIMIT</td><td class="num">24</td><td class="num">12</td><td>S9(10)V99</td><td>DECIMAL(12,2)</td><td></td></tr>
+    <tr><td>ACCT-CASH-CREDIT-LIMIT</td><td class="num">36</td><td class="num">12</td><td>S9(10)V99</td><td>DECIMAL(12,2)</td><td>Not used by POSTTRAN</td></tr>
+    <tr><td>ACCT-OPEN-DATE</td><td class="num">48</td><td class="num">10</td><td>X(10)</td><td>DATE</td><td>YYYY-MM-DD</td></tr>
+    <tr><td>ACCT-EXPIRAION-DATE</td><td class="num">58</td><td class="num">10</td><td>X(10)</td><td>DATE</td><td>Name misspelled in source; compared as text</td></tr>
+    <tr><td>ACCT-REISSUE-DATE</td><td class="num">68</td><td class="num">10</td><td>X(10)</td><td>DATE</td><td></td></tr>
+    <tr><td>ACCT-CURR-CYC-CREDIT</td><td class="num">78</td><td class="num">12</td><td>S9(10)V99</td><td>DECIMAL(12,2)</td><td>Updated</td></tr>
+    <tr><td>ACCT-CURR-CYC-DEBIT</td><td class="num">90</td><td class="num">12</td><td>S9(10)V99</td><td>DECIMAL(12,2)</td><td>Updated; holds negative values</td></tr>
+    <tr><td>ACCT-ADDR-ZIP</td><td class="num">102</td><td class="num">10</td><td>X(10)</td><td>VARCHAR(10)</td><td></td></tr>
+    <tr><td>ACCT-GROUP-ID</td><td class="num">112</td><td class="num">10</td><td>X(10)</td><td>VARCHAR(10)</td><td>Nullable reference to disclosure group, not a strict FK: blank in the sample data, and INTCALC falls back to the DEFAULT group when no match exists</td></tr>
+    <tr><td>FILLER</td><td class="num">122</td><td class="num">178</td><td>X(178)</td><td>drop</td><td></td></tr>
+  </table>
+  <h3>8.3 CARD-XREF-RECORD (CVACT03Y, 50 bytes)</h3>
+  <table>
+    <tr><th>Field</th><th class="num">Offset</th><th class="num">Length</th><th>PIC</th><th>Target type (proposed)</th><th>Conversion note</th></tr>
+    <tr><td>XREF-CARD-NUM</td><td class="num">0</td><td class="num">16</td><td>X(16)</td><td>CHAR(16), primary key</td><td>PAN</td></tr>
+    <tr><td>XREF-CUST-ID</td><td class="num">16</td><td class="num">9</td><td>9(09)</td><td>INTEGER</td><td></td></tr>
+    <tr><td>XREF-ACCT-ID</td><td class="num">25</td><td class="num">11</td><td>9(11)</td><td>BIGINT</td><td>Alternate index CXACAIX on this field</td></tr>
+    <tr><td>FILLER</td><td class="num">36</td><td class="num">14</td><td>X(14)</td><td>drop</td><td></td></tr>
+  </table>
+  <h3>8.4 TRAN-CAT-BAL-RECORD (CVTRA01Y, 50 bytes)</h3>
+  <table>
+    <tr><th>Field</th><th class="num">Offset</th><th class="num">Length</th><th>PIC</th><th>Target type (proposed)</th><th>Conversion note</th></tr>
+    <tr><td>TRANCAT-ACCT-ID</td><td class="num">0</td><td class="num">11</td><td>9(11)</td><td>BIGINT</td><td rowspan="3">Composite primary key</td></tr>
+    <tr><td>TRANCAT-TYPE-CD</td><td class="num">11</td><td class="num">2</td><td>X(02)</td><td>CHAR(2)</td></tr>
+    <tr><td>TRANCAT-CD</td><td class="num">13</td><td class="num">4</td><td>9(04)</td><td>SMALLINT</td></tr>
+    <tr><td>TRAN-CAT-BAL</td><td class="num">17</td><td class="num">11</td><td>S9(09)V99</td><td>DECIMAL(11,2)</td><td>One integer digit smaller than account balances</td></tr>
+    <tr><td>FILLER</td><td class="num">28</td><td class="num">22</td><td>X(22)</td><td>drop</td><td></td></tr>
+  </table>
+  <h3>8.5 REJECT-RECORD (inline in CBTRN02C, 430 bytes)</h3>
+  <table>
+    <tr><th>Field</th><th class="num">Offset</th><th class="num">Length</th><th>PIC</th><th>Target type (proposed)</th><th>Conversion note</th></tr>
+    <tr><td>REJECT-TRAN-DATA</td><td class="num">0</td><td class="num">350</td><td>X(350)</td><td>Raw CHAR(350) / BYTEA, plus parsed DALYTRAN columns if wanted</td><td>Keep all 350 bytes, including FILLER, so the reject is an exact copy of the input (FR-06)</td></tr>
+    <tr><td>WS-VALIDATION-FAIL-REASON</td><td class="num">350</td><td class="num">4</td><td>9(04)</td><td>SMALLINT</td><td>0100–0103</td></tr>
+    <tr><td>WS-VALIDATION-FAIL-REASON-DESC</td><td class="num">354</td><td class="num">76</td><td>X(76)</td><td>VARCHAR(76)</td><td></td></tr>
+  </table>
+</section>
+
+<section id="s9" class="mig">
+  <h2>9. Error handling, restart and recovery</h2>
+  <h3>9.1 Return codes and abends</h3>
+  <table>
+    <tr><th>Code</th><th>Meaning</th><th>Operator action</th></tr>
+    <tr><td>RC=0</td><td>No records rejected</td><td>None. RC=0 does not prove every account was updated: a failed account rewrite is not counted or reported (KD-01)</td></tr>
+    <tr><td>RC=4</td><td>One or more records rejected; all others posted, subject to KD-01</td><td>Review DALYREJS(0), the generation this run just created. Process for correcting and resubmitting rejects: TBD (OQ-05)</td></tr>
+    <tr><td>U0999</td><td>Unexpected file status on the operations listed in FR-11; SYSOUT shows the operation and "FILE STATUS IS: NNNN…"</td><td>See 9.3</td></tr>
+  </table>
+  <h3>9.2 File status handling</h3>
+  <table>
+    <tr><th>File</th><th>Status</th><th>Handling</th></tr>
+    <tr><td>DALYTRAN</td><td>00 / 10</td><td>Continue / end of file</td></tr>
+    <tr><td>XREFFILE, ACCTFILE read</td><td>INVALID KEY (23)</td><td>Reject 0100 / 0101</td></tr>
+    <tr><td>TCATBALF read</td><td>23</td><td>Create record</td></tr>
+    <tr><td>ACCTFILE rewrite</td><td>INVALID KEY</td><td>Sets reason 0109 but the transaction is still posted and no reject is written (KD-01)</td></tr>
+    <tr><td>Operations listed in FR-11</td><td>Any other non-00</td><td>Display status, abend U0999</td></tr>
+    <tr><td>XREFFILE, ACCTFILE read; ACCTFILE rewrite</td><td>Non-00 other than INVALID KEY</td><td>Not checked by the program; outcome depends on the runtime (KD-10)</td></tr>
+  </table>
+  <h3>9.3 Restart and recovery</h3>
+  <p>CBTRN02C has no checkpoint or commit logic. For each record it updates TCATBALF, then ACCTFILE, then writes TRANFILE. An abend part-way through leaves earlier records fully posted and can leave the failing record partly posted. DALYREJS(+1) is deleted on abend (<code>DISP=(NEW,CATLG,DELETE)</code>).</p>
+  <p class="note">The repository has no recovery procedure. The minimum implied by the code (inference, to be confirmed by operations): restore ACCTDATA and TCATBALF to their pre-run state, delete and redefine an empty TRANSACT, then rerun POSTTRAN from the start and rebuild the TRANSACT alternate index with TRANIDX before OPENFIL (the redefine drops it; <code>scripts/run_posting.sh</code> runs TRANIDX after POSTTRAN). No job in the chain backs up ACCTDATA or TCATBALF before POSTTRAN (OQ-07).</p>
+</section>
+
+<section id="s10" class="mig">
+  <h2>10. Scheduling, SLAs and volumes</h2>
+  <table class="kv">
+    <tr><th>Scheduler and definition</th><td>CA-7, <code>app/scheduler/CardDemo.ca7</code> (JCLLIB <code>&amp;CARDDEMOPRODJCL</code>)</td></tr>
+    <tr><th>Predecessors</th><td>CBPAUP0J (trigger); CLOSEFIL before it. One-time setup: the DALYREJS GDG base must exist (<code>app/jcl/DALYREJS.jcl</code>), because the reject file is opened before any input is read. Data predecessor: DALYTRAN must exist; TRANSACT must be empty (TRANBKP).</td></tr>
+    <tr><th>Successors</th><td>WAITSTEP → OPENFIL</td></tr>
+    <tr><th>Batch window</th><td>TBD. CICS files TRANSACT, CCXREF, ACCTDAT, CXACAIX and USRSEC are closed from CLOSEFIL to OPENFIL.</td></tr>
+    <tr><th>SLA</th><td>TBD</td></tr>
+    <tr><th>Volume</th><td>Sample data: 300 transactions, 50 accounts, 50 cards. Production: TBD.</td></tr>
+    <tr><th>I/O per record</th><td>1 sequential read; 2 keyed reads; posted: 1 keyed read + 1 write/rewrite on TCATBALF, 1 rewrite on ACCTFILE, 1 write on TRANFILE; rejected: 1 sequential write</td></tr>
+  </table>
+</section>
+
+<section id="s11" class="mig">
+  <h2>11. Non-functional requirements</h2>
+  <table>
+    <tr><th>ID</th><th>Category</th><th>Requirement</th><th>Current-state evidence</th></tr>
+    <tr><td>NFR-01</td><td>Correctness</td><td>Amounts shall be processed in fixed-point decimal with 2 decimal places; no floating point.</td><td>All amounts are zoned decimal with V99</td></tr>
+    <tr><td>NFR-02</td><td>Atomicity</td><td>Posting one transaction (category balance, account, transaction master) should be all-or-nothing in the target.</td><td>Not atomic today (9.3, KD-07)</td></tr>
+    <tr><td>NFR-03</td><td>Security</td><td>Card numbers (PAN) in DALYTRAN, TRANSACT, DALYREJS and CARDXREF shall be protected in the target (encryption at rest, masked in logs).</td><td>Stored in clear in all four datasets; dataset security (RACF) not in repository</td></tr>
+    <tr><td>NFR-04</td><td>Audit / retention</td><td>Rejects shall be retained for at least as long as today.</td><td>DALYREJS GDG LIMIT(5), SCRATCH: 5 runs</td></tr>
+    <tr><td>NFR-05</td><td>Observability</td><td>The job shall report processed and rejected counts and expose them to monitoring.</td><td>SYSOUT DISPLAY only</td></tr>
+    <tr><td>NFR-06</td><td>Concurrency</td><td>Online updates to accounts and transactions shall not conflict with posting.</td><td>Enforced by closing CICS files (CLOSEFIL/OPENFIL)</td></tr>
+    <tr><td>NFR-07</td><td>Performance</td><td>Complete within the batch window at peak volume.</td><td>TBD</td></tr>
+  </table>
+</section>
+
+<section id="s12" class="mig">
+  <h2>12. Target-state mapping</h2>
+  <p class="note">Every row below is a <strong>proposal</strong> for discussion; none is decided.</p>
+  <table>
+    <tr><th>Mainframe component</th><th>Target component (proposed)</th><th>Pattern</th><th>Status</th></tr>
+    <tr><td>POSTTRAN JCL, STEP15</td><td>Batch job definition (e.g. Spring Batch job with one chunk-oriented step)</td><td>Refactor</td><td>Proposed</td></tr>
+    <tr><td>CBTRN02C</td><td>Posting service: reader (DALYTRAN) → validator (BR-01–04) → writer (one DB transaction per record). Chunked writes only if validation sees earlier accepted records in the same chunk, since BR-03 depends on prior postings to the account (BR-08, TC-09)</td><td>Refactor</td><td>Proposed</td></tr>
+    <tr><td>DALYTRAN.PS</td><td>Inbound file in object storage, or staging table</td><td>Replace</td><td>Proposed</td></tr>
+    <tr><td>ACCTDATA, CARDXREF, TCATBALF, TRANSACT KSDS</td><td>Relational tables <code>account</code>, <code>card_xref</code>, <code>tran_cat_balance</code>, <code>transaction</code></td><td>Refactor</td><td>Proposed</td></tr>
+    <tr><td>DALYREJS GDG</td><td><code>transaction_reject</code> table keyed by run ID plus reject sequence within the run (retention per NFR-04)</td><td>Replace</td><td>Proposed</td></tr>
+    <tr><td>CA-7 triggers</td><td>Target scheduler / workflow engine</td><td>Replace</td><td>Proposed</td></tr>
+    <tr><td>CLOSEFIL / OPENFIL, WAITSTEP</td><td>Retire; database locking and transactions replace closing files</td><td>Retire</td><td>Proposed</td></tr>
+    <tr><td>RC=4 / U0999</td><td>Job status "completed with warnings" / "failed" plus alert</td><td>Refactor</td><td>Proposed</td></tr>
+    <tr><td>TRANBKP delete/define of TRANSACT</td><td>Decide whether the target keeps a per-day transaction table or appends (OQ-06)</td><td>TBD</td><td>Open</td></tr>
+  </table>
+</section>
+
+<section id="s13" class="mig">
+  <h2>13. Parity test plan and reconciliation</h2>
+  <h3>13.1 Test data</h3>
+  <p>Repository sample data in <code>app/data/ASCII</code> (EBCDIC versions in <code>app/data/EBCDIC</code>): <code>dailytran.txt</code> (300), <code>acctdata.txt</code> (50), <code>cardxref.txt</code> (50), <code>tcatbal.txt</code> (50). <code>dailytran.txt</code> becomes the DALYTRAN input; the other three are loaded into the ACCTDATA, CARDXREF and TCATBALF indexed files; TRANSACT starts empty. The data is synthetic. Use the same fixture set on both sides: the ASCII and EBCDIC account files differ on account 49 (ACCT-ADDR-ZIP <code>A000000000</code> vs <code>ZEROAPR</code>), which would show up as a false difference in TC-01.</p>
+  <h3>13.2 Baseline control totals</h3>
+  <p class="evidence">Measured on 2026-12-15 by compiling the unmodified <code>CBTRN02C.cbl</code> with GnuCOBOL 3.1.2 (<code>-std=ibm -fsign=EBCDIC</code>, Berkeley DB indexed files) and running it on the ASCII sample data. This was <strong>not</strong> a z/OS run; repeat the baseline on the mainframe before using these numbers as acceptance values. To replay it, pad each ASCII sample row to the program's record length (e.g. <code>cardxref.txt</code> rows are 36 bytes; XREFFILE records are 50) and load CARDXREF, ACCTDATA and TCATBALF into indexed files keyed as in section 4.1 before running.</p>
+  <table>
+    <tr><th>Check</th><th class="num">Baseline value</th><th>Tolerance</th></tr>
+    <tr><td>Records read (TRANSACTIONS PROCESSED)</td><td class="num">300</td><td>Exact</td></tr>
+    <tr><td>Records rejected</td><td class="num">38 (all reason 0102)</td><td>Exact, by reason</td></tr>
+    <tr><td>Records posted (TRANSACT count)</td><td class="num">262</td><td>Exact</td></tr>
+    <tr><td>Step return code</td><td class="num">4</td><td>Exact</td></tr>
+    <tr><td>Sum of DALYTRAN amounts</td><td class="num">104,801.54</td><td>Exact</td></tr>
+    <tr><td>Sum of posted amounts (TRANSACT)</td><td class="num">77,954.70</td><td>Exact</td></tr>
+    <tr><td>Sum of rejected amounts (DALYREJS)</td><td class="num">26,846.84</td><td>Exact; posted + rejected = input</td></tr>
+    <tr><td>Change in total ACCT-CURR-BAL</td><td class="num">+77,954.70</td><td>Exact; equals posted sum</td></tr>
+    <tr><td>Change in total ACCT-CURR-CYC-CREDIT</td><td class="num">+102,353.99</td><td>Exact; equals sum of posted amounts ≥ 0</td></tr>
+    <tr><td>Change in total ACCT-CURR-CYC-DEBIT</td><td class="num">−24,399.29</td><td>Exact; equals sum of posted amounts &lt; 0</td></tr>
+    <tr><td>TCATBALF record count</td><td class="num">50 → 100</td><td>Exact (50 keys created)</td></tr>
+    <tr><td>Change in total TRAN-CAT-BAL</td><td class="num">+77,954.70</td><td>Exact; equals posted sum</td></tr>
+  </table>
+  <h3>13.3 Test cases</h3>
+  <table>
+    <tr><th>ID</th><th>Scenario</th><th>Covers</th><th>Expected result</th></tr>
+    <tr><td>TC-01</td><td>Full sample run</td><td>FR-01, FR-06–FR-10</td><td>All control totals in 13.2 match, and a record-level compare of ACCTDATA, TCATBALF (by full key) and TRANSACT (by TRAN-ID, all fields) shows no differences. TRAN-PROC-TS is run time, so check it matches <code>YYYY-MM-DD-HH.MM.SS.hh0000</code> and falls inside the run window rather than comparing values. Reject records compared in full, including the 76-byte description</td></tr>
+    <tr><td>TC-02</td><td>Card number not in XREF</td><td>FR-02, BR-01</td><td>Reject 0100; account, category balance and TRANSACT unchanged</td></tr>
+    <tr><td>TC-03</td><td>XREF points to missing account</td><td>FR-03, BR-02</td><td>Reject 0101</td></tr>
+    <tr><td>TC-04</td><td>Amount takes WS-TEMP-BAL one cent over the limit / exactly at the limit</td><td>FR-04, BR-03</td><td>Over: reject 0102. At limit: posted</td></tr>
+    <tr><td>TC-04a</td><td>Computed balance of 1,000,000,000.00 or more, e.g. limit 500.00 and balance 1,000,000,100.00</td><td>BR-03, KD-06</td><td>Legacy drops the high-order digit, checks 100.00 and posts. Target with full precision rejects 0102. Record as an expected difference if KD-06 is fixed</td></tr>
+    <tr><td>TC-05</td><td>Origination date one day after / equal to expiry</td><td>FR-05, BR-04</td><td>After: reject 0103. Equal: posted</td></tr>
+    <tr><td>TC-06</td><td>Over limit and expired</td><td>BR-04, KD-03</td><td>Single reject with 0103</td></tr>
+    <tr><td>TC-07</td><td>Negative amount (return)</td><td>FR-08, BR-05</td><td>CURR-BAL decreases; CYC-DEBIT changes by the amount</td></tr>
+    <tr><td>TC-08</td><td>New vs existing category key</td><td>FR-07, BR-06</td><td>Record created / balance added</td></tr>
+    <tr><td>TC-09</td><td>Two transactions on one account where only the second exceeds the limit</td><td>BR-08</td><td>First posted, second rejected 0102</td></tr>
+    <tr><td>TC-10</td><td>Empty DALYTRAN</td><td>FR-01, FR-10</td><td>0 processed, 0 rejected, RC=0, empty DALYREJS generation</td></tr>
+    <tr><td>TC-11</td><td>Duplicate TRAN-ID in DALYTRAN, where both records pass validation</td><td>FR-11, KD-09</td><td>Current: U0999 after the category balance and account are already updated. Target behavior: decide (OQ-08)</td></tr>
+    <tr><td>TC-12</td><td>ACCTFILE cluster defined but not loaded, so the OPEN fails</td><td>FR-11</td><td>Abend U0999 with the open error message. Deleting the dataset does not test this: the DISP=SHR DD fails allocation and the program never runs</td></tr>
+  </table>
+</section>
+
+<section id="s14" class="mig">
+  <h2>14. Cutover and rollback</h2>
+  <table>
+    <tr><th>Topic</th><th>Plan</th></tr>
+    <tr><td>Data migration</td><td>Convert ACCTDATA, CARDXREF, TCATBALF (and TRANSACT history if kept) from EBCDIC zoned decimal using the layouts in section 8, keeping TRAN-ORIG-TS and TRAN-PROC-TS as raw text because online-entered history holds date-only values; reconcile record counts and balance totals per file.</td></tr>
+    <tr><td>Parallel run</td><td>TBD number of daily cycles. Feed the same DALYTRAN to both systems and compare every control total in 13.2, the full reject set, and every ACCTDATA, TCATBALF and TRANSACT record field by field, except TRAN-PROC-TS, which is checked against each system&#39;s own run window as in TC-01. Totals alone can match when amounts post to the wrong account or category, which INTCALC and TRANREPT would then use.</td></tr>
+    <tr><td>Go / no-go criteria</td><td>Zero unexplained differences in control totals for all parallel cycles; KD decisions signed off.</td></tr>
+    <tr><td>Rollback</td><td>TBD. Requires a pre-cutover snapshot of account and category balances, since POSTTRAN updates them in place.</td></tr>
+  </table>
+</section>
+
+<section id="s15" class="mig">
+  <h2>15. Known defects, risks and open questions</h2>
+  <h3>15.1 Known defects and anomalies in the current code</h3>
+  <p class="evidence">From reading <code>app/cbl/CBTRN02C.cbl</code>. KD-09 is inferred from the code and was not run.</p>
+  <table>
+    <tr><th>ID</th><th>Observation</th><th>Source</th><th>Migration decision</th></tr>
+    <tr><td>KD-01</td><td>If the account REWRITE fails with INVALID KEY, reason 0109 is set but nothing reads it: the transaction is still written to TRANSACT, counted as posted, and no reject is written.</td><td>Lines 554–559</td><td>Ask business</td></tr>
+    <tr><td>KD-02</td><td>On a DALYREJS close error, the message shows XREFFILE-STATUS instead of DALYREJS-STATUS.</td><td>Line 649</td><td>Fix</td></tr>
+    <tr><td>KD-03</td><td>Credit-limit and expiry checks both run; if both fail only 0103 is recorded.</td><td>Lines 403–420</td><td>Ask business</td></tr>
+    <tr><td>KD-04</td><td>The limit check uses CYC-CREDIT − CYC-DEBIT + amount, not ACCT-CURR-BAL. CYC-DEBIT holds negative sums, so subtracting it adds the absolute value of returns/credits to the balance tested.</td><td>Lines 403–406, 548–552</td><td>Ask business</td></tr>
+    <tr><td>KD-05</td><td>No check of account active status, card status or card expiry (the card file is not read).</td><td>1500-VALIDATE-TRAN; comment "ADD MORE VALIDATIONS HERE" line 377</td><td>Ask business</td></tr>
+    <tr><td>KD-06</td><td>WS-TEMP-BAL is S9(09)V99 while account amounts are S9(10)V99; COMPUTE has no ON SIZE ERROR, so a balance of 1,000,000,000.00 or more would lose its high-order digit in the check.</td><td>Lines 403–405; WS-TEMP-BAL</td><td>Fix (use full precision)</td></tr>
+    <tr><td>KD-07</td><td>No unit of work: category balance and account are updated before the TRANSACT write; an abend between them leaves a partial posting.</td><td>2000-POST-TRANSACTION</td><td>Fix (NFR-02)</td></tr>
+    <tr><td>KD-08</td><td>Input DALYTRAN-PROC-TS is discarded and replaced with run time.</td><td>Lines 424–438</td><td>Replicate</td></tr>
+    <tr><td>KD-09</td><td>A duplicate TRAN-ID on a second record that passes validation gives status 22 on the TRANSACT write and abends U0999 after the category balance and account were already updated for that record.</td><td>2900-WRITE-TRANSACTION-FILE</td><td>Ask business (OQ-08)</td></tr>
+    <tr><td>KD-10</td><td>The XREFFILE and ACCTFILE reads and the ACCTFILE rewrite have INVALID KEY clauses but no file-status check, so other I/O errors on them do not reach 9999-ABEND-PROGRAM.</td><td>Lines 380–422, 554–559</td><td>Fix (abend on any unexpected status)</td></tr>
+  </table>
+  <h3>15.2 Open questions</h3>
+  <table>
+    <tr><th>ID</th><th>Question</th><th>Owner</th><th>Answer</th></tr>
+    <tr><td>OQ-01</td><td>Which system or job produces DALYTRAN.PS, at what time, and with what record count or trailer controls?</td><td>TBD</td><td></td></tr>
+    <tr><td>OQ-02</td><td>POSTTRAN is in the CA-7 definitions but not in Control-M. Which scheduler is authoritative?</td><td>TBD</td><td></td></tr>
+    <tr><td>OQ-03</td><td>Production volumes, batch window and SLA?</td><td>TBD</td><td></td></tr>
+    <tr><td>OQ-04</td><td>Is the credit-limit formula in BR-03 / KD-04 the intended rule?</td><td>Business SME</td><td></td></tr>
+    <tr><td>OQ-05</td><td>Who reviews DALYREJS, and how are corrected rejects resubmitted? No program in the repository reads it.</td><td>TBD</td><td></td></tr>
+    <tr><td>OQ-06</td><td>Is TRANBKP (backup, delete, redefine TRANSACT) required before every POSTTRAN run, since POSTTRAN opens TRANSACT for OUTPUT? Should the target keep the full history instead?</td><td>Application SME</td><td></td></tr>
+    <tr><td>OQ-07</td><td>What is the operational recovery procedure after a U0999, and where are the ACCTDATA and TCATBALF backups taken?</td><td>Operations</td><td></td></tr>
+    <tr><td>OQ-08</td><td>How should the target handle a duplicate TRAN-ID: reject it, skip it, or fail the run?</td><td>Business SME</td><td></td></tr>
+    <tr><td>OQ-09</td><td>Should the target enforce transaction type and category references? INTCALC also abends when a posted category balance has no DISCGRP row for its group, type and category and no DEFAULT row for that type and category. The mainframe posts codes that have no lookup row; enforcing them would add new rejects. Not enforcing them keeps a downstream failure: the transaction report (CBTRN03C) abends when a posted record has no type or category row. Add a parity case for that report run, with TRANREPT&#39;s PARM-START-DATE/PARM-END-DATE (default 2022-01-01 to 2022-07-06) and the DATEPARM dataset range that CBTRN03C checks both set to include the POSTTRAN run date, because POSTTRAN stamps TRAN-PROC-TS with the run date and the report filters on it.</td><td>Business SME, target architect</td><td></td></tr>
+  </table>
+</section>
+
+<section id="s16" class="mig">
+  <h2>16. Traceability matrix</h2>
+  <table>
+    <tr><th>FR</th><th>Business rules</th><th>Source (CBTRN02C)</th><th>Test cases</th><th>Target component (proposed)</th></tr>
+    <tr><td>FR-01</td><td>BR-08</td><td>Main loop, 1000</td><td>TC-01, TC-10</td><td>Reader</td></tr>
+    <tr><td>FR-02</td><td>BR-01</td><td>1500-A</td><td>TC-02</td><td>Validator</td></tr>
+    <tr><td>FR-03</td><td>BR-02</td><td>1500-B</td><td>TC-03</td><td>Validator</td></tr>
+    <tr><td>FR-04</td><td>BR-03</td><td>1500-B</td><td>TC-04, TC-06, TC-09</td><td>Validator</td></tr>
+    <tr><td>FR-05</td><td>BR-04</td><td>1500-B</td><td>TC-05, TC-06</td><td>Validator</td></tr>
+    <tr><td>FR-06</td><td>BR-01–BR-04</td><td>2500</td><td>TC-01–TC-06</td><td>Reject writer</td></tr>
+    <tr><td>FR-07</td><td>BR-06</td><td>2700, 2700-A, 2700-B</td><td>TC-01, TC-08</td><td>Writer</td></tr>
+    <tr><td>FR-08</td><td>BR-05</td><td>2800</td><td>TC-01, TC-07</td><td>Writer</td></tr>
+    <tr><td>FR-09</td><td>n/a</td><td>2000, 2900, Z-GET-DB2-FORMAT-TIMESTAMP</td><td>TC-01</td><td>Writer</td></tr>
+    <tr><td>FR-10</td><td>BR-07</td><td>Main, lines 227–231</td><td>TC-01, TC-10</td><td>Job listener</td></tr>
+    <tr><td>FR-11</td><td>n/a</td><td>9910, 9999, open/close paragraphs</td><td>TC-11, TC-12</td><td>Error handling</td></tr>
+  </table>
+</section>
+
+<section id="s17" class="mig">
+  <h2>17. Glossary</h2>
+  <table>
+    <tr><th>Term</th><th>Meaning</th></tr>
+    <tr><td>CA-7</td><td>Broadcom workload automation scheduler; triggers jobs on completion of others</td></tr>
+    <tr><td>CEMT</td><td>CICS master terminal transaction; used here to close and open CICS files</td></tr>
+    <tr><td>GDG</td><td>Generation data group; <code>(+1)</code> creates a new generation, <code>(0)</code> is the latest</td></tr>
+    <tr><td>KSDS</td><td>VSAM key-sequenced data set (indexed file)</td></tr>
+    <tr><td>Overpunch</td><td>Sign stored in the zone of the last digit of a zoned decimal field</td></tr>
+    <tr><td>PAN</td><td>Primary account number (card number)</td></tr>
+    <tr><td>RC / U0999</td><td>Step return code / user abend code 999</td></tr>
+    <tr><td>TCATBAL</td><td>Transaction category balance: running balance per account, transaction type and category</td></tr>
+  </table>
+</section>
+
+<section id="s18" class="mig">
+  <h2>18. Sign-off</h2>
+  <table class="signoff">
+    <tr><th>Role</th><th>Name</th><th>Date</th><th>Decision</th></tr>
+    <tr><td>Business owner</td><td></td><td></td><td></td></tr>
+    <tr><td>Application SME</td><td></td><td></td><td></td></tr>
+    <tr><td>Target architect</td><td></td><td></td><td></td></tr>
+    <tr><td>QA lead</td><td></td><td></td><td></td></tr>
+  </table>
+</section>
+
+<footer>Generated from <code>docs/frd-template.html</code>. Source baseline commit <code>0fadce64</code>.</footer>
+</main>
+</div>
+<script>
+(function(){
+  var b=document.body;
+  document.querySelectorAll('input[name="stream"]').forEach(function(r){
+    r.checked=(r.value===b.dataset.stream);
+    r.addEventListener('change',function(){b.dataset.stream=r.value;});
+  });
+  var g=document.getElementById('toggle-guide');
+  if(g){g.addEventListener('change',function(){b.classList.toggle('hide-guide',!g.checked);});}
+})();
+</script>
+</body>
+</html>

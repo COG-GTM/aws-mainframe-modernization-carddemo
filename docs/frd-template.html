@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>[STREAM NAME] - Functional Requirements Document</title>
+<style>
+:root{--ink:#1d2433;--muted:#5b6476;--line:#d7dce5;--bg:#f6f7fa;--card:#fff;--accent:#1f5fae;--accent-soft:#e8f0fb;--warn:#a15c00;--warn-soft:#fff4e0;--ok:#1e7a46;--bad:#b42318;--mig:#6b3fa0;--mig-soft:#f3edfa}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;font:15px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:var(--ink);background:var(--bg)}
+code,pre,.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.88em}
+code{background:#eef1f6;padding:1px 4px;border-radius:3px}
+.layout{display:grid;grid-template-columns:260px 1fr;min-height:100vh}
+nav.toc{position:sticky;top:0;height:100vh;overflow:auto;background:#fff;border-right:1px solid var(--line);padding:20px 16px;font-size:13.5px}
+nav.toc h2{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:16px 0 6px}
+nav.toc a{display:block;color:var(--ink);text-decoration:none;padding:3px 6px;border-radius:4px}
+nav.toc a:hover{background:var(--accent-soft)}
+nav.toc .mig a{color:var(--mig)}
+main{padding:28px 40px 80px;max-width:1180px}
+header.doc{background:#fff;border:1px solid var(--line);border-left:6px solid var(--accent);border-radius:8px;padding:20px 24px;margin-bottom:24px}
+header.doc h1{margin:0 0 4px;font-size:26px}
+header.doc .sub{color:var(--muted)}
+.badges{margin-top:10px;display:flex;gap:8px;flex-wrap:wrap}
+.badge{font-size:12px;padding:2px 8px;border-radius:12px;background:var(--accent-soft);color:var(--accent);border:1px solid #c9dbf3}
+.badge.mig{background:var(--mig-soft);color:var(--mig);border-color:#dccbef}
+.badge.warn{background:var(--warn-soft);color:var(--warn);border-color:#f3d9a8}
+.toolbar{display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin-top:14px;font-size:13.5px}
+.toolbar label{cursor:pointer}
+section{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:20px 24px;margin-bottom:20px}
+section.mig{border-top:4px solid var(--mig)}
+section h2{margin:0 0 12px;font-size:20px}
+section h3{margin:20px 0 8px;font-size:16px}
+section.mig h2::after{content:"Migration";font-size:11px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--mig);background:var(--mig-soft);border:1px solid #dccbef;border-radius:10px;padding:1px 8px;margin-left:10px;vertical-align:middle}
+table{width:100%;border-collapse:collapse;margin:8px 0 4px;font-size:13.5px}
+th,td{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
+th{background:#f0f3f8;font-weight:600}
+table.kv th{width:220px}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.none{color:var(--muted);font-style:italic}
+.guide{background:var(--accent-soft);border-left:3px solid var(--accent);padding:8px 12px;margin:8px 0 12px;font-size:13.5px;color:#23426b;border-radius:0 4px 4px 0}
+.guide::before{content:"Guidance: ";font-weight:600}
+body.hide-guide .guide{display:none}
+.ph{background:#fff7d6;border:1px dashed #d8b84a;border-radius:3px;padding:0 4px;color:#7a5d00}
+.note{background:var(--warn-soft);border-left:3px solid var(--warn);padding:8px 12px;margin:8px 0;font-size:13.5px;border-radius:0 4px 4px 0}
+.evidence{font-size:12.5px;color:var(--muted)}
+.diagram{overflow-x:auto;border:1px solid var(--line);border-radius:6px;background:#fbfcfe;padding:8px;margin:8px 0}
+.diagram svg{display:block;margin:0 auto;max-width:100%;height:auto}
+.legend{font-size:12.5px;color:var(--muted);margin-top:4px}
+.tag{display:inline-block;font-size:11.5px;padding:0 6px;border-radius:3px;border:1px solid var(--line);background:#f6f7fa;white-space:nowrap}
+.tag.r{color:#1f5fae;border-color:#c9dbf3;background:#eef4fc}
+.tag.w{color:#1e7a46;border-color:#bfe3cd;background:#edf8f1}
+.tag.u{color:#a15c00;border-color:#f3d9a8;background:#fff6e6}
+.tag.x{color:#b42318;border-color:#f4c7c3;background:#fdf0ef}
+body[data-stream="batch"] .online-only{display:none}
+body[data-stream="online"] .batch-only{display:none}
+.signoff td{height:34px}
+footer{color:var(--muted);font-size:12.5px;margin-top:24px}
+@media print{nav.toc,.toolbar{display:none}.layout{display:block}main{padding:0;max-width:none}section{break-inside:avoid-page}body{background:#fff}}
+@media (max-width:900px){.layout{display:block}nav.toc{position:static;height:auto}main{padding:16px}}
+</style>
+</head>
+<body data-stream="batch">
+<div class="layout">
+<nav class="toc">
+  <strong>FRD: <span class="ph">[STREAM NAME]</span></strong>
+  <h2>Core</h2>
+  <a href="#s0">0. Document control</a>
+  <a href="#s1">1. Stream identity</a>
+  <a href="#s2">2. Purpose and scope</a>
+  <a href="#s3">3. Flow diagram</a>
+  <a href="#s4">4. Dependencies</a>
+  <a href="#s5" class="online-only">5. Screens and interaction</a>
+  <a href="#s6">6. Functional requirements</a>
+  <a href="#s7">7. Business rules catalog</a>
+  <h2>Migration</h2>
+  <div class="mig">
+  <a href="#s8">8. Data and record layouts</a>
+  <a href="#s9">9. Error handling, restart, recovery</a>
+  <a href="#s10">10. Scheduling, SLAs, volumes</a>
+  <a href="#s11">11. Non-functional requirements</a>
+  <a href="#s12">12. Target-state mapping</a>
+  <a href="#s13">13. Parity test plan</a>
+  <a href="#s14">14. Cutover and rollback</a>
+  <a href="#s15">15. Known defects, risks, open questions</a>
+  <a href="#s16">16. Traceability matrix</a>
+  <a href="#s17">17. Glossary</a>
+  <a href="#s18">18. Sign-off</a>
+  </div>
+</nav>
+<main>
+
+<header class="doc">
+  <h1><span class="ph">[STREAM NAME]</span>: Functional Requirements Document</h1>
+  <div class="sub"><span class="ph">[Application]</span> · <span class="ph">[Batch job stream | Online CICS transaction stream]</span></div>
+  <div class="badges">
+    <span class="badge">Status: <span class="ph">[Draft | In review | Approved]</span></span>
+    <span class="badge">Version <span class="ph">[0.1]</span></span>
+    <span class="badge mig">Migration wave: <span class="ph">[n]</span></span>
+  </div>
+  <div class="toolbar">
+    <span>Stream type:</span>
+    <label><input type="radio" name="stream" value="batch"> Batch (JCL)</label>
+    <label><input type="radio" name="stream" value="online"> Online (CICS)</label>
+    <label><input type="checkbox" id="toggle-guide" checked> Show guidance</label>
+  </div>
+  <p class="guide">Copy this file to <code>docs/&lt;STREAM&gt;-frd.html</code>. Delete every guidance box before sending the page for review; unticking <strong>Show guidance</strong> only hides them on your own screen. Set <code>data-stream</code> on <code>&lt;body&gt;</code> to <code>batch</code> or <code>online</code> to keep only the sections for that stream type. Replace every yellow placeholder. Delete the guidance boxes (or untick "Show guidance") before review. For a dependency type the stream does not use, keep the table and write "None", so reviewers can see it was checked. See <code>docs/POSTTRAN-frd.html</code> for a filled-in example.</p>
+</header>
+
+<section id="s0">
+  <h2>0. Document control</h2>
+  <table class="kv">
+    <tr><th>Document ID</th><td><span class="ph">[FRD-APP-STREAM]</span></td></tr>
+    <tr><th>Author</th><td><span class="ph">[name]</span></td></tr>
+    <tr><th>Reviewers</th><td><span class="ph">[business SME, application SME, target architect, QA lead]</span></td></tr>
+    <tr><th>Source baseline</th><td><span class="ph">[repository, branch, commit SHA the analysis was done against]</span></td></tr>
+    <tr><th>Last updated</th><td><span class="ph">[YYYY-MM-DD]</span></td></tr>
+  </table>
+  <h3>Revision history</h3>
+  <table>
+    <tr><th>Version</th><th>Date</th><th>Author</th><th>Change</th></tr>
+    <tr><td><span class="ph">[0.1]</span></td><td><span class="ph">[date]</span></td><td><span class="ph">[name]</span></td><td><span class="ph">[Initial draft]</span></td></tr>
+  </table>
+</section>
+
+<section id="s1">
+  <h2>1. Stream identity</h2>
+  <table class="kv">
+    <tr><th>Stream name</th><td><span class="ph">[Business name, e.g. Daily transaction posting cycle]</span></td></tr>
+    <tr><th>Stream type</th><td><span class="ph">[Batch | Online CICS]</span></td></tr>
+    <tr class="batch-only"><th>Job(s)</th><td><span class="ph">[JCL member(s) and step names]</span></td></tr>
+    <tr class="online-only"><th>Transaction ID(s)</th><td><span class="ph">[4-character CICS TRANIDs]</span></td></tr>
+    <tr class="online-only"><th>CICS region</th><td><span class="ph">[region / APPLID]</span></td></tr>
+    <tr><th>Programs</th><td><span class="ph">[COBOL / PL/I / Assembler programs]</span></td></tr>
+    <tr><th>Application</th><td><span class="ph">[owning application]</span></td></tr>
+    <tr><th>Business owner</th><td><span class="ph">[name / team]</span></td></tr>
+    <tr><th>Technical owner</th><td><span class="ph">[name / team]</span></td></tr>
+    <tr class="batch-only"><th>Frequency and trigger</th><td><span class="ph">[daily / monthly / on demand; time, predecessor job or event]</span></td></tr>
+    <tr class="online-only"><th>Availability window</th><td><span class="ph">[e.g. 06:00-22:00, closed during batch]</span></td></tr>
+    <tr><th>Criticality</th><td><span class="ph">[High | Medium | Low] and why</span></td></tr>
+  </table>
+</section>
+
+<section id="s2">
+  <h2>2. Purpose and scope</h2>
+  <p class="guide">Describe what the stream does in business terms first, then the technical summary. Name the business process and the outcome a user or downstream system depends on.</p>
+  <h3>2.1 Business purpose</h3>
+  <p><span class="ph">[One paragraph: what business event this handles and what changes when it completes.]</span></p>
+  <h3>2.2 Technical summary</h3>
+  <p><span class="ph">[One paragraph: inputs, processing, outputs.]</span></p>
+  <h3>2.3 In scope / out of scope</h3>
+  <table>
+    <tr><th>In scope</th><th>Out of scope</th></tr>
+    <tr><td><span class="ph">[...]</span></td><td><span class="ph">[...]</span></td></tr>
+  </table>
+</section>
+
+<section id="s3">
+  <h2>3. Flow diagram</h2>
+  <div class="batch-only">
+    <p class="guide">Draw two levels: (a) where the job sits in the scheduler chain, (b) the steps inside the job with the datasets each step reads and writes. Add (c) a program logic flow if the main program has non-trivial branching. Use inline SVG so the diagram renders without plugins.</p>
+    <h3>3.1 Job chain (scheduler)</h3>
+    <div class="diagram">
+      <svg viewBox="0 0 900 120" width="900" role="img" aria-label="Job chain placeholder">
+        <defs><marker id="a1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#5b6476"/></marker></defs>
+        <g font-size="13" text-anchor="middle">
+          <rect x="20" y="35" width="180" height="50" rx="6" fill="#fff" stroke="#9aa3b5"/><text x="110" y="65">[Predecessor job]</text>
+          <rect x="360" y="35" width="180" height="50" rx="6" fill="#e8f0fb" stroke="#1f5fae" stroke-width="2"/><text x="450" y="65" font-weight="600">[THIS JOB]</text>
+          <rect x="700" y="35" width="180" height="50" rx="6" fill="#fff" stroke="#9aa3b5"/><text x="790" y="65">[Successor job]</text>
+          <line x1="200" y1="60" x2="358" y2="60" stroke="#5b6476" stroke-width="1.5" marker-end="url(#a1)"/>
+          <line x1="540" y1="60" x2="698" y2="60" stroke="#5b6476" stroke-width="1.5" marker-end="url(#a1)"/>
+          <text x="279" y="50" font-size="11" fill="#5b6476">[trigger]</text><text x="619" y="50" font-size="11" fill="#5b6476">[trigger]</text>
+        </g>
+      </svg>
+    </div>
+    <h3>3.2 Step and dataset flow</h3>
+    <div class="diagram">
+      <svg viewBox="0 0 900 180" width="900" role="img" aria-label="Step flow placeholder">
+        <defs><marker id="a2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#5b6476"/></marker></defs>
+        <g font-size="13" text-anchor="middle">
+          <rect x="20" y="30" width="200" height="44" rx="4" fill="#eef4fc" stroke="#1f5fae"/><text x="120" y="57">[Input dataset 1]</text>
+          <rect x="20" y="106" width="200" height="44" rx="4" fill="#eef4fc" stroke="#1f5fae"/><text x="120" y="133">[Input dataset 2]</text>
+          <rect x="350" y="60" width="200" height="60" rx="6" fill="#e8f0fb" stroke="#1f5fae" stroke-width="2"/><text x="450" y="86" font-weight="600">[STEPnn]</text><text x="450" y="104">[PGM=xxxxxxxx]</text>
+          <rect x="680" y="30" width="200" height="44" rx="4" fill="#edf8f1" stroke="#1e7a46"/><text x="780" y="57">[Output dataset 1]</text>
+          <rect x="680" y="106" width="200" height="44" rx="4" fill="#edf8f1" stroke="#1e7a46"/><text x="780" y="133">[Output dataset 2]</text>
+          <line x1="220" y1="52" x2="348" y2="82" stroke="#5b6476" stroke-width="1.5" marker-end="url(#a2)"/>
+          <line x1="220" y1="128" x2="348" y2="100" stroke="#5b6476" stroke-width="1.5" marker-end="url(#a2)"/>
+          <line x1="550" y1="82" x2="678" y2="52" stroke="#5b6476" stroke-width="1.5" marker-end="url(#a2)"/>
+          <line x1="550" y1="100" x2="678" y2="128" stroke="#5b6476" stroke-width="1.5" marker-end="url(#a2)"/>
+        </g>
+      </svg>
+    </div>
+    <h3>3.3 Program logic flow</h3>
+    <p><span class="ph">[Flowchart of the main program: open, read loop, validations, updates, end-of-job.]</span></p>
+  </div>
+  <div class="online-only">
+    <p class="guide">Show the transaction entry point, the program chain (XCTL / LINK / RETURN TRANSID), the BMS maps each program sends and receives, and the files or queues each program touches. Label each arrow with the PF key or condition that drives it.</p>
+    <h3>3.1 Transaction and program chain</h3>
+    <div class="diagram">
+      <svg viewBox="0 0 900 220" width="900" role="img" aria-label="Online program chain placeholder">
+        <defs><marker id="a3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#5b6476"/></marker></defs>
+        <g font-size="13" text-anchor="middle">
+          <rect x="20" y="40" width="140" height="50" rx="6" fill="#fff" stroke="#9aa3b5"/><text x="90" y="70">3270 user</text>
+          <rect x="220" y="40" width="160" height="50" rx="6" fill="#e8f0fb" stroke="#1f5fae" stroke-width="2"/><text x="300" y="62" font-weight="600">[TRANID]</text><text x="300" y="80">[PROGRAM A]</text>
+          <rect x="460" y="40" width="160" height="50" rx="6" fill="#fff7d6" stroke="#d8b84a"/><text x="540" y="62">BMS</text><text x="540" y="80">[MAPSET / MAP]</text>
+          <rect x="220" y="150" width="160" height="50" rx="6" fill="#e8f0fb" stroke="#1f5fae"/><text x="300" y="180">[PROGRAM B]</text>
+          <rect x="700" y="40" width="180" height="50" rx="4" fill="#eef4fc" stroke="#1f5fae"/><text x="790" y="70">[FILE / TABLE / QUEUE]</text>
+          <line x1="160" y1="65" x2="218" y2="65" stroke="#5b6476" stroke-width="1.5" marker-end="url(#a3)"/>
+          <line x1="380" y1="58" x2="458" y2="58" stroke="#5b6476" stroke-width="1.5" marker-end="url(#a3)"/>
+          <line x1="458" y1="74" x2="382" y2="74" stroke="#5b6476" stroke-width="1.5" marker-end="url(#a3)"/>
+          <text x="420" y="50" font-size="11" fill="#5b6476">SEND</text><text x="420" y="88" font-size="11" fill="#5b6476">RECEIVE</text>
+          <line x1="300" y1="90" x2="300" y2="148" stroke="#5b6476" stroke-width="1.5" marker-end="url(#a3)"/>
+          <text x="345" y="124" font-size="11" fill="#5b6476">XCTL [PFnn]</text>
+          <path d="M380,175 C560,175 640,120 700,85" fill="none" stroke="#5b6476" stroke-width="1.5" marker-end="url(#a3)"/>
+          <text x="560" y="168" font-size="11" fill="#5b6476">READ / WRITE</text>
+        </g>
+      </svg>
+    </div>
+    <h3>3.2 Navigation table</h3>
+    <table>
+      <tr><th>From program</th><th>Key / condition</th><th>Action</th><th>To program / map</th><th>COMMAREA passed</th></tr>
+      <tr><td><span class="ph">[PGM]</span></td><td><span class="ph">[ENTER | PF3 | ...]</span></td><td><span class="ph">[XCTL | LINK | RETURN TRANSID]</span></td><td><span class="ph">[PGM / MAP]</span></td><td><span class="ph">[copybook]</span></td></tr>
+    </table>
+  </div>
+</section>
+
+<section id="s4">
+  <h2>4. Dependencies</h2>
+  <p class="guide">One row per resource. Access: <span class="tag r">R</span> read, <span class="tag w">W</span> write/insert, <span class="tag u">U</span> update/rewrite, <span class="tag x">D</span> delete. Write "None" in a table that does not apply.</p>
+  <h3>4.1 Files (VSAM, sequential, GDG)</h3>
+  <table>
+    <tr><th>DD / CICS file</th><th>Dataset</th><th>Organization</th><th>Key</th><th>Record layout</th><th>Access</th><th>Purpose</th></tr>
+    <tr><td><span class="ph">[DDNAME]</span></td><td><span class="ph">[DSN]</span></td><td><span class="ph">[KSDS | ESDS | RRDS | PS | GDG]</span></td><td><span class="ph">[key, offset, length]</span></td><td><span class="ph">[copybook]</span></td><td><span class="ph">[R/W/U/D]</span></td><td><span class="ph">[...]</span></td></tr>
+  </table>
+  <h3>4.2 Db2 tables</h3>
+  <table>
+    <tr><th>Table</th><th>Plan / package</th><th>Statements</th><th>DCLGEN / host variables</th><th>Purpose</th></tr>
+    <tr><td><span class="ph">[schema.table]</span></td><td><span class="ph">[...]</span></td><td><span class="ph">[SELECT | INSERT | UPDATE | DELETE | cursor]</span></td><td><span class="ph">[...]</span></td><td><span class="ph">[...]</span></td></tr>
+  </table>
+  <h3>4.3 IMS databases</h3>
+  <table>
+    <tr><th>DBD</th><th>PSB / PCB</th><th>Segments</th><th>DL/I calls</th><th>Purpose</th></tr>
+    <tr><td><span class="ph">[DBD]</span></td><td><span class="ph">[PSB]</span></td><td><span class="ph">[...]</span></td><td><span class="ph">[GU | GN | ISRT | REPL | DLET]</span></td><td><span class="ph">[...]</span></td></tr>
+  </table>
+  <h3>4.4 MQ queues</h3>
+  <table>
+    <tr><th>Queue</th><th>Queue manager</th><th>Direction</th><th>Message layout</th><th>Syncpoint</th><th>Purpose</th></tr>
+    <tr><td><span class="ph">[queue]</span></td><td><span class="ph">[QM]</span></td><td><span class="ph">[GET | PUT]</span></td><td><span class="ph">[copybook]</span></td><td><span class="ph">[yes/no]</span></td><td><span class="ph">[...]</span></td></tr>
+  </table>
+  <h3>4.5 Copybooks</h3>
+  <table>
+    <tr><th>Copybook</th><th>Defines</th><th>Used for</th><th>Shared with</th></tr>
+    <tr><td><span class="ph">[CPY]</span></td><td><span class="ph">[01-level]</span></td><td><span class="ph">[file record | COMMAREA | map | working storage]</span></td><td><span class="ph">[other programs]</span></td></tr>
+  </table>
+  <h3>4.6 Shared utilities and called programs</h3>
+  <table>
+    <tr><th>Module</th><th>Type</th><th>Called from</th><th>Purpose</th></tr>
+    <tr><td><span class="ph">[name]</span></td><td><span class="ph">[COBOL subprogram | Assembler | LE service | IBM utility]</span></td><td><span class="ph">[paragraph]</span></td><td><span class="ph">[...]</span></td></tr>
+  </table>
+  <h3>4.7 Other applications and jobs</h3>
+  <table>
+    <tr><th>System / job</th><th>Relationship</th><th>Interface</th><th>Notes</th></tr>
+    <tr><td><span class="ph">[name]</span></td><td><span class="ph">[upstream producer | downstream consumer | shares data | contention]</span></td><td><span class="ph">[dataset / table / queue]</span></td><td><span class="ph">[...]</span></td></tr>
+  </table>
+  <div class="online-only">
+  <h3>4.8 CICS resources</h3>
+  <table>
+    <tr><th>Resource</th><th>Type</th><th>Name</th><th>Notes</th></tr>
+    <tr><td><span class="ph">[...]</span></td><td><span class="ph">[TRANSACTION | PROGRAM | MAPSET | FILE | TSQ | TDQ]</span></td><td><span class="ph">[...]</span></td><td><span class="ph">[...]</span></td></tr>
+  </table>
+  </div>
+</section>
+
+<section id="s5" class="online-only">
+  <h2>5. Screens and interaction</h2>
+  <p class="guide">One sub-section per BMS map. Include a screenshot or text rendering of the 3270 screen, every input field with its validation, and every message the program can display.</p>
+  <h3>5.1 <span class="ph">[MAPSET / MAP]</span></h3>
+  <table>
+    <tr><th>Field</th><th>Position</th><th>Length</th><th>Input / output</th><th>Validation</th><th>Error message</th></tr>
+    <tr><td><span class="ph">[...]</span></td><td><span class="ph">[row,col]</span></td><td><span class="ph">[n]</span></td><td><span class="ph">[I | O | I/O]</span></td><td><span class="ph">[...]</span></td><td><span class="ph">[...]</span></td></tr>
+  </table>
+  <h3>5.2 Function keys</h3>
+  <table>
+    <tr><th>Key</th><th>Action</th></tr>
+    <tr><td><span class="ph">[ENTER | PF3 | PF7 | PF8]</span></td><td><span class="ph">[...]</span></td></tr>
+  </table>
+</section>
+
+<section id="s6">
+  <h2>6. Functional requirements</h2>
+  <p class="guide">One testable statement per row, written as "The system shall ...". Acceptance criteria in Given / When / Then. Cite the source paragraph or line range so reviewers can check the requirement against the code.</p>
+  <table>
+    <tr><th>ID</th><th>Requirement</th><th>Acceptance criteria</th><th>Source</th><th>Priority</th></tr>
+    <tr><td>FR-01</td><td><span class="ph">[The system shall ...]</span></td><td><span class="ph">[Given ... When ... Then ...]</span></td><td><span class="ph">[PGM paragraph, lines]</span></td><td><span class="ph">[Must | Should]</span></td></tr>
+  </table>
+</section>
+
+<section id="s7">
+  <h2>7. Business rules catalog</h2>
+  <p class="guide">Every condition that changes an outcome: validations, calculations, defaults, reason codes. Keep the rule as the code implements it, even where it looks wrong; record doubts in section 15.</p>
+  <table>
+    <tr><th>ID</th><th>Rule</th><th>Condition (as coded)</th><th>Outcome</th><th>Code / message</th><th>Source</th></tr>
+    <tr><td>BR-01</td><td><span class="ph">[...]</span></td><td><span class="ph">[...]</span></td><td><span class="ph">[...]</span></td><td><span class="ph">[...]</span></td><td><span class="ph">[...]</span></td></tr>
+  </table>
+</section>
+
+<section id="s8" class="mig">
+  <h2>8. Data and record layouts</h2>
+  <p class="guide">For each record the stream reads or writes: offset, length, COBOL picture, usage and the proposed target type. Flag every COMP-3, COMP, signed zoned (overpunch), REDEFINES and OCCURS DEPENDING ON field, since these need explicit conversion rules for EBCDIC to ASCII and to relational types.</p>
+  <h3>8.1 <span class="ph">[RECORD NAME]</span> (<span class="ph">[copybook]</span>, <span class="ph">[LRECL]</span> bytes)</h3>
+  <table>
+    <tr><th>Field</th><th class="num">Offset</th><th class="num">Length</th><th>PIC / usage</th><th>Target type</th><th>Conversion note</th></tr>
+    <tr><td><span class="ph">[...]</span></td><td class="num"><span class="ph">[n]</span></td><td class="num"><span class="ph">[n]</span></td><td><span class="ph">[S9(9)V99 COMP-3]</span></td><td><span class="ph">[DECIMAL(11,2)]</span></td><td><span class="ph">[...]</span></td></tr>
+  </table>
+</section>
+
+<section id="s9" class="mig">
+  <h2>9. Error handling, restart and recovery</h2>
+  <h3>9.1 Return codes and abends</h3>
+  <table>
+    <tr><th>Code</th><th>Meaning</th><th>Operator action</th></tr>
+    <tr><td><span class="ph">[RC=0 | RC=4 | Unnnn | Snnn]</span></td><td><span class="ph">[...]</span></td><td><span class="ph">[...]</span></td></tr>
+  </table>
+  <h3>9.2 File status / SQLCODE / DL/I status handling</h3>
+  <table>
+    <tr><th>Resource</th><th>Status</th><th>Handling</th></tr>
+    <tr><td><span class="ph">[...]</span></td><td><span class="ph">[...]</span></td><td><span class="ph">[...]</span></td></tr>
+  </table>
+  <h3>9.3 Restart and recovery</h3>
+  <p class="guide">Is the stream restartable from a checkpoint, from a step, or only from the start? What has to be restored first? Are GDG generations rolled back? For online streams: syncpoint / rollback behavior and what the user sees after a failure.</p>
+  <p><span class="ph">[...]</span></p>
+</section>
+
+<section id="s10" class="mig">
+  <h2>10. Scheduling, SLAs and volumes</h2>
+  <table class="kv">
+    <tr><th>Scheduler and definition</th><td><span class="ph">[CA-7 | Control-M | TWS; definition file]</span></td></tr>
+    <tr><th>Predecessors</th><td><span class="ph">[...]</span></td></tr>
+    <tr><th>Successors</th><td><span class="ph">[...]</span></td></tr>
+    <tr><th>Batch window / online hours</th><td><span class="ph">[...]</span></td></tr>
+    <tr><th>SLA</th><td><span class="ph">[must complete by ...]</span></td></tr>
+    <tr><th>Typical / peak volume</th><td><span class="ph">[records or transactions per run / per hour]</span></td></tr>
+    <tr><th>Typical elapsed / response time</th><td><span class="ph">[...]</span></td></tr>
+  </table>
+</section>
+
+<section id="s11" class="mig">
+  <h2>11. Non-functional requirements</h2>
+  <table>
+    <tr><th>ID</th><th>Category</th><th>Requirement</th><th>Current-state evidence</th></tr>
+    <tr><td>NFR-01</td><td><span class="ph">[Performance | Security | Audit | Observability | Availability | Data retention]</span></td><td><span class="ph">[...]</span></td><td><span class="ph">[...]</span></td></tr>
+  </table>
+</section>
+
+<section id="s12" class="mig">
+  <h2>12. Target-state mapping</h2>
+  <p class="guide">Map every mainframe component to its target. Mark each row as decided or proposed.</p>
+  <table>
+    <tr><th>Mainframe component</th><th>Target component</th><th>Pattern</th><th>Status</th></tr>
+    <tr><td><span class="ph">[...]</span></td><td><span class="ph">[...]</span></td><td><span class="ph">[rehost | refactor | rewrite | replace | retire]</span></td><td><span class="ph">[Decided | Proposed]</span></td></tr>
+  </table>
+</section>
+
+<section id="s13" class="mig">
+  <h2>13. Parity test plan and reconciliation</h2>
+  <p class="guide">Define the input data set, the baseline run on the legacy system, and the control totals the migrated stream must match exactly. Include at least one test per business rule and per error path.</p>
+  <h3>13.1 Test data</h3>
+  <p><span class="ph">[source of test data; masking rules]</span></p>
+  <h3>13.2 Control totals</h3>
+  <table>
+    <tr><th>Check</th><th>Baseline value</th><th>Tolerance</th></tr>
+    <tr><td><span class="ph">[records read / posted / rejected; amount totals; RC]</span></td><td><span class="ph">[...]</span></td><td><span class="ph">[exact]</span></td></tr>
+  </table>
+  <h3>13.3 Test cases</h3>
+  <table>
+    <tr><th>ID</th><th>Scenario</th><th>Covers</th><th>Expected result</th></tr>
+    <tr><td>TC-01</td><td><span class="ph">[...]</span></td><td><span class="ph">[FR / BR ids]</span></td><td><span class="ph">[...]</span></td></tr>
+  </table>
+</section>
+
+<section id="s14" class="mig">
+  <h2>14. Cutover and rollback</h2>
+  <table>
+    <tr><th>Topic</th><th>Plan</th></tr>
+    <tr><td>Data migration</td><td><span class="ph">[initial load, delta, reconciliation]</span></td></tr>
+    <tr><td>Parallel run</td><td><span class="ph">[how many cycles, compare method]</span></td></tr>
+    <tr><td>Go / no-go criteria</td><td><span class="ph">[...]</span></td></tr>
+    <tr><td>Rollback</td><td><span class="ph">[trigger, steps, point of no return]</span></td></tr>
+  </table>
+</section>
+
+<section id="s15" class="mig">
+  <h2>15. Known defects, risks and open questions</h2>
+  <h3>15.1 Known defects and anomalies in the current code</h3>
+  <table>
+    <tr><th>ID</th><th>Observation</th><th>Source</th><th>Migration decision</th></tr>
+    <tr><td>KD-01</td><td><span class="ph">[...]</span></td><td><span class="ph">[...]</span></td><td><span class="ph">[replicate | fix | ask business]</span></td></tr>
+  </table>
+  <h3>15.2 Open questions</h3>
+  <table>
+    <tr><th>ID</th><th>Question</th><th>Owner</th><th>Answer</th></tr>
+    <tr><td>OQ-01</td><td><span class="ph">[...]</span></td><td><span class="ph">[...]</span></td><td><span class="ph">[...]</span></td></tr>
+  </table>
+</section>
+
+<section id="s16" class="mig">
+  <h2>16. Traceability matrix</h2>
+  <table>
+    <tr><th>FR</th><th>Business rules</th><th>Source</th><th>Test cases</th><th>Target component</th></tr>
+    <tr><td><span class="ph">[FR-01]</span></td><td><span class="ph">[BR-..]</span></td><td><span class="ph">[...]</span></td><td><span class="ph">[TC-..]</span></td><td><span class="ph">[...]</span></td></tr>
+  </table>
+</section>
+
+<section id="s17" class="mig">
+  <h2>17. Glossary</h2>
+  <table>
+    <tr><th>Term</th><th>Meaning</th></tr>
+    <tr><td><span class="ph">[...]</span></td><td><span class="ph">[...]</span></td></tr>
+  </table>
+</section>
+
+<section id="s18" class="mig">
+  <h2>18. Sign-off</h2>
+  <table class="signoff">
+    <tr><th>Role</th><th>Name</th><th>Date</th><th>Decision</th></tr>
+    <tr><td>Business owner</td><td></td><td></td><td></td></tr>
+    <tr><td>Application SME</td><td></td><td></td><td></td></tr>
+    <tr><td>Target architect</td><td></td><td></td><td></td></tr>
+    <tr><td>QA lead</td><td></td><td></td><td></td></tr>
+  </table>
+</section>
+
+<footer>Template: <code>docs/frd-template.html</code>. Example: <code>docs/POSTTRAN-frd.html</code>.</footer>
+</main>
+</div>
+<script>
+(function(){
+  var b=document.body;
+  document.querySelectorAll('input[name="stream"]').forEach(function(r){
+    r.checked=(r.value===b.dataset.stream);
+    r.addEventListener('change',function(){b.dataset.stream=r.value;});
+  });
+  var g=document.getElementById('toggle-guide');
+  if(g){g.addEventListener('change',function(){b.classList.toggle('hide-guide',!g.checked);});}
+})();
+</script>
+</body>
+</html>
