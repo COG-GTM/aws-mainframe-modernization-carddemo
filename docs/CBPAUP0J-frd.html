@@ -526,6 +526,7 @@ footer{color:var(--muted);font-size:12.5px;margin-top:24px}
     <tr><td>TC-12</td><td>Empty database</td><td>FR-02, FR-09</td><td>All totals 0, one checkpoint, RC=0</td></tr>
     <tr><td>TC-13</td><td>Rerun after TC-11 where the summary DLET failed after that account's expired approved details were deleted; those deletes are committed by the RC=16 normal termination (KD-05), not by a checkpoint</td><td>NFR-05, KD-02</td><td>Current: remaining expired details deleted, but that account's summary can survive because its stored approved count still includes the details deleted by the failed run. Target behaviour: same end state as an uninterrupted run</td></tr>
     <tr><td>TC-14</td><td>Fraud-flagged (<code>F</code>) expired detail</td><td>BR-12</td><td>Deleted from the database; Db2 AUTHFRDS row unaffected</td></tr>
+    <tr><td>TC-15</td><td>GN on a summary, GNP on a detail, and CHKP each return an unhandled status (e.g. database stopped), one run per case</td><td>FR-10, BR-11, KD-05</td><td>"AUTH SUMMARY READ FAILED  :" with the summary count, "AUTH DETAIL READ FAILED  :" with the account and detail count, or "CHKP FAILED: DIBSTAT - " with the count and account; then "CBPAUP0C ABENDING ...", RC=16, and no "#" totals lines</td></tr>
   </table>
 </section>
 
@@ -590,7 +591,7 @@ footer{color:var(--muted);font-size:12.5px;margin-top:24px}
     <tr><td>FR-07</td><td>BR-08</td><td>Main lines 156–158, 6000</td><td>TC-01, TC-02, TC-06, TC-07</td><td>Summary delete</td></tr>
     <tr><td>FR-08</td><td>BR-09, BR-10, BR-13</td><td>Main lines 160–169, 9000</td><td>TC-10</td><td>Commit interval</td></tr>
     <tr><td>FR-09</td><td>n/a</td><td>Main lines 171–180</td><td>TC-01, TC-12</td><td>Run metrics</td></tr>
-    <tr><td>FR-10</td><td>BR-11</td><td>9999 and error branches</td><td>TC-11, TC-13</td><td>Error handling</td></tr>
+    <tr><td>FR-10</td><td>BR-11</td><td>9999 and error branches</td><td>TC-11, TC-13, TC-15</td><td>Error handling</td></tr>
     <tr><td>FR-11</td><td>BR-04</td><td>Debug DISPLAYs</td><td>TC-05</td><td>Logging</td></tr>
   </table>
 </section>
