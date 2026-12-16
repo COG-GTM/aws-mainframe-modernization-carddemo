@@ -198,7 +198,7 @@ footer{color:var(--muted);font-size:12.5px;margin-top:24px}
         <rect x="680" y="40" width="270" height="56" rx="4" fill="#edf8f1" stroke="#1e7a46"/>
         <text x="815" y="62" font-weight="600">TRANFILE</text><text x="815" y="80" font-size="11.5">TRANSACT.VSAM.KSDS (OPEN OUTPUT)</text>
         <rect x="680" y="130" width="270" height="56" rx="4" fill="#edf8f1" stroke="#1e7a46"/>
-        <text x="815" y="152" font-weight="600">DALYREJS</text><text x="815" y="170" font-size="11.5">DALYREJS(+1) GDG, FB 430, new</text>
+        <text x="815" y="152" font-weight="600">DALYREJS</text><text x="815" y="170" font-size="11.5">DALYREJS(+1) GDG, F 430, new</text>
         <rect x="250" y="250" width="210" height="56" rx="4" fill="#fff6e6" stroke="#a15c00"/>
         <text x="355" y="272" font-weight="600">ACCTFILE</text><text x="355" y="290" font-size="11.5">ACCTDATA.VSAM.KSDS (I-O)</text>
         <rect x="500" y="250" width="210" height="56" rx="4" fill="#fff6e6" stroke="#a15c00"/>
@@ -278,7 +278,7 @@ footer{color:var(--muted);font-size:12.5px;margin-top:24px}
     <tr><td><code>ACCTFILE</code></td><td>ACCTDATA.VSAM.KSDS</td><td>KSDS, 300</td><td>Account ID, 0, 11</td><td>CVACT01Y</td><td><span class="tag r">R</span> <span class="tag u">U</span> random</td><td>Limit/expiry checks; balance update</td></tr>
     <tr><td><code>TCATBALF</code></td><td>TCATBALF.VSAM.KSDS</td><td>KSDS, 50</td><td>Account + type + category, 0, 17</td><td>CVTRA01Y</td><td><span class="tag r">R</span> <span class="tag w">W</span> <span class="tag u">U</span> random</td><td>Running balance per account, type and category</td></tr>
     <tr><td><code>TRANFILE</code></td><td>TRANSACT.VSAM.KSDS</td><td>KSDS, 350</td><td>Transaction ID, 0, 16</td><td>CVTRA05Y</td><td><span class="tag w">W</span> (OPEN OUTPUT)</td><td>Posted transactions</td></tr>
-    <tr><td><code>DALYREJS</code></td><td>DALYREJS(+1)</td><td>GDG (LIMIT 5, SCRATCH), FB, LRECL 430</td><td>n/a</td><td>Inline in CBTRN02C (<code>REJECT-RECORD</code>)</td><td><span class="tag w">W</span> new generation</td><td>Rejected transactions with reason</td></tr>
+    <tr><td><code>DALYREJS</code></td><td>DALYREJS(+1)</td><td>GDG (LIMIT 5, SCRATCH), RECFM=F (unblocked), LRECL 430</td><td>n/a</td><td>Inline in CBTRN02C (<code>REJECT-RECORD</code>)</td><td><span class="tag w">W</span> new generation</td><td>Rejected transactions with reason</td></tr>
   </table>
   <h3>4.2 Db2 tables</h3>
   <p class="none">None. CBTRN02C has no EXEC SQL. Paragraph <code>Z-GET-DB2-FORMAT-TIMESTAMP</code> only formats the processing timestamp as a Db2-style string.</p>
@@ -305,11 +305,11 @@ footer{color:var(--muted);font-size:12.5px;margin-top:24px}
   <table>
     <tr><th>System / job</th><th>Relationship</th><th>Interface</th><th>Notes</th></tr>
     <tr><td>DALYTRAN producer</td><td>Upstream</td><td>DALYTRAN.PS</td><td>Not in the repository; sample data only (OQ-01)</td></tr>
-    <tr><td>TRANBKP</td><td>Prepares TRANSACT</td><td>TRANSACT.VSAM.KSDS</td><td>Backs up to TRANSACT.BKUP(+1), then deletes and redefines an empty cluster. POSTTRAN opens TRANSACT for OUTPUT and so expects that empty cluster (OQ-06).</td></tr>
+    <tr><td>TRANBKP</td><td>Before and after posting</td><td>TRANSACT.VSAM.KSDS</td><td>Backs up TRANSACT to TRANSACT.BKUP(+1), then deletes and redefines an empty cluster. POSTTRAN opens TRANSACT for OUTPUT (OQ-06). In <code>scripts/run_full_batch.sh</code> it runs after POSTTRAN and INTCALC, so the backup holds the newly posted transactions that COMBTRAN merges.</td></tr>
     <tr><td>CLOSEFIL / OPENFIL</td><td>Contention control</td><td>CICS files TRANSACT, CCXREF, ACCTDAT, CXACAIX, USRSEC</td><td>Close the CICS copies before batch update and reopen after</td></tr>
     <tr><td>CICS online (COBIL00C, COTRN02C, COACTUPC)</td><td>Shares data</td><td>ACCTDAT, TRANSACT</td><td>Online bill payment and transaction add write the same files during the online day</td></tr>
     <tr><td>INTCALC (CBACT04C)</td><td>Downstream</td><td>TCATBALF, ACCTDATA, CARDXREF</td><td>Interest is computed from the category balances POSTTRAN maintains</td></tr>
-    <tr><td>COMBTRAN</td><td>Downstream</td><td>TRANSACT.BKUP(0) + SYSTRAN(0) → TRANSACT</td><td>Merges interest transactions with posted transactions</td></tr>
+    <tr><td>COMBTRAN</td><td>Downstream</td><td>TRANSACT.BKUP(0) + SYSTRAN(0) → TRANSACT</td><td>Merges interest transactions with posted transactions. Requires a TRANBKP run after POSTTRAN; otherwise BKUP(0) is the pre-posting snapshot and the day's postings are lost.</td></tr>
     <tr><td>CREASTMT (CBSTM03A), TRANREPT (CBTRN03C)</td><td>Downstream</td><td>TRANSACT</td><td>Statements and transaction report</td></tr>
     <tr><td>PRTCATBL</td><td>Downstream</td><td>TCATBALF</td><td>Category balance report</td></tr>
     <tr><td>DALYREJS consumer</td><td>Downstream</td><td>DALYREJS GDG</td><td>No program in the repository reads it (OQ-05)</td></tr>
@@ -330,7 +330,7 @@ footer{color:var(--muted);font-size:12.5px;margin-top:24px}
     <tr><td>FR-08</td><td>The system shall add the amount of each accepted transaction to the account current balance, and to current-cycle credit if amount ≥ 0 or current-cycle debit if amount &lt; 0.</td><td>Given amount +25.00, then ACCT-CURR-BAL and ACCT-CURR-CYC-CREDIT each increase by 25.00. Given amount −10.00, then ACCT-CURR-BAL decreases by 10.00 and ACCT-CURR-CYC-DEBIT changes by −10.00.</td><td>2800-UPDATE-ACCOUNT-REC, lines 545–560</td><td>Must</td></tr>
     <tr><td>FR-09</td><td>The system shall write each accepted transaction to the transaction master, copying all input fields and setting the processing timestamp to the current time in the format <code>YYYY-MM-DD-HH.MM.SS.hh0000</code>.</td><td>Given an accepted record, then TRANFILE contains a record with the same TRAN-ID and fields, and TRAN-PROC-TS set to run time (input DALYTRAN-PROC-TS ignored).</td><td>2000-POST-TRANSACTION, 2900-WRITE-TRANSACTION-FILE, Z-GET-DB2-FORMAT-TIMESTAMP</td><td>Must</td></tr>
     <tr><td>FR-10</td><td>The system shall report the counts of transactions processed and rejected, and end with RC=4 if any were rejected, otherwise RC=0.</td><td>Given at least one reject, then the step ends with RC=4 and SYSOUT shows both counts.</td><td>Lines 227–231</td><td>Must</td></tr>
-    <tr><td>FR-11</td><td>The system shall stop with abend U0999 after displaying the file status when any open, read, write, rewrite or close returns an unexpected status.</td><td>Given ACCTFILE cannot be opened, then SYSOUT shows "ERROR OPENING ACCOUNT MASTER FILE" and "FILE STATUS IS: NNNN…" and the step abends U0999.</td><td>0000–0500 open paragraphs, 9000–9500, 9910, 9999</td><td>Must</td></tr>
+    <tr><td>FR-11</td><td>The system shall stop with abend U0999 after displaying the file status when an open, close, DALYTRAN read, TCATBALF read/write/rewrite, TRANFILE write or DALYREJS write returns an unexpected status. XREFFILE and ACCTFILE reads and the ACCTFILE rewrite handle only INVALID KEY and do not check other statuses (KD-10).</td><td>Given ACCTFILE cannot be opened, then SYSOUT shows "ERROR OPENING ACCOUNT MASTER FILE" and "FILE STATUS IS: NNNN…" and the step abends U0999.</td><td>0000–0500 open paragraphs, 9000–9500, 9910, 9999</td><td>Must</td></tr>
   </table>
 </section>
 
@@ -357,7 +357,7 @@ footer{color:var(--muted);font-size:12.5px;margin-top:24px}
     <tr><th>Field</th><th class="num">Offset</th><th class="num">Length</th><th>PIC</th><th>Target type (proposed)</th><th>Conversion note</th></tr>
     <tr><td>TRAN-ID</td><td class="num">0</td><td class="num">16</td><td>X(16)</td><td>CHAR(16), primary key</td><td>Numeric-looking, keep as text</td></tr>
     <tr><td>TRAN-TYPE-CD</td><td class="num">16</td><td class="num">2</td><td>X(02)</td><td>CHAR(2)</td><td>FK to transaction type</td></tr>
-    <tr><td>TRAN-CAT-CD</td><td class="num">18</td><td class="num">4</td><td>9(04)</td><td>SMALLINT</td><td>FK to category</td></tr>
+    <tr><td>TRAN-CAT-CD</td><td class="num">18</td><td class="num">4</td><td>9(04)</td><td>SMALLINT</td><td>Composite FK (TRAN-TYPE-CD, TRAN-CAT-CD) to category; the code alone is not unique</td></tr>
     <tr><td>TRAN-SOURCE</td><td class="num">22</td><td class="num">10</td><td>X(10)</td><td>VARCHAR(10)</td><td>Trim trailing spaces</td></tr>
     <tr><td>TRAN-DESC</td><td class="num">32</td><td class="num">100</td><td>X(100)</td><td>VARCHAR(100)</td><td>Trim; check code page</td></tr>
     <tr><td>TRAN-AMT</td><td class="num">132</td><td class="num">11</td><td>S9(09)V99</td><td>DECIMAL(11,2)</td><td>Signed overpunch, implied 2 decimals</td></tr>
@@ -420,7 +420,7 @@ footer{color:var(--muted);font-size:12.5px;margin-top:24px}
     <tr><th>Code</th><th>Meaning</th><th>Operator action</th></tr>
     <tr><td>RC=0</td><td>All records posted</td><td>None</td></tr>
     <tr><td>RC=4</td><td>One or more records rejected; all others posted</td><td>Review DALYREJS(+1). Process for correcting and resubmitting rejects: TBD (OQ-05)</td></tr>
-    <tr><td>U0999</td><td>Unexpected file status on open, read, write, rewrite or close; SYSOUT shows the operation and "FILE STATUS IS: NNNN…"</td><td>See 9.3</td></tr>
+    <tr><td>U0999</td><td>Unexpected file status on the operations listed in FR-11; SYSOUT shows the operation and "FILE STATUS IS: NNNN…"</td><td>See 9.3</td></tr>
   </table>
   <h3>9.2 File status handling</h3>
   <table>
@@ -429,7 +429,8 @@ footer{color:var(--muted);font-size:12.5px;margin-top:24px}
     <tr><td>XREFFILE, ACCTFILE read</td><td>INVALID KEY (23)</td><td>Reject 0100 / 0101</td></tr>
     <tr><td>TCATBALF read</td><td>23</td><td>Create record</td></tr>
     <tr><td>ACCTFILE rewrite</td><td>INVALID KEY</td><td>Sets reason 0109 but the transaction is still posted and no reject is written (KD-01)</td></tr>
-    <tr><td>Any file</td><td>Any other non-00</td><td>Display status, abend U0999</td></tr>
+    <tr><td>Operations listed in FR-11</td><td>Any other non-00</td><td>Display status, abend U0999</td></tr>
+    <tr><td>XREFFILE, ACCTFILE read; ACCTFILE rewrite</td><td>Non-00 other than INVALID KEY</td><td>Not checked by the program; outcome depends on the runtime (KD-10)</td></tr>
   </table>
   <h3>9.3 Restart and recovery</h3>
   <p>CBTRN02C has no checkpoint or commit logic. For each record it updates TCATBALF, then ACCTFILE, then writes TRANFILE. An abend part-way through leaves earlier records fully posted and can leave the failing record partly posted. DALYREJS(+1) is deleted on abend (<code>DISP=(NEW,CATLG,DELETE)</code>).</p>
@@ -504,7 +505,7 @@ footer{color:var(--muted);font-size:12.5px;margin-top:24px}
   <h3>13.3 Test cases</h3>
   <table>
     <tr><th>ID</th><th>Scenario</th><th>Covers</th><th>Expected result</th></tr>
-    <tr><td>TC-01</td><td>Full sample run</td><td>FR-01, FR-06–FR-10</td><td>All control totals in 13.2 match</td></tr>
+    <tr><td>TC-01</td><td>Full sample run</td><td>FR-01, FR-06–FR-10</td><td>All control totals in 13.2 match, and a record-level compare of ACCTDATA, TCATBALF (by full key) and TRANSACT (by TRAN-ID, all fields; TRAN-PROC-TS by date) shows no differences</td></tr>
     <tr><td>TC-02</td><td>Card number not in XREF</td><td>FR-02, BR-01</td><td>Reject 0100; account, category balance and TRANSACT unchanged</td></tr>
     <tr><td>TC-03</td><td>XREF points to missing account</td><td>FR-03, BR-02</td><td>Reject 0101</td></tr>
     <tr><td>TC-04</td><td>Amount takes WS-TEMP-BAL one cent over the limit / exactly at the limit</td><td>FR-04, BR-03</td><td>Over: reject 0102. At limit: posted</td></tr>
@@ -524,7 +525,7 @@ footer{color:var(--muted);font-size:12.5px;margin-top:24px}
   <table>
     <tr><th>Topic</th><th>Plan</th></tr>
     <tr><td>Data migration</td><td>Convert ACCTDATA, CARDXREF, TCATBALF (and TRANSACT history if kept) from EBCDIC zoned decimal using the layouts in section 8; reconcile record counts and balance totals per file.</td></tr>
-    <tr><td>Parallel run</td><td>TBD number of daily cycles. Feed the same DALYTRAN to both systems and compare every control total in 13.2 and the full reject set.</td></tr>
+    <tr><td>Parallel run</td><td>TBD number of daily cycles. Feed the same DALYTRAN to both systems and compare every control total in 13.2, the full reject set, and every ACCTDATA, TCATBALF and TRANSACT record field by field. Totals alone can match when amounts post to the wrong account or category, which INTCALC and TRANREPT would then use.</td></tr>
     <tr><td>Go / no-go criteria</td><td>Zero unexplained differences in control totals for all parallel cycles; KD decisions signed off.</td></tr>
     <tr><td>Rollback</td><td>TBD. Requires a pre-cutover snapshot of account and category balances, since POSTTRAN updates them in place.</td></tr>
   </table>
@@ -545,6 +546,7 @@ footer{color:var(--muted);font-size:12.5px;margin-top:24px}
     <tr><td>KD-07</td><td>No unit of work: category balance and account are updated before the TRANSACT write; an abend between them leaves a partial posting.</td><td>2000-POST-TRANSACTION</td><td>Fix (NFR-02)</td></tr>
     <tr><td>KD-08</td><td>Input DALYTRAN-PROC-TS is discarded and replaced with run time.</td><td>Lines 424–438</td><td>Replicate</td></tr>
     <tr><td>KD-09</td><td>A duplicate TRAN-ID gives status 22 on the TRANSACT write and abends U0999 after the category balance and account were already updated for that record.</td><td>2900-WRITE-TRANSACTION-FILE</td><td>Ask business (OQ-08)</td></tr>
+    <tr><td>KD-10</td><td>The XREFFILE and ACCTFILE reads and the ACCTFILE rewrite have INVALID KEY clauses but no file-status check, so other I/O errors on them do not reach 9999-ABEND-PROGRAM.</td><td>Lines 380–422, 554–559</td><td>Fix (abend on any unexpected status)</td></tr>
   </table>
   <h3>15.2 Open questions</h3>
   <table>
