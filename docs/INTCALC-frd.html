@@ -205,7 +205,7 @@ footer{color:var(--muted);font-size:12.5px;margin-top:24px}
       </g>
     </svg>
   </div>
-  <p class="note">The sources disagree. Control-M runs COMBTRAN straight after INTCALC, so <code>TRANSACT.BKUP(0)</code> is whatever the last daily TRANBKP produced and REPRO loads into a transaction KSDS that has not been emptied. The scripts back up and redefine the KSDS first and rebuild its alternate index afterwards (KD-09, OQ-03).</p>
+  <p class="note">The sources disagree. Control-M runs COMBTRAN straight after INTCALC, so <code>TRANSACT.BKUP(0)</code> is whichever generation was written last, by the daily TRANBKP or by TRANREPT (which also writes <code>TRANSACT.BKUP(+1)</code>), and REPRO loads into a transaction KSDS that has not been emptied. The scripts back up and redefine the KSDS first and rebuild its alternate index afterwards (KD-09, OQ-03).</p>
 
   <h3>3.2 Step and dataset flow</h3>
   <div class="diagram">
@@ -315,7 +315,7 @@ footer{color:var(--muted);font-size:12.5px;margin-top:24px}
     <tr><td><code>ACCTFILE</code></td><td>ACCTDATA.VSAM.KSDS</td><td>KSDS, 300</td><td>Account ID, 0, 11</td><td>CVACT01Y</td><td><span class="tag r">R</span> <span class="tag u">U</span> random (OPEN I-O)</td><td>Disclosure group lookup; balance and cycle-total update</td></tr>
     <tr><td><code>DISCGRP</code></td><td>DISCGRP.VSAM.KSDS</td><td>KSDS, 50</td><td>Group + type + category, 0, 16</td><td>CVTRA02Y</td><td><span class="tag r">R</span> random (OPEN INPUT)</td><td>Annual interest rate</td></tr>
     <tr><td><code>TRANSACT</code></td><td>SYSTRAN(+1)</td><td>GDG (LIMIT 5, SCRATCH), RECFM=F (unblocked), LRECL 350, <code>DISP=(NEW,CATLG,DELETE)</code></td><td>n/a</td><td>CVTRA05Y</td><td><span class="tag w">W</span> new generation (OPEN OUTPUT)</td><td>Generated interest transactions</td></tr>
-    <tr><td><code>SORTIN</code> (1)</td><td>TRANSACT.BKUP(0)</td><td>GDG (LIMIT 5, SCRATCH), FB 350 (as written by TRANBKP)</td><td>n/a</td><td>CVTRA05Y</td><td><span class="tag r">R</span></td><td>Transaction master backup</td></tr>
+    <tr><td><code>SORTIN</code> (1)</td><td>TRANSACT.BKUP(0)</td><td>GDG (LIMIT 5, SCRATCH), FB 350 (latest generation, written by TRANBKP or TRANREPT)</td><td>n/a</td><td>CVTRA05Y</td><td><span class="tag r">R</span></td><td>Transaction master backup</td></tr>
     <tr><td><code>SORTIN</code> (2)</td><td>SYSTRAN(0)</td><td>GDG, F 350</td><td>n/a</td><td>CVTRA05Y</td><td><span class="tag r">R</span></td><td>Interest transactions from INTCALC</td></tr>
     <tr><td><code>SORTOUT</code> / <code>TRANSACT</code></td><td>TRANSACT.COMBINED(+1)</td><td>GDG (LIMIT 5, SCRATCH), <code>DCB=(*.SORTIN)</code></td><td>Sorted on TRAN-ID 1–16</td><td>CVTRA05Y</td><td><span class="tag w">W</span> (STEP05R), <span class="tag r">R</span> (STEP10)</td><td>Merged transactions</td></tr>
     <tr><td><code>TRANVSAM</code></td><td>TRANSACT.VSAM.KSDS</td><td>KSDS, 350</td><td>Transaction ID, 0, 16</td><td>CVTRA05Y</td><td><span class="tag w">W</span> REPRO</td><td>Transaction master used by statements, reports and CICS</td></tr>
@@ -562,7 +562,7 @@ footer{color:var(--muted);font-size:12.5px;margin-top:24px}
     <tr><td>TC-08</td><td>Account with two cards</td><td>BR-11, KD-08</td><td>Interest transaction carries the first card returned by the AIX</td></tr>
     <tr><td>TC-09</td><td>Two runs with the same PARM, then COMBTRAN</td><td>BR-08, KD-04</td><td>Same IDs generated; record what REPRO does with the duplicates</td></tr>
     <tr><td>TC-10</td><td>Empty TCATBALF</td><td>FR-01</td><td>RC=0, empty SYSTRAN generation, no account changes</td></tr>
-    <tr><td>TC-11</td><td>Control-M order (no TRANBKP) versus script order</td><td>FR-09, FR-10, KD-09</td><td>Record the TRANSACT contents and IDCAMS RC for each; decide which is authoritative (OQ-03)</td></tr>
+    <tr><td>TC-11</td><td>Control-M order (no TRANBKP) versus script order, and with a TRANREPT run after the last TRANBKP</td><td>FR-09, FR-10, KD-09</td><td>Record the TRANSACT contents and IDCAMS RC for each; decide which is authoritative (OQ-03)</td></tr>
   </table>
 </section>
 
