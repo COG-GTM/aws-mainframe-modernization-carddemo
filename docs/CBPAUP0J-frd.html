@@ -515,8 +515,8 @@ footer{color:var(--muted);font-size:12.5px;margin-top:24px}
     <tr><th>ID</th><th>Scenario</th><th>Covers</th><th>Expected result</th></tr>
     <tr><td>TC-01</td><td>Sample data, scenario A</td><td>FR-01–FR-09, BR-05–BR-08</td><td>Totals as in 13.2 A; the database holds only the blank-key root</td></tr>
     <tr><td>TC-02</td><td>Sample data, scenarios B, C, D</td><td>FR-04, FR-07, BR-06</td><td>Totals and surviving accounts as in 13.2; surviving summaries byte-identical to the input (KD-02)</td></tr>
-    <tr><td>TC-03</td><td>Detail aged exactly expiry days / expiry − 1</td><td>BR-06</td><td>Deleted / kept</td></tr>
-    <tr><td>TC-04</td><td>Detail dated after the run date</td><td>BR-06</td><td>Kept</td></tr>
+    <tr><td>TC-03</td><td>Detail aged exactly expiry days / expiry − 1, each under a summary that also has a current approved detail (so the summary survives)</td><td>BR-06</td><td>Deleted / kept</td></tr>
+    <tr><td>TC-04</td><td>Detail dated after the run date, under a summary that also has a current approved detail</td><td>BR-06</td><td>Kept</td></tr>
     <tr><td>TC-05</td><td>Columns 1–2 of SYSIN non-numeric; checkpoint fields blank; debug <code>X</code></td><td>BR-01–BR-04</td><td>Expiry 5, checkpoint frequency <code>5</code>, display <code>10</code>, debug off</td></tr>
     <tr><td>TC-06</td><td>Account with one expired and one current approved detail</td><td>FR-06, FR-07, KD-02</td><td>Expired detail deleted; summary kept with original counts and amounts. Second run after the other detail expires: that detail deleted, summary still kept (in-memory approved count 1, KD-02)</td></tr>
     <tr><td>TC-07</td><td>Account with stored approved count 0 and two current declined details</td><td>BR-08, KD-01</td><td>Summary and both details deleted; "# DETAILS REC DELETED" does not include them</td></tr>
