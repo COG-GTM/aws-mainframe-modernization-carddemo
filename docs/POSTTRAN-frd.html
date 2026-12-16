@@ -509,6 +509,7 @@ footer{color:var(--muted);font-size:12.5px;margin-top:24px}
     <tr><td>TC-02</td><td>Card number not in XREF</td><td>FR-02, BR-01</td><td>Reject 0100; account, category balance and TRANSACT unchanged</td></tr>
     <tr><td>TC-03</td><td>XREF points to missing account</td><td>FR-03, BR-02</td><td>Reject 0101</td></tr>
     <tr><td>TC-04</td><td>Amount takes WS-TEMP-BAL one cent over the limit / exactly at the limit</td><td>FR-04, BR-03</td><td>Over: reject 0102. At limit: posted</td></tr>
+    <tr><td>TC-04a</td><td>Computed balance of 1,000,000,000.00 or more, e.g. limit 500.00 and balance 1,000,000,100.00</td><td>BR-03, KD-06</td><td>Legacy drops the high-order digit, checks 100.00 and posts. Target with full precision rejects 0102. Record as an expected difference if KD-06 is fixed</td></tr>
     <tr><td>TC-05</td><td>Origination date one day after / equal to expiry</td><td>FR-05, BR-04</td><td>After: reject 0103. Equal: posted</td></tr>
     <tr><td>TC-06</td><td>Over limit and expired</td><td>BR-04, KD-03</td><td>Single reject with 0103</td></tr>
     <tr><td>TC-07</td><td>Negative amount (return)</td><td>FR-08, BR-05</td><td>CURR-BAL decreases; CYC-DEBIT changes by the amount</td></tr>
