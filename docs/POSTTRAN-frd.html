@@ -367,7 +367,7 @@ footer{color:var(--muted);font-size:12.5px;margin-top:24px}
     <tr><td>TRAN-MERCHANT-ZIP</td><td class="num">252</td><td class="num">10</td><td>X(10)</td><td>VARCHAR(10)</td><td></td></tr>
     <tr><td>TRAN-CARD-NUM</td><td class="num">262</td><td class="num">16</td><td>X(16)</td><td>CHAR(16)</td><td>PAN: needs protection in target (NFR-03)</td></tr>
     <tr><td>TRAN-ORIG-TS</td><td class="num">278</td><td class="num">26</td><td>X(26)</td><td>CHAR(26), plus a parsed TIMESTAMP(6) column if wanted</td><td>Sample data uses <code>YYYY-MM-DD HH:MM:SS.ffffff</code>, but only the date prefix is validated (BR-04) and all 26 characters are copied, so keep the raw text</td></tr>
-    <tr><td>TRAN-PROC-TS</td><td class="num">304</td><td class="num">26</td><td>X(26)</td><td>TIMESTAMP(6)</td><td>Written as <code>YYYY-MM-DD-HH.MM.SS.hh0000</code> (Db2 style, hundredths)</td></tr>
+    <tr><td>TRAN-PROC-TS</td><td class="num">304</td><td class="num">26</td><td>X(26)</td><td>CHAR(26), plus a parsed TIMESTAMP(6) column if wanted</td><td>POSTTRAN writes <code>YYYY-MM-DD-HH.MM.SS.hh0000</code> (Db2 style, hundredths). Records added online by COTRN02C hold only a 10-character date, so retained history has both formats</td></tr>
     <tr><td>FILLER</td><td class="num">330</td><td class="num">20</td><td>X(20)</td><td>drop</td><td></td></tr>
   </table>
   <h3>8.2 ACCOUNT-RECORD (CVACT01Y, 300 bytes)</h3>
@@ -524,7 +524,7 @@ footer{color:var(--muted);font-size:12.5px;margin-top:24px}
   <h2>14. Cutover and rollback</h2>
   <table>
     <tr><th>Topic</th><th>Plan</th></tr>
-    <tr><td>Data migration</td><td>Convert ACCTDATA, CARDXREF, TCATBALF (and TRANSACT history if kept) from EBCDIC zoned decimal using the layouts in section 8; reconcile record counts and balance totals per file.</td></tr>
+    <tr><td>Data migration</td><td>Convert ACCTDATA, CARDXREF, TCATBALF (and TRANSACT history if kept) from EBCDIC zoned decimal using the layouts in section 8, keeping TRAN-ORIG-TS and TRAN-PROC-TS as raw text because online-entered history holds date-only values; reconcile record counts and balance totals per file.</td></tr>
     <tr><td>Parallel run</td><td>TBD number of daily cycles. Feed the same DALYTRAN to both systems and compare every control total in 13.2, the full reject set, and every ACCTDATA, TCATBALF and TRANSACT record field by field. Totals alone can match when amounts post to the wrong account or category, which INTCALC and TRANREPT would then use.</td></tr>
     <tr><td>Go / no-go criteria</td><td>Zero unexplained differences in control totals for all parallel cycles; KD decisions signed off.</td></tr>
     <tr><td>Rollback</td><td>TBD. Requires a pre-cutover snapshot of account and category balances, since POSTTRAN updates them in place.</td></tr>
