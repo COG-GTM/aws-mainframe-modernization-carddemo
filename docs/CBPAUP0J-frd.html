@@ -355,7 +355,7 @@ footer{color:var(--muted);font-size:12.5px;margin-top:24px}
 
 <section id="s8" class="mig">
   <h2>8. Data and record layouts</h2>
-  <p>Both segments mix packed decimal (COMP-3), binary halfwords (COMP) and EBCDIC text, so they cannot be converted with a single code-page translation: each field needs its own rule. Offsets are 0-based. In the sample unload (<code>app/app-authorization-ims-db2-mq/data/EBCDIC/AWS.M2.CARDDEMO.IMSDATA.DBPAUTP0.dat</code>, DFSURGU0 format, RECFM=VB) the segment data starts 39 bytes into each record after the 4-byte RDW and the unload prefix.</p>
+  <p>Both segments mix packed decimal (COMP-3), binary halfwords (COMP) and EBCDIC text, so they cannot be converted with a single code-page translation: each field needs its own rule. Offsets are 0-based. In the sample unload (<code>app/app-authorization-ims-db2-mq/data/EBCDIC/AWS.M2.CARDDEMO.IMSDATA.DBPAUTP0.dat</code>, DFSURGU0 format, RECFM=VB) the segment data starts 39 bytes into each segment record (140 bytes for PAUTSUM0, 240 for PAUTDTL1) after the 4-byte RDW and the unload prefix. The first and last records are 88-byte unload header and trailer records with no segment data: skip them in conversion and do not count them as summaries or details.</p>
   <h3>8.1 PAUTSUM0, pending authorization summary (CIPAUSMY, 100 bytes)</h3>
   <table>
     <tr><th>Field</th><th class="num">Offset</th><th class="num">Length</th><th>PIC / usage</th><th>Target type (proposed)</th><th>Conversion note</th></tr>
