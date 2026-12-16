@@ -552,7 +552,7 @@ footer{color:var(--muted);font-size:12.5px;margin-top:24px}
   <h3>13.3 Test cases</h3>
   <table>
     <tr><th>ID</th><th>Scenario</th><th>Covers</th><th>Expected result</th></tr>
-    <tr><td>TC-01</td><td>Scenario B full run</td><td>FR-01–FR-07</td><td>All totals in 13.2 match, and a record-level compare of ACCTDATA (all fields) and SYSTRAN (all fields; for the two timestamps, the format and the date part, which must fall between the run's start and end dates (the clock is read for each transaction) because TRANREPT selects transactions by <code>TRAN-PROC-DT</code>, bytes 305–314) shows no differences</td></tr>
+    <tr><td>TC-01</td><td>Scenario B full run</td><td>FR-01–FR-07</td><td>All totals in 13.2 match, and a record-level compare of ACCTDATA (all fields) and SYSTRAN (all fields except FILLER, bytes 331–350, which CBACT04C does not set; for the two timestamps, the format and the date part, which must fall between the run's start and end dates (the clock is read for each transaction) because TRANREPT selects transactions by <code>TRAN-PROC-DT</code>, bytes 305–314) shows no differences</td></tr>
     <tr><td>TC-02</td><td>Account group with its own rate row (e.g. <code>A000000000</code>)</td><td>FR-03, BR-02</td><td>Group rate used; no fallback message</td></tr>
     <tr><td>TC-03</td><td>Group <code>ZEROAPR</code></td><td>BR-05</td><td>No interest transaction; account still rewritten and cycle totals reset (BR-07), unless it is the last account in TCATBALF (KD-01)</td></tr>
     <tr><td>TC-04</td><td>Missing DEFAULT row for a (type, category) with a balance</td><td>BR-04, FR-08</td><td>U0999, "ERROR READING DEFAULT DISCLOSURE GROUP"</td></tr>
@@ -571,7 +571,7 @@ footer{color:var(--muted);font-size:12.5px;margin-top:24px}
   <table>
     <tr><th>Topic</th><th>Plan</th></tr>
     <tr><td>Data migration</td><td>Convert ACCTDATA, CARDXREF, TCATBALF, DISCGRP (and TRANSACT history if kept) from EBCDIC zoned decimal using section 8; reconcile record counts and balance totals per file.</td></tr>
-    <tr><td>Parallel run</td><td>TBD number of monthly cycles (OQ-13). Run both systems on the same pre-interest snapshot and compare every total in 13.2, every SYSTRAN record and every ACCTDATA record field by field. Because the run is monthly, a parallel run can also be repeated on restored month-end snapshots instead of waiting for live month ends.</td></tr>
+    <tr><td>Parallel run</td><td>TBD number of monthly cycles (OQ-13). Run both systems on the same pre-interest snapshot and compare every total in 13.2, every SYSTRAN record (FILLER excluded) and every ACCTDATA record field by field. Because the run is monthly, a parallel run can also be repeated on restored month-end snapshots instead of waiting for live month ends.</td></tr>
     <tr><td>Go / no-go criteria</td><td>Zero unexplained differences; decisions on KD-01, KD-02 and KD-04 signed off before the first parallel run.</td></tr>
     <tr><td>Rollback</td><td>TBD (OQ-13). Requires pre-run snapshots of ACCTDATA and of the transaction master (TRANSACT KSDS and its AIX). INTCALC changes balances and clears cycle totals in place, and COMBTRAN loads the interest transactions that statements (CREASTMT) read, so restoring only ACCTDATA would leave the interest on statements.</td></tr>
   </table>
