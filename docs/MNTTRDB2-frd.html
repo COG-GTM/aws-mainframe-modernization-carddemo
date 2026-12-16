@@ -1,0 +1,676 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MNTTRDB2 / TRANEXTR - Weekly Db2 Transaction Type Refresh - Functional Requirements Document</title>
+<style>
+:root{--ink:#1d2433;--muted:#5b6476;--line:#d7dce5;--bg:#f6f7fa;--card:#fff;--accent:#1f5fae;--accent-soft:#e8f0fb;--warn:#a15c00;--warn-soft:#fff4e0;--ok:#1e7a46;--bad:#b42318;--mig:#6b3fa0;--mig-soft:#f3edfa}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;font:15px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:var(--ink);background:var(--bg)}
+code,pre,.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.88em}
+code{background:#eef1f6;padding:1px 4px;border-radius:3px}
+.layout{display:grid;grid-template-columns:260px 1fr;min-height:100vh}
+nav.toc{position:sticky;top:0;height:100vh;overflow:auto;background:#fff;border-right:1px solid var(--line);padding:20px 16px;font-size:13.5px}
+nav.toc h2{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:16px 0 6px}
+nav.toc a{display:block;color:var(--ink);text-decoration:none;padding:3px 6px;border-radius:4px}
+nav.toc a:hover{background:var(--accent-soft)}
+nav.toc .mig a{color:var(--mig)}
+main{padding:28px 40px 80px;max-width:1180px}
+header.doc{background:#fff;border:1px solid var(--line);border-left:6px solid var(--accent);border-radius:8px;padding:20px 24px;margin-bottom:24px}
+header.doc h1{margin:0 0 4px;font-size:26px}
+header.doc .sub{color:var(--muted)}
+.badges{margin-top:10px;display:flex;gap:8px;flex-wrap:wrap}
+.badge{font-size:12px;padding:2px 8px;border-radius:12px;background:var(--accent-soft);color:var(--accent);border:1px solid #c9dbf3}
+.badge.mig{background:var(--mig-soft);color:var(--mig);border-color:#dccbef}
+.badge.warn{background:var(--warn-soft);color:var(--warn);border-color:#f3d9a8}
+.toolbar{display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin-top:14px;font-size:13.5px}
+.toolbar label{cursor:pointer}
+section{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:20px 24px;margin-bottom:20px}
+section.mig{border-top:4px solid var(--mig)}
+section h2{margin:0 0 12px;font-size:20px}
+section h3{margin:20px 0 8px;font-size:16px}
+section.mig h2::after{content:"Migration";font-size:11px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--mig);background:var(--mig-soft);border:1px solid #dccbef;border-radius:10px;padding:1px 8px;margin-left:10px;vertical-align:middle}
+table{width:100%;border-collapse:collapse;margin:8px 0 4px;font-size:13.5px}
+th,td{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top;overflow-wrap:anywhere}
+th{background:#f0f3f8;font-weight:600}
+table.kv th{width:220px}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.none{color:var(--muted);font-style:italic}
+.guide{background:var(--accent-soft);border-left:3px solid var(--accent);padding:8px 12px;margin:8px 0 12px;font-size:13.5px;color:#23426b;border-radius:0 4px 4px 0}
+.guide::before{content:"Guidance: ";font-weight:600}
+body.hide-guide .guide{display:none}
+.ph{background:#fff7d6;border:1px dashed #d8b84a;border-radius:3px;padding:0 4px;color:#7a5d00}
+.note{background:var(--warn-soft);border-left:3px solid var(--warn);padding:8px 12px;margin:8px 0;font-size:13.5px;border-radius:0 4px 4px 0}
+.evidence{font-size:12.5px;color:var(--muted)}
+.diagram{overflow-x:auto;border:1px solid var(--line);border-radius:6px;background:#fbfcfe;padding:8px;margin:8px 0}
+.diagram svg{display:block;margin:0 auto;max-width:100%;height:auto}
+.legend{font-size:12.5px;color:var(--muted);margin-top:4px}
+.tag{display:inline-block;font-size:11.5px;padding:0 6px;border-radius:3px;border:1px solid var(--line);background:#f6f7fa;white-space:nowrap}
+.tag.r{color:#1f5fae;border-color:#c9dbf3;background:#eef4fc}
+.tag.w{color:#1e7a46;border-color:#bfe3cd;background:#edf8f1}
+.tag.u{color:#a15c00;border-color:#f3d9a8;background:#fff6e6}
+.tag.x{color:#b42318;border-color:#f4c7c3;background:#fdf0ef}
+body[data-stream="batch"] .online-only{display:none}
+body[data-stream="online"] .batch-only{display:none}
+.signoff td{height:34px}
+footer{color:var(--muted);font-size:12.5px;margin-top:24px}
+@media print{nav.toc,.toolbar{display:none}.layout{display:block}main{padding:0;max-width:none}section{break-inside:avoid-page}body{background:#fff}}
+@media (max-width:900px){.layout{display:block}nav.toc{position:static;height:auto}main{padding:16px}}
+</style>
+</head>
+<body data-stream="batch" class="hide-guide">
+<div class="layout">
+<nav class="toc">
+  <strong>FRD: MNTTRDB2 / TRANEXTR</strong>
+  <h2>Core</h2>
+  <a href="#s0">0. Document control</a>
+  <a href="#s1">1. Stream identity</a>
+  <a href="#s2">2. Purpose and scope</a>
+  <a href="#s3">3. Flow diagram</a>
+  <a href="#s4">4. Dependencies</a>
+  <a href="#s6">6. Functional requirements</a>
+  <a href="#s7">7. Business rules catalog</a>
+  <h2>Migration</h2>
+  <div class="mig">
+  <a href="#s8">8. Data and record layouts</a>
+  <a href="#s9">9. Error handling, restart, recovery</a>
+  <a href="#s10">10. Scheduling, SLAs, volumes</a>
+  <a href="#s11">11. Non-functional requirements</a>
+  <a href="#s12">12. Target-state mapping</a>
+  <a href="#s13">13. Parity test plan</a>
+  <a href="#s14">14. Cutover and rollback</a>
+  <a href="#s15">15. Known defects, risks, open questions</a>
+  <a href="#s16">16. Traceability matrix</a>
+  <a href="#s17">17. Glossary</a>
+  <a href="#s18">18. Sign-off</a>
+  </div>
+</nav>
+<main>
+
+<header class="doc">
+  <h1>MNTTRDB2 / TRANEXTR: Weekly Db2 Transaction Type Refresh</h1>
+  <div class="sub">CardDemo · Batch job stream (optional Db2 module <code>app/app-transaction-type-db2</code>) · Functional Requirements Document</div>
+  <div class="badges">
+    <span class="badge">Status: Draft</span>
+    <span class="badge">Version 0.1</span>
+    <span class="badge mig">Migration wave: TBD</span>
+    <span class="badge warn">No Db2 baseline run (see 13)</span>
+  </div>
+  <p class="evidence">Built from <code>docs/frd-template.html</code>. Facts come from the repository source; values marked <strong>TBD</strong> are not in the repository and each has an open question in 15.2. Section 5 (Screens and interaction) applies to online streams only and is omitted.</p>
+</header>
+
+<section id="s0">
+  <h2>0. Document control</h2>
+  <table class="kv">
+    <tr><th>Document ID</th><td>FRD-CARDDEMO-MNTTRDB2</td></tr>
+    <tr><th>Author</th><td>Devin (draft for review)</td></tr>
+    <tr><th>Reviewers</th><td>TBD: business SME (transaction reference data), Db2 DBA, application SME, target architect, QA lead (OQ-06)</td></tr>
+    <tr><th>Source baseline</th><td><code>COG-GTM/aws-mainframe-modernization-carddemo</code>, branch <code>main</code>, commit <code>0fadce64</code></td></tr>
+    <tr><th>Last updated</th><td>2026-12-15</td></tr>
+  </table>
+  <h3>Revision history</h3>
+  <table>
+    <tr><th>Version</th><th>Date</th><th>Author</th><th>Change</th></tr>
+    <tr><td>0.1</td><td>2026-12-15</td><td>Devin</td><td>Initial draft from source analysis, a GnuCOBOL control-flow harness for COBTUPDT (SQL stubbed) and an emulation of the TRANEXTR unload on the Db2 seed rows</td></tr>
+  </table>
+</section>
+
+<section id="s1">
+  <h2>1. Stream identity</h2>
+  <table class="kv">
+    <tr><th>Stream name</th><td>Weekly Db2 transaction type refresh (Control-M folder <code>WEEKLY-TransactionTypesDBRefresh</code>)</td></tr>
+    <tr><th>Stream type</th><td>Batch</td></tr>
+    <tr><th>Job(s)</th><td><code>app/app-transaction-type-db2/jcl/MNTTRDB2.jcl</code> (one step, <code>STEP1</code>), then <code>app/app-transaction-type-db2/jcl/TRANEXTR.jcl</code> (five steps, <code>STEP10</code>–<code>STEP50</code>)</td></tr>
+    <tr><th>Programs</th><td><code>COBTUPDT</code> (COBOL with embedded static SQL, <code>app/app-transaction-type-db2/cbl/COBTUPDT.cbl</code>), run under <code>IKJEFT01</code> / <code>DSN RUN</code>. IBM utilities: <code>DSNTIAUL</code>, <code>IEBGENER</code>, <code>IEFBR14</code>.</td></tr>
+    <tr><th>Application</th><td>CardDemo, optional "transaction type Db2" extension</td></tr>
+    <tr><th>Business owner</th><td>TBD (OQ-06)</td></tr>
+    <tr><th>Technical owner</th><td>TBD (OQ-06)</td></tr>
+    <tr><th>Frequency and trigger</th><td>Weekly per Control-M (<code>app/scheduler/CardDemo.controlm</code>): MNTTRDB2 sets condition <code>WEEKLY-TransactionTypesDBRefresh-MNTTRDB2</code>, which starts smart folder <code>TransactionTypesDBRefresh</code> (job TRANEXTR, folder <code>DAYS="SA"</code>). The TRANEXTR JCL comment says it "runs once a day" (KD-07, OQ-03). Neither job is in CA-7 or <code>scripts/run_full_batch.sh</code>. Clock time: TBD; the jobs carry <code>TIMETO="23:00"</code> and no <code>TIMEFROM</code> (OQ-02).</td></tr>
+    <tr><th>Criticality</th><td>TBD (OQ-06). The stream maintains the reference list of transaction types and publishes it, with the category list, as flat files that feed the transaction type and category VSAM files read by the transaction report (TRANREPT / CBTRN03C).</td></tr>
+  </table>
+</section>
+
+<section id="s2">
+  <h2>2. Purpose and scope</h2>
+  <h3>2.1 Business purpose</h3>
+  <p>Keeps the list of transaction types (for example 01 Purchase, 02 Payment, 03 Credit) current. Once a week a change file adds, renames or removes transaction types in the Db2 master table. The stream then publishes the full list of transaction types and transaction categories (type + 4-digit category, for example 01/0001 Regular Sales Draft) as fixed-width files, keeping the previous versions as backups, so the batch reports that still read VSAM pick up the same codes and descriptions as the online Db2 screens.</p>
+  <h3>2.2 Technical summary</h3>
+  <p><strong>MNTTRDB2</strong> runs <code>COBTUPDT</code> under the TSO terminal monitor program against Db2 subsystem <code>DAZ1</code>, plan <code>CARDDEMO</code>. COBTUPDT reads the sequential file <code>INPFILE</code> (53-byte records: action, type, description) and for each record runs an <code>INSERT</code>, <code>UPDATE</code> or <code>DELETE</code> on <code>CARDDEMO.TRANSACTION_TYPE</code>. Errors are displayed, set RC=4 and processing continues; there is no explicit COMMIT or ROLLBACK.</p>
+  <p><strong>TRANEXTR</strong> copies the current <code>TRANTYPE.PS</code> and <code>TRANCATG.PS</code> to new GDG generations (IEBGENER), deletes both files (IEFBR14), and recreates them with two <code>DSNTIAUL</code> unloads that build 60-byte records matching copybooks <code>CVTRA03Y</code> and <code>CVTRA04Y</code>. Reloading the VSAM KSDS files from these flat files is done by separate jobs (<code>app/jcl/TRANTYPE.jcl</code>, <code>app/jcl/TRANCATG.jcl</code>) that no scheduler source chains to TRANEXTR (KD-08, OQ-04).</p>
+  <h3>2.3 In scope / out of scope</h3>
+  <table>
+    <tr><th>In scope</th><th>Out of scope</th></tr>
+    <tr><td>
+      <ul>
+        <li>Jobs MNTTRDB2 and TRANEXTR, program COBTUPDT</li>
+        <li>Db2 tables <code>CARDDEMO.TRANSACTION_TYPE</code> (updated) and <code>CARDDEMO.TRANSACTION_TYPE_CATEGORY</code> (read)</li>
+        <li>Flat files TRANTYPE.PS, TRANCATG.PS and their backup GDGs</li>
+        <li>Control-M position of both jobs</li>
+      </ul></td>
+    <td>
+      <ul>
+        <li>Production of INPFILE (no job in the repository creates it; OQ-01)</li>
+        <li>VSAM reload jobs TRANTYPE and TRANCATG (<code>app/jcl/</code>) and the report TRANREPT, referenced as downstream dependencies only</li>
+        <li>Online maintenance of the same table (CICS transactions <code>CTTU</code> / <code>CTLI</code>, programs COTRTUPC / COTRTLIC), a separate online stream</li>
+        <li>One-time Db2 setup (<code>CREADB21.jcl</code>, <code>ctl/DB2*.ctl</code>, <code>ddl/*.ddl</code>) and GDG base definition (<code>app/jcl/DEFGDGD.jcl</code>)</li>
+        <li>The Control-M neighbour folder <code>DisclosureGroupsRefresh</code>, which shares only the start condition</li>
+      </ul></td></tr>
+  </table>
+</section>
+
+<section id="s3">
+  <h2>3. Flow diagram</h2>
+  <h3>3.1 Job chain (Control-M) and data hand-off</h3>
+  <div class="diagram">
+    <svg viewBox="0 0 960 400" width="960" role="img" aria-label="Control-M chain: MNTTRDB2 sets a condition that starts the TransactionTypesDBRefresh smart folder (TRANEXTR) and the DisclosureGroupsRefresh smart folder; TRANEXTR output is reloaded to VSAM by the TRANTYPE and TRANCATG jobs and read by TRANREPT">
+      <defs><marker id="m1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#5b6476"/></marker></defs>
+      <g font-size="13" text-anchor="middle">
+        <text x="20" y="24" font-size="11.5" fill="#5b6476" text-anchor="start">Folder WEEKLY-TransactionTypesDBRefresh</text>
+        <rect x="20" y="40" width="180" height="78" rx="6" fill="#e8f0fb" stroke="#1f5fae" stroke-width="2.5"/>
+        <text x="110" y="66" font-weight="700" font-size="14">MNTTRDB2</text><text x="110" y="84" font-size="11.5">STEP1 IKJEFT01</text><text x="110" y="100" font-size="11.5">DSN RUN COBTUPDT</text>
+        <text x="352" y="136" font-size="11.5" fill="#5b6476">Smart folder TransactionTypesDBRefresh (DAYS=SA)</text>
+        <rect x="262" y="40" width="180" height="78" rx="6" fill="#e8f0fb" stroke="#1f5fae" stroke-width="2.5"/>
+        <text x="352" y="66" font-weight="700" font-size="14">TRANEXTR</text><text x="352" y="84" font-size="11.5">STEP10–STEP50</text><text x="352" y="100" font-size="11.5">backup + DSNTIAUL unload</text>
+        <text x="98" y="150" font-size="11" fill="#5b6476">OUTCOND +</text>
+        <text x="98" y="164" font-size="11" fill="#5b6476">…-MNTTRDB2</text>
+        <rect x="262" y="180" width="680" height="62" rx="6" fill="#fff" stroke="#9aa3b5" stroke-dasharray="5 3"/>
+        <text x="602" y="200" font-size="11.5" fill="#5b6476">Smart folder DisclosureGroupsRefresh (DAYS=SA), neighbour only: same start condition, no shared data</text>
+        <text x="372" y="226" font-size="12">CLOSEFIL</text><text x="522" y="226" font-size="12">DISCGRP</text><text x="672" y="226" font-size="12">WAITSTEP</text><text x="822" y="226" font-size="12">OPENFIL</text>
+        <g stroke="#9aa3b5" stroke-width="1.2"><line x1="404" y1="222" x2="486" y2="222" marker-end="url(#m1)"/><line x1="556" y1="222" x2="632" y2="222" marker-end="url(#m1)"/><line x1="712" y1="222" x2="782" y2="222" marker-end="url(#m1)"/></g>
+        <line x1="200" y1="79" x2="260" y2="79" stroke="#5b6476" stroke-width="1.5" marker-end="url(#m1)"/>
+        <polyline points="150,118 150,211 318,211" fill="none" stroke="#5b6476" stroke-width="1.5" marker-end="url(#m1)"/>
+        <rect x="560" y="40" width="170" height="78" rx="6" fill="#fff" stroke="#9aa3b5"/>
+        <text x="645" y="64" font-weight="600">TRANTYPE / TRANCATG</text><text x="645" y="82" font-size="11.5">app/jcl, IDCAMS</text><text x="645" y="98" font-size="11.5">DELETE, DEFINE, REPRO</text>
+        <rect x="780" y="40" width="160" height="78" rx="6" fill="#fff" stroke="#9aa3b5"/>
+        <text x="860" y="64" font-weight="600">TRANREPT</text><text x="860" y="82" font-size="11.5">PGM=CBTRN03C</text><text x="860" y="98" font-size="11.5">reads both KSDS</text>
+        <line x1="442" y1="79" x2="558" y2="79" stroke="#a15c00" stroke-width="1.5" stroke-dasharray="3 3" marker-end="url(#m1)"/>
+        <text x="500" y="70" font-size="11" fill="#a15c00">*.PS files</text>
+        <line x1="730" y1="79" x2="778" y2="79" stroke="#a15c00" stroke-width="1.5" stroke-dasharray="3 3" marker-end="url(#m1)"/>
+        <text x="480" y="285" font-size="12" fill="#5b6476">Solid arrows: Control-M conditions (TRANEXTR and CLOSEFIL both wait for WEEKLY-TransactionTypesDBRefresh-MNTTRDB2; both smart folders delete it when they end).</text>
+        <text x="480" y="305" font-size="12" fill="#5b6476">Dashed orange arrows: data hand-off only. No scheduler source makes TRANTYPE / TRANCATG wait for TRANEXTR (KD-08, OQ-04).</text>
+        <text x="480" y="325" font-size="12" fill="#5b6476">CA-7 runs TRANTYPE (CLOSEFIL → TRANTYPE → WAITSTEP, SCHID 030) and TRANCATG (CLOSEFIL1 → TRANCATG → WAITSTEP, SCHID 031) in its own chain;</text>
+        <text x="480" y="345" font-size="12" fill="#5b6476">scripts/run_full_batch.sh submits jcl/TRANTYPE.jcl as job 9. MNTTRDB2 and TRANEXTR appear in neither.</text>
+        <text x="480" y="375" font-size="12" fill="#5b6476">No CLOSEFIL / OPENFIL around MNTTRDB2 or TRANEXTR: the Db2 tables are not CICS files, and online CTTU / CTLI can update them while the stream runs (OQ-11).</text>
+      </g>
+    </svg>
+  </div>
+
+  <h3>3.2 Step and dataset flow</h3>
+  <div class="diagram">
+    <svg viewBox="0 0 960 520" width="960" role="img" aria-label="Datasets and tables used by MNTTRDB2 STEP1 and TRANEXTR STEP10 to STEP50">
+      <defs><marker id="m2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="#5b6476"/></marker></defs>
+      <g font-size="12.5" text-anchor="middle">
+        <text x="480" y="20" font-weight="600" fill="#1f5fae">MNTTRDB2</text>
+        <rect x="10" y="32" width="270" height="50" rx="4" fill="#eef4fc" stroke="#1f5fae"/>
+        <text x="145" y="52" font-weight="600">INPFILE</text><text x="145" y="70" font-size="11.5">DSN=INPFILE (placeholder), F 53</text>
+        <rect x="370" y="32" width="220" height="50" rx="6" fill="#e8f0fb" stroke="#1f5fae" stroke-width="2.5"/>
+        <text x="480" y="52" font-weight="700">STEP1</text><text x="480" y="70" font-size="11.5">IKJEFT01 → COBTUPDT</text>
+        <rect x="680" y="32" width="270" height="50" rx="4" fill="#fff6e6" stroke="#a15c00"/>
+        <text x="815" y="52" font-weight="600">CARDDEMO.TRANSACTION_TYPE</text><text x="815" y="70" font-size="11.5">Db2 DAZ1, INSERT / UPDATE / DELETE</text>
+        <line x1="280" y1="57" x2="368" y2="57" stroke="#5b6476" stroke-width="1.5" marker-end="url(#m2)"/>
+        <line x1="590" y1="57" x2="678" y2="57" stroke="#5b6476" stroke-width="1.5" marker-end="url(#m2)"/>
+        <line x1="10" y1="104" x2="950" y2="104" stroke="#d7dce5"/>
+        <text x="480" y="124" font-weight="600" fill="#1f5fae">TRANEXTR (HLQ = AWS.M2.CARDDEMO)</text>
+
+        <rect x="10" y="140" width="270" height="50" rx="4" fill="#eef4fc" stroke="#1f5fae"/>
+        <text x="145" y="160" font-weight="600">TRANTYPE.PS (previous)</text><text x="145" y="178" font-size="11.5">DISP=SHR</text>
+        <rect x="370" y="140" width="220" height="50" rx="6" fill="#fff" stroke="#9aa3b5"/>
+        <text x="480" y="160" font-weight="700">STEP10</text><text x="480" y="178" font-size="11.5">IEBGENER (no COND)</text>
+        <rect x="680" y="140" width="270" height="50" rx="4" fill="#edf8f1" stroke="#1e7a46"/>
+        <text x="815" y="160" font-weight="600">TRANTYPE.BKUP(+1)</text><text x="815" y="178" font-size="11.5">GDG LIMIT 5, FB 60/600, new</text>
+
+        <rect x="10" y="210" width="270" height="50" rx="4" fill="#eef4fc" stroke="#1f5fae"/>
+        <text x="145" y="230" font-weight="600">TRANCATG.PS (previous)</text><text x="145" y="248" font-size="11.5">DISP=SHR</text>
+        <rect x="370" y="210" width="220" height="50" rx="6" fill="#fff" stroke="#9aa3b5"/>
+        <text x="480" y="230" font-weight="700">STEP20</text><text x="480" y="248" font-size="11.5">IEBGENER, COND=(0,NE)</text>
+        <rect x="680" y="210" width="270" height="50" rx="4" fill="#edf8f1" stroke="#1e7a46"/>
+        <text x="815" y="230" font-weight="600">TRANCATG.PS.BKUP(+1)</text><text x="815" y="248" font-size="11.5">GDG LIMIT 5, FB 60/600, new</text>
+
+        <rect x="10" y="280" width="270" height="50" rx="4" fill="#fdf0ef" stroke="#b42318"/>
+        <text x="145" y="300" font-weight="600">TRANTYPE.PS, TRANCATG.PS</text><text x="145" y="318" font-size="11.5">DISP=(MOD,DELETE,DELETE)</text>
+        <rect x="370" y="280" width="220" height="50" rx="6" fill="#fff" stroke="#9aa3b5"/>
+        <text x="480" y="300" font-weight="700">STEP30</text><text x="480" y="318" font-size="11.5">IEFBR14, COND=(0,NE)</text>
+
+        <rect x="10" y="350" width="270" height="50" rx="4" fill="#eef4fc" stroke="#1f5fae"/>
+        <text x="145" y="370" font-weight="600">CARDDEMO.TRANSACTION_TYPE</text><text x="145" y="388" font-size="11.5">SELECT … ORDER BY TR_TYPE</text>
+        <rect x="370" y="350" width="220" height="50" rx="6" fill="#e8f0fb" stroke="#1f5fae" stroke-width="2.5"/>
+        <text x="480" y="370" font-weight="700">STEP40</text><text x="480" y="388" font-size="11.5">DSNTIAUL, COND=(0,NE)</text>
+        <rect x="680" y="350" width="270" height="50" rx="4" fill="#edf8f1" stroke="#1e7a46"/>
+        <text x="815" y="370" font-weight="600">TRANTYPE.PS (new)</text><text x="815" y="388" font-size="11.5">SYSREC00, 60-byte rows (CVTRA03Y)</text>
+
+        <rect x="10" y="420" width="270" height="50" rx="4" fill="#eef4fc" stroke="#1f5fae"/>
+        <text x="145" y="440" font-weight="600">…TRANSACTION_TYPE_CATEGORY</text><text x="145" y="458" font-size="11.5">ORDER BY type, category</text>
+        <rect x="370" y="420" width="220" height="50" rx="6" fill="#e8f0fb" stroke="#1f5fae" stroke-width="2.5"/>
+        <text x="480" y="440" font-weight="700">STEP50</text><text x="480" y="458" font-size="11.5">DSNTIAUL, COND=(4,LT)</text>
+        <rect x="680" y="420" width="270" height="50" rx="4" fill="#edf8f1" stroke="#1e7a46"/>
+        <text x="815" y="440" font-weight="600">TRANCATG.PS (new)</text><text x="815" y="458" font-size="11.5">SYSREC00, 60-byte rows (CVTRA04Y)</text>
+
+        <g stroke="#5b6476" stroke-width="1.5">
+          <line x1="280" y1="165" x2="368" y2="165" marker-end="url(#m2)"/><line x1="590" y1="165" x2="678" y2="165" marker-end="url(#m2)"/>
+          <line x1="280" y1="235" x2="368" y2="235" marker-end="url(#m2)"/><line x1="590" y1="235" x2="678" y2="235" marker-end="url(#m2)"/>
+          <line x1="368" y1="305" x2="282" y2="305" marker-end="url(#m2)"/>
+          <line x1="280" y1="375" x2="368" y2="375" marker-end="url(#m2)"/><line x1="590" y1="375" x2="678" y2="375" marker-end="url(#m2)"/>
+          <line x1="280" y1="445" x2="368" y2="445" marker-end="url(#m2)"/><line x1="590" y1="445" x2="678" y2="445" marker-end="url(#m2)"/>
+        </g>
+        <g stroke="#9aa3b5" stroke-width="1.2">
+          <line x1="480" y1="190" x2="480" y2="208" marker-end="url(#m2)"/><line x1="480" y1="260" x2="480" y2="278" marker-end="url(#m2)"/>
+          <line x1="480" y1="330" x2="480" y2="348" marker-end="url(#m2)"/><line x1="480" y1="400" x2="480" y2="418" marker-end="url(#m2)"/>
+        </g>
+        <text x="325" y="298" font-size="11" fill="#b42318">delete</text>
+        <text x="480" y="500" font-size="12" fill="#5b6476">COND=(0,NE): skip if any earlier step ended RC≠0. COND=(4,LT): skip only if an earlier step ended RC&gt;4 (KD-11).</text>
+      </g>
+    </svg>
+  </div>
+  <p class="legend">Blue: input. Green: output. Orange: updated in place. Red: deleted. Flat-file names have the prefix <code>AWS.M2.CARDDEMO.</code></p>
+
+  <h3>3.3 Program logic flow (COBTUPDT)</h3>
+  <div class="diagram">
+    <svg viewBox="0 0 960 560" width="960" role="img" aria-label="COBTUPDT logic flow">
+      <defs><marker id="m3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#5b6476"/></marker></defs>
+      <g font-size="12.5" text-anchor="middle" stroke-width="1.5">
+        <rect x="330" y="10" width="300" height="40" rx="20" fill="#e8f0fb" stroke="#1f5fae"/><text x="480" y="35">Open INPFILE (0001-OPEN-FILES)</text>
+        <rect x="670" y="10" width="270" height="40" rx="4" fill="#fdf0ef" stroke="#b42318"/><text x="805" y="27" font-size="11.5">Status ≠ 00: display only, continue</text><text x="805" y="42" font-size="11.5">(reads then never reach end: KD-01)</text>
+        <rect x="330" y="80" width="300" height="40" rx="4" fill="#fff" stroke="#9aa3b5"/><text x="480" y="105">Read next record (1002-READ-RECORDS)</text>
+        <polygon points="480,150 570,185 480,220 390,185" fill="#fff" stroke="#9aa3b5"/><text x="480" y="190">End of file?</text>
+        <rect x="20" y="160" width="270" height="56" rx="20" fill="#e8f0fb" stroke="#1f5fae"/><text x="155" y="183">Close INPFILE (2001), STOP RUN</text><text x="155" y="201">RC=4 if any error, else 0</text>
+        <polygon points="480,250 620,285 480,320 340,285" fill="#fff" stroke="#9aa3b5"/><text x="480" y="280">Column 1</text><text x="480" y="295">(1003-TREAT-RECORD)</text>
+        <rect x="20" y="370" width="160" height="50" rx="4" fill="#edf8f1" stroke="#1e7a46"/><text x="100" y="391">'A' INSERT</text><text x="100" y="408" font-size="11">10031-INSERT-DB</text>
+        <rect x="210" y="370" width="160" height="50" rx="4" fill="#fff6e6" stroke="#a15c00"/><text x="290" y="391">'U' UPDATE</text><text x="290" y="408" font-size="11">10032-UPDATE-DB</text>
+        <rect x="400" y="370" width="160" height="50" rx="4" fill="#fdf0ef" stroke="#b42318"/><text x="480" y="391">'D' DELETE</text><text x="480" y="408" font-size="11">10033-DELETE-DB</text>
+        <rect x="590" y="370" width="160" height="50" rx="4" fill="#fff" stroke="#9aa3b5"/><text x="670" y="391">'*' comment</text><text x="670" y="408" font-size="11">ignored</text>
+        <rect x="780" y="370" width="160" height="50" rx="4" fill="#fdf0ef" stroke="#b42318"/><text x="860" y="391">other</text><text x="860" y="408" font-size="11">TYPE NOT VALID, RC=4</text>
+        <rect x="20" y="455" width="540" height="62" rx="4" fill="#fff" stroke="#9aa3b5"/>
+        <text x="290" y="476">SQLCODE = 0: "RECORD … SUCCESSFULLY"</text>
+        <text x="290" y="493">+100 (U, D): "No records found."   &lt; 0: "Error accessing: … SQLCODE:"</text>
+        <text x="290" y="510" font-size="11.5">Errors: 9999-ABEND displays the message, sets RC=4 and returns (no abend)</text>
+        <g stroke="#5b6476" fill="none">
+          <line x1="480" y1="50" x2="480" y2="78" marker-end="url(#m3)"/>
+          <line x1="630" y1="30" x2="668" y2="30" stroke-dasharray="3 3" marker-end="url(#m3)"/>
+          <line x1="480" y1="120" x2="480" y2="148" marker-end="url(#m3)"/>
+          <line x1="390" y1="185" x2="292" y2="187" marker-end="url(#m3)"/>
+          <line x1="480" y1="220" x2="480" y2="248" marker-end="url(#m3)"/>
+          <line x1="480" y1="320" x2="480" y2="345"/>
+          <line x1="100" y1="345" x2="860" y2="345"/>
+          <line x1="100" y1="345" x2="100" y2="368" marker-end="url(#m3)"/>
+          <line x1="290" y1="345" x2="290" y2="368" marker-end="url(#m3)"/>
+          <line x1="480" y1="345" x2="480" y2="368" marker-end="url(#m3)"/>
+          <line x1="670" y1="345" x2="670" y2="368" marker-end="url(#m3)"/>
+          <line x1="860" y1="345" x2="860" y2="368" marker-end="url(#m3)"/>
+          <line x1="100" y1="420" x2="100" y2="453" marker-end="url(#m3)"/>
+          <line x1="290" y1="420" x2="290" y2="453" marker-end="url(#m3)"/>
+          <line x1="480" y1="420" x2="480" y2="453" marker-end="url(#m3)"/>
+          <polyline points="560,486 945,486 945,100 632,100" marker-end="url(#m3)"/>
+          <line x1="670" y1="420" x2="670" y2="486"/>
+          <line x1="860" y1="420" x2="860" y2="486"/>
+        </g>
+        <g font-size="11" fill="#5b6476">
+          <text x="340" y="178">yes</text><text x="494" y="238">no</text>
+          <text x="900" y="300">next record</text>
+        </g>
+      </g>
+    </svg>
+  </div>
+  <p class="legend">Paragraph names refer to <code>app/app-transaction-type-db2/cbl/COBTUPDT.cbl</code>. Every branch returns to the next read; no error stops the loop.</p>
+</section>
+
+<section id="s4">
+  <h2>4. Dependencies</h2>
+  <p class="evidence">Access: <span class="tag r">R</span> read, <span class="tag w">W</span> write/insert, <span class="tag u">U</span> update, <span class="tag x">D</span> delete.</p>
+  <h3>4.1 Files (VSAM, sequential, GDG)</h3>
+  <table>
+    <tr><th>Job / DD</th><th>Dataset</th><th>Organization</th><th>Key</th><th>Layout</th><th>Access</th><th>Purpose</th></tr>
+    <tr><td>MNTTRDB2 <code>INPFILE</code></td><td><code>INPFILE</code> (literal DSN, not qualified; KD-10)</td><td>PS. COBOL: <code>ORGANIZATION SEQUENTIAL</code>, <code>RECORDING MODE F</code>, 53-byte record. DCB not coded in JCL: TBD (OQ-01)</td><td>n/a</td><td>Inline FD <code>WS-INPUT-VARS</code> / <code>WS-INPUT-REC</code> (8.1)</td><td><span class="tag r">R</span> sequential</td><td>Add / update / delete requests</td></tr>
+    <tr><td>TRANEXTR STEP10 <code>SYSUT1</code></td><td>AWS.M2.CARDDEMO.TRANTYPE.PS</td><td>PS, 60-byte records</td><td>n/a</td><td>CVTRA03Y</td><td><span class="tag r">R</span> (DISP=SHR)</td><td>Previous transaction type file, backed up</td></tr>
+    <tr><td>TRANEXTR STEP10 <code>SYSUT2</code></td><td>AWS.M2.CARDDEMO.TRANTYPE.BKUP(+1)</td><td>GDG (LIMIT 5, SCRATCH, <code>app/jcl/DEFGDGD.jcl</code>), FB, LRECL 60, BLKSIZE 600</td><td>n/a</td><td>CVTRA03Y</td><td><span class="tag w">W</span> new generation, DISP=(NEW,CATLG)</td><td>Backup</td></tr>
+    <tr><td>TRANEXTR STEP20 <code>SYSUT1</code></td><td>AWS.M2.CARDDEMO.TRANCATG.PS</td><td>PS, 60-byte records</td><td>n/a</td><td>CVTRA04Y</td><td><span class="tag r">R</span> (DISP=SHR)</td><td>Previous category file, backed up</td></tr>
+    <tr><td>TRANEXTR STEP20 <code>SYSUT2</code></td><td>AWS.M2.CARDDEMO.TRANCATG.PS.BKUP(+1)</td><td>GDG (LIMIT 5, SCRATCH), FB, LRECL 60, BLKSIZE 600</td><td>n/a</td><td>CVTRA04Y</td><td><span class="tag w">W</span> new generation</td><td>Backup. Note the base name differs in pattern from TRANTYPE.BKUP</td></tr>
+    <tr><td>TRANEXTR STEP30 <code>DD01</code>, <code>DD02</code></td><td>TRANTYPE.PS, TRANCATG.PS</td><td>PS</td><td>n/a</td><td>n/a</td><td><span class="tag x">D</span> DISP=(MOD,DELETE,DELETE)</td><td>Remove previous files before unload</td></tr>
+    <tr><td>TRANEXTR STEP40 <code>SYSREC00</code></td><td>AWS.M2.CARDDEMO.TRANTYPE.PS</td><td>PS, DISP=(NEW,CATLG,DELETE), SPACE=(TRK,(1,1),RLSE). No DCB in JCL: record format and length are set by DSNTIAUL from the 60-byte result column</td><td>n/a (sorted by TR_TYPE)</td><td>CVTRA03Y</td><td><span class="tag w">W</span></td><td>New transaction type file</td></tr>
+    <tr><td>TRANEXTR STEP50 <code>SYSREC00</code></td><td>AWS.M2.CARDDEMO.TRANCATG.PS</td><td>As STEP40</td><td>n/a (sorted by type, category)</td><td>CVTRA04Y</td><td><span class="tag w">W</span></td><td>New category file</td></tr>
+    <tr><td>TRANEXTR STEP40/50 <code>SYSPUNCH</code></td><td>DUMMY</td><td>n/a</td><td>n/a</td><td>n/a</td><td>n/a</td><td>DSNTIAUL LOAD control statements discarded</td></tr>
+  </table>
+  <p class="note">The stream does not open any VSAM file. <code>TRANTYPE.VSAM.KSDS</code> (KEYS(2 0), RECORDSIZE(60 60)) and <code>TRANCATG.VSAM.KSDS</code> (KEYS(6 0), RECORDSIZE(60 60)) are rebuilt from the PS files by <code>app/jcl/TRANTYPE.jcl</code> and <code>app/jcl/TRANCATG.jcl</code> (IDCAMS DELETE / DEFINE / REPRO), listed in 4.7.</p>
+  <h3>4.2 Db2 tables</h3>
+  <table>
+    <tr><th>Table</th><th>Columns and keys (DDL)</th><th>Used by</th><th>Access</th><th>SQL</th></tr>
+    <tr><td><code>CARDDEMO.TRANSACTION_TYPE</code></td><td><code>TR_TYPE CHAR(2) NOT NULL</code> (primary key), <code>TR_DESCRIPTION VARCHAR(50) NOT NULL</code>. <code>ddl/TRNTYPE.ddl</code>, DCLGEN <code>dcl/DCLTRTYP.dcl</code></td><td>COBTUPDT; TRANEXTR STEP40</td><td><span class="tag w">W</span> <span class="tag u">U</span> <span class="tag x">D</span> (COBTUPDT); <span class="tag r">R</span> (STEP40)</td><td>Static <code>INSERT</code>, <code>UPDATE … SET TR_DESCRIPTION … WHERE TR_TYPE</code>, <code>DELETE … WHERE TR_TYPE</code> (COBTUPDT lines 137–148, 171–175, 201–204); dynamic <code>SELECT</code> in STEP40 SYSIN</td></tr>
+    <tr><td><code>CARDDEMO.TRANSACTION_TYPE_CATEGORY</code></td><td><code>TRC_TYPE_CODE CHAR(2)</code>, <code>TRC_TYPE_CATEGORY CHAR(4)</code> (composite primary key), <code>TRC_CAT_DATA VARCHAR(50)</code>; foreign key <code>TRC_TYPE_CODE → TRANSACTION_TYPE.TR_TYPE ON DELETE RESTRICT</code>. <code>ddl/TRNTYCAT.ddl</code>, <code>dcl/DCLTRCAT.dcl</code></td><td>TRANEXTR STEP50; constrains COBTUPDT deletes</td><td><span class="tag r">R</span></td><td>Dynamic <code>SELECT</code> in STEP50 SYSIN. COBTUPDT does not touch this table, but its DELETE of a type that still has categories is refused by the foreign key (BR-06)</td></tr>
+  </table>
+  <p class="evidence">Db2 subsystem <code>DAZ1</code>. COBTUPDT runs with plan <code>CARDDEMO</code>; DSNTIAUL with plan <code>DSNTIAUL</code>. No bind job for the COBTUPDT package or the CARDDEMO plan is in the repository (<code>ctl/DB2FREE.ctl</code> only frees the plan; OQ-09). Step <code>FREEPLN</code> of setup job <code>jcl/CREADB21.jcl</code> runs DB2FREE, and the same plan serves the CICS DB2ENTRY for CTLI / CTTU (<code>csd/CRDDEMOD.csd</code>), so after setup or cutover both MNTTRDB2 and online maintenance depend on rebinding <code>CARDDEMO</code>.</p>
+  <h3>4.3 IMS databases</h3>
+  <p class="none">None.</p>
+  <h3>4.4 MQ queues</h3>
+  <p class="none">None.</p>
+  <h3>4.5 Copybooks</h3>
+  <table>
+    <tr><th>Copybook / include</th><th>Defines</th><th>Used for</th><th>Also used by</th></tr>
+    <tr><td><code>SQLCA</code> (<code>EXEC SQL INCLUDE</code>)</td><td>SQL communication area</td><td><code>SQLCODE</code> tested after every statement in COBTUPDT</td><td>All Db2 programs</td></tr>
+    <tr><td><code>DCLTRTYP</code> (<code>EXEC SQL INCLUDE</code>, <code>app/app-transaction-type-db2/dcl/</code>)</td><td><code>DECLARE TABLE</code> and host structure <code>DCLTRANSACTION-TYPE</code></td><td>Included by COBTUPDT, but its host variables are not used: the SQL binds <code>:INPUT-REC-NUMBER</code> and <code>:INPUT-REC-DESC</code> from the input record</td><td>COTRTUPC, COTRTLIC</td></tr>
+    <tr><td><code>CVTRA03Y</code> (<code>app/cpy</code>)</td><td><code>TRAN-TYPE-RECORD</code>, 60 bytes</td><td>Not copied by the stream. Defines the layout TRANEXTR STEP40 must produce</td><td>CBTRN03C (TRANREPT)</td></tr>
+    <tr><td><code>CVTRA04Y</code> (<code>app/cpy</code>)</td><td><code>TRAN-CAT-RECORD</code>, 60 bytes</td><td>Not copied by the stream. Defines the layout TRANEXTR STEP50 must produce</td><td>CBTRN03C (TRANREPT)</td></tr>
+  </table>
+  <p class="evidence">COBTUPDT has no <code>COPY</code> statements; its file and working-storage layouts are inline.</p>
+  <h3>4.6 Shared utilities and called programs</h3>
+  <table>
+    <tr><th>Module</th><th>Type</th><th>Called from</th><th>Purpose</th></tr>
+    <tr><td><code>IKJEFT01</code></td><td>TSO terminal monitor program (batch)</td><td>MNTTRDB2 STEP1; TRANEXTR STEP40, STEP50</td><td>Hosts the <code>DSN</code> command processor</td></tr>
+    <tr><td><code>DSN SYSTEM(DAZ1) RUN PROGRAM(…) PLAN(…)</code></td><td>Db2 TSO attach</td><td>SYSTSIN of the same steps</td><td>Connects to Db2 and runs COBTUPDT / DSNTIAUL. Commits at normal program end (no explicit COMMIT in COBTUPDT)</td></tr>
+    <tr><td><code>DSNTIAUL</code> (<code>PARMS('SQL')</code>)</td><td>Db2 sample unload program</td><td>TRANEXTR STEP40, STEP50</td><td>Runs the SELECT in SYSIN and writes each result row to SYSREC00</td></tr>
+    <tr><td><code>IEBGENER</code></td><td>z/OS copy utility</td><td>TRANEXTR STEP10, STEP20</td><td>Copy PS to new GDG generation</td></tr>
+    <tr><td><code>IEFBR14</code></td><td>z/OS null program</td><td>TRANEXTR STEP30</td><td>Delete datasets through DD dispositions</td></tr>
+  </table>
+  <h3>4.7 Other applications and jobs</h3>
+  <table>
+    <tr><th>System / job</th><th>Relationship</th><th>Interface</th><th>Notes</th></tr>
+    <tr><td>INPFILE producer</td><td>Upstream</td><td>INPFILE</td><td>Not in the repository (OQ-01)</td></tr>
+    <tr><td>TRANTYPE, TRANCATG (<code>app/jcl/</code>)</td><td>Downstream (data)</td><td>TRANTYPE.PS → TRANTYPE.VSAM.KSDS; TRANCATG.PS → TRANCATG.VSAM.KSDS</td><td>IDCAMS delete, define, REPRO. Scheduled in CA-7 (SCHID 030 / 031) and, for TRANTYPE only, <code>scripts/run_full_batch.sh</code> job 9; <code>scripts/remote_refresh.sh</code> submits both (jobs 9 and 10), so retiring them needs that script changed too; not chained to TRANEXTR anywhere (KD-08, OQ-04)</td></tr>
+    <tr><td>TRANREPT (<code>app/jcl/TRANREPT.jcl</code>, CBTRN03C)</td><td>Downstream (data)</td><td>DD <code>TRANTYPE</code>, <code>TRANCATG</code> → the two KSDS</td><td>Looks up type and category descriptions for the transaction report. The TRANEXTR comment names this report as the reason for the extract</td></tr>
+    <tr><td>CICS report request (transaction <code>CR00</code>, CORPT00C → <code>app/proc/TRANREPT.prc</code>)</td><td>Downstream (data)</td><td>Same <code>TRANTYPE</code> / <code>TRANCATG</code> KSDS via the TRANREPT procedure, submitted through the internal reader</td><td>Online route to the same report; redirecting only the standalone job leaves this route reading the VSAM copies</td></tr>
+    <tr><td>CICS <code>CTTU</code> / <code>CTLI</code> (COTRTUPC, COTRTLIC; <code>csd/CRDDEMOD.csd</code>)</td><td>Shares data</td><td><code>CARDDEMO.TRANSACTION_TYPE</code></td><td>Online add / update / delete / list of the same table. No CICS close around MNTTRDB2, so both can change the table at the same time (OQ-11)</td></tr>
+    <tr><td>Control-M smart folder <code>DisclosureGroupsRefresh</code> (CLOSEFIL → DISCGRP → WAITSTEP → OPENFIL)</td><td>Scheduler neighbour</td><td>Condition <code>WEEKLY-TransactionTypesDBRefresh-MNTTRDB2</code></td><td>Starts on the same condition as TRANEXTR; shares no datasets with this stream</td></tr>
+    <tr><td>One-time setup: <code>CREADB21.jcl</code>, <code>ctl/DB2*.ctl</code>, <code>ddl/*.ddl</code>; <code>app/jcl/DEFGDGD.jcl</code></td><td>Prerequisite</td><td>Db2 tables and seed rows; GDG bases TRANTYPE.BKUP, TRANCATG.PS.BKUP</td><td>Seed rows in <code>ctl/DB2LTTYP.ctl</code> (7 types) and <code>ctl/DB2LTCAT.ctl</code> (18 categories) differ in text from the repository flat files (KD-09)</td></tr>
+  </table>
+</section>
+
+<section id="s6">
+  <h2>6. Functional requirements</h2>
+  <p class="evidence">Source lines refer to <code>app/app-transaction-type-db2/cbl/COBTUPDT.cbl</code> unless a JCL member is named.</p>
+  <table>
+    <tr><th>ID</th><th>Requirement</th><th>Acceptance criteria</th><th>Source</th><th>Priority</th></tr>
+    <tr><td>FR-01</td><td>The system shall read every INPFILE record in file order until end of file and display each record read.</td><td>Given an INPFILE of N records, when MNTTRDB2 runs, then SYSOUT contains N "PROCESSING" lines in file order.</td><td>1001-READ-NEXT-RECORDS, 1002-READ-RECORDS, lines 91–108</td><td>Must</td></tr>
+    <tr><td>FR-02</td><td>For action <code>A</code>, the system shall insert a transaction type with code = columns 2–3 and description = columns 4–53.</td><td>Given <code>A08…</code> and no row 08, then a row (08, description) exists and SYSOUT shows "RECORD INSERTED SUCCESSFULLY". Given row 08 already exists, then SQLCODE −803 is reported, RC=4 and the run continues (BR-04).</td><td>1003-TREAT-RECORD lines 111–113; 10031-INSERT-DB lines 132–165</td><td>Must</td></tr>
+    <tr><td>FR-03</td><td>For action <code>U</code>, the system shall replace the description of the given transaction type.</td><td>Given <code>U02Payment updated</code> and row 02 exists, then its description becomes the 50 input characters and SYSOUT shows "RECORD UPDATED SUCCESSFULLY". Given no row, then "No records found." and RC=4 (BR-05).</td><td>Lines 114–116; 10032-UPDATE-DB lines 166–195</td><td>Must</td></tr>
+    <tr><td>FR-04</td><td>For action <code>D</code>, the system shall delete the given transaction type.</td><td>Given a type with no categories, then the row is deleted and SYSOUT shows "RECORD DELETED SUCCESSFULLY". Given no row, then "No records found." and RC=4. Given a type that still has categories, then the delete is refused (BR-06) and RC=4.</td><td>Lines 117–119; 10033-DELETE-DB lines 196–229; <code>ddl/TRNTYCAT.ddl</code></td><td>Must</td></tr>
+    <tr><td>FR-05</td><td>The system shall skip records with <code>*</code> in column 1.</td><td>Given a <code>*</code> record, then SYSOUT shows "IGNORING COMMENTED LINE" and the table is unchanged.</td><td>Lines 120–121</td><td>Must</td></tr>
+    <tr><td>FR-06</td><td>The system shall report any other value in column 1 as invalid and continue.</td><td>Given <code>X03…</code> (or lowercase <code>a05…</code>), then SYSOUT shows "ERROR: TYPE NOT VALID", RC=4 and the next record is processed.</td><td>Lines 122–128; 9999-ABEND lines 230–233</td><td>Must</td></tr>
+    <tr><td>FR-07</td><td>The system shall continue after any record error and end with RC=4 if any record failed, otherwise RC=0. Changes from successful records are kept, except after SQLCODE −911 (deadlock or timeout), which rolls back every earlier change while the program continues (KD-14).</td><td>Given 9 records of which 5 fail, then all 9 are processed, the 3 valid changes are applied and the step ends RC=4 (measured with the harness in 13.2; commit at normal end is the DSN RUN default, not coded).</td><td>9999-ABEND lines 230–233; no COMMIT/ROLLBACK in program</td><td>Must</td></tr>
+    <tr><td>FR-08</td><td>TRANEXTR shall back up the current transaction type and category files to new GDG generations before replacing them.</td><td>Given TRANTYPE.PS and TRANCATG.PS of n and m records, then TRANTYPE.BKUP(0) and TRANCATG.PS.BKUP(0) after the run hold the same n and m records byte for byte.</td><td>TRANEXTR.jcl STEP10 (lines 31–41), STEP20 (lines 42–52)</td><td>Must</td></tr>
+    <tr><td>FR-09</td><td>TRANEXTR shall recreate TRANTYPE.PS with one 60-byte record per <code>TRANSACTION_TYPE</code> row, ascending by type: type (2) + description padded to 50 + <code>00000000</code>.</td><td>Given 7 rows, then TRANTYPE.PS has 7 records of 60 bytes in key order, each matching BR-09.</td><td>TRANEXTR.jcl STEP30 (lines 53–61), STEP40 (lines 65–91)</td><td>Must</td></tr>
+    <tr><td>FR-10</td><td>TRANEXTR shall recreate TRANCATG.PS with one 60-byte record per <code>TRANSACTION_TYPE_CATEGORY</code> row, ascending by type then category: type (2) + category (4) + description padded to 50 + <code>0000</code>.</td><td>Given 18 rows, then TRANCATG.PS has 18 records of 60 bytes in key order, each matching BR-09.</td><td>TRANEXTR.jcl STEP50 (lines 95–122)</td><td>Must</td></tr>
+    <tr><td>FR-11</td><td>TRANEXTR shall run STEP20, STEP30 and STEP40 only if every earlier step ended RC=0, and STEP50 only if no earlier step ended RC&gt;4.</td><td>Given STEP10 ends RC≠0, then STEP20–STEP40 are skipped and STEP50 runs only if that RC ≤ 4 (KD-11).</td><td>TRANEXTR.jcl <code>COND</code> parameters, lines 42, 53, 65, 95</td><td>Must</td></tr>
+    <tr><td>FR-12</td><td>TRANEXTR shall start only after MNTTRDB2 completes successfully.</td><td>Given MNTTRDB2 ends not-OK in Control-M, then condition <code>WEEKLY-TransactionTypesDBRefresh-MNTTRDB2</code> is not added and TRANEXTR does not start. RC=4 from MNTTRDB2 counts as OK or not-OK according to the job's Control-M completion rules: TBD (OQ-05).</td><td><code>app/scheduler/CardDemo.controlm</code> lines 27–28, 57–62</td><td>Must</td></tr>
+  </table>
+</section>
+
+<section id="s7">
+  <h2>7. Business rules catalog</h2>
+  <table>
+    <tr><th>ID</th><th>Rule</th><th>Condition (as coded)</th><th>Outcome</th><th>Code / message</th><th>Source</th></tr>
+    <tr><td>BR-01</td><td>Action code</td><td>Column 1 = <code>A</code>, <code>U</code>, <code>D</code> or <code>*</code> (uppercase, exact)</td><td>Insert / update / delete / skip; anything else is an error</td><td>"ERROR: TYPE NOT VALID", RC=4</td><td>Lines 110–130</td></tr>
+    <tr><td>BR-02</td><td>Transaction type code</td><td>Columns 2–3 used as-is. The JCL comment says "NUMERIC VALUE", but the program does no numeric, blank or range check</td><td>Any 2 characters accepted (KD-04)</td><td>n/a</td><td>Lines 74, 137–148; MNTTRDB2.jcl line 16</td></tr>
+    <tr><td>BR-03</td><td>Description</td><td>Columns 4–53 bound as a 50-byte host variable to <code>VARCHAR(50)</code>; no trimming in the program. Blank descriptions are accepted</td><td>Stored description length is 50 including trailing spaces (inference from the host variable type; verify in TC-15, OQ-10)</td><td>n/a</td><td>Lines 76, 145–146, 173</td></tr>
+    <tr><td>BR-04</td><td>Duplicate type on add</td><td><code>INSERT</code> with an existing <code>TR_TYPE</code> → primary key violation, SQLCODE −803</td><td>Record not applied; run continues</td><td>"Error accessing: TRANSACTION_TYPE table. SQLCODE: -803", RC=4</td><td>Lines 151–163; <code>ddl/TRNTYPE.ddl</code></td></tr>
+    <tr><td>BR-05</td><td>Type must exist for update / delete</td><td>SQLCODE +100</td><td>Record not applied; run continues</td><td>"No records found.", RC=4</td><td>Lines 180–184, 210–215</td></tr>
+    <tr><td>BR-06</td><td>No delete of a type in use by categories</td><td>Foreign key <code>ON DELETE RESTRICT</code>; Db2 returns a negative SQLCODE (−532 expected)</td><td>Record not applied; run continues</td><td>"Error accessing: … SQLCODE: -532", RC=4</td><td>Lines 216–224; <code>ddl/TRNTYCAT.ddl</code></td></tr>
+    <tr><td>BR-07</td><td>Other SQL results</td><td>SQLCODE &gt; 0 other than +100 (warnings) match no <code>WHEN</code> branch</td><td>No message, no RC change, change kept</td><td>n/a</td><td>Lines 151–163, 177–194, 207–225</td></tr>
+    <tr><td>BR-08</td><td>Run return code</td><td>Any call to 9999-ABEND sets <code>RETURN-CODE</code> to 4; nothing resets it</td><td>RC=4 if at least one error, else RC=0</td><td>n/a</td><td>Line 232</td></tr>
+    <tr><td>BR-09</td><td>Flat-file record format</td><td>Type: <code>TR_TYPE || CHAR(TR_DESCRIPTION,50) || '00000000'</code>. Category: <code>TRC_TYPE_CODE || TRC_TYPE_CATEGORY || CHAR(TRC_CAT_DATA,50) || '0000'</code>. Both cast to <code>CHAR(60)</code>; the zero padding fills the copybook <code>FILLER</code></td><td>60-byte records matching CVTRA03Y / CVTRA04Y</td><td>n/a</td><td>TRANEXTR.jcl lines 76–84, 106–115</td></tr>
+    <tr><td>BR-10</td><td>Key order</td><td><code>ORDER BY TR_TYPE</code>; <code>ORDER BY TRC_TYPE_CODE, TRC_TYPE_CATEGORY</code></td><td>Files are in ascending key order in the EBCDIC collating sequence (tables are <code>CCSID EBCDIC</code>, so letters sort before digits), as REPRO into the empty KSDS in TRANTYPE / TRANCATG requires. A target that sorts in ASCII and then encodes to EBCDIC puts <code>AB</code> after <code>01</code>, and REPRO rejects the out-of-sequence key</td><td>n/a</td><td>TRANEXTR.jcl; <code>ctl/DB2CREAT.ctl</code>; <code>app/jcl/TRANTYPE.jcl</code>, <code>TRANCATG.jcl</code></td></tr>
+    <tr><td>BR-11</td><td>Backup retention</td><td>GDG <code>LIMIT(5) SCRATCH</code></td><td>Last 5 versions of each file kept</td><td>n/a</td><td><code>app/jcl/DEFGDGD.jcl</code> STEP10, STEP30</td></tr>
+  </table>
+</section>
+
+<section id="s8" class="mig">
+  <h2>8. Data and record layouts</h2>
+  <p>All file fields are character (DISPLAY). There are no COMP-3 or signed zoned fields in any file this stream reads or writes; the only binary field is the 2-byte <code>S9(4) COMP</code> length prefix of <code>VARCHAR</code> columns in the DCLGEN host structures, which never appears in a file. Mainframe datasets are EBCDIC (code page 037 decodes the repository copies in <code>app/data/EBCDIC</code>); <code>app/data/ASCII</code> holds ASCII equivalents. Offsets are 0-based.</p>
+  <h3>8.1 INPFILE record (inline in COBTUPDT, 53 bytes)</h3>
+  <table>
+    <tr><th>Field</th><th class="num">Offset</th><th class="num">Length</th><th>PIC</th><th>Target type (proposed)</th><th>Conversion note</th></tr>
+    <tr><td>INPUT-REC-TYPE</td><td class="num">0</td><td class="num">1</td><td>X(1)</td><td>CHAR(1) / enum {A,U,D,*}</td><td>Uppercase only (BR-01)</td></tr>
+    <tr><td>INPUT-REC-NUMBER</td><td class="num">1</td><td class="num">2</td><td>X(2)</td><td>CHAR(2)</td><td>Not validated (BR-02, KD-04)</td></tr>
+    <tr><td>INPUT-REC-DESC</td><td class="num">3</td><td class="num">50</td><td>X(50)</td><td>VARCHAR(50)</td><td>Trailing spaces kept today (BR-03, OQ-10)</td></tr>
+  </table>
+  <p class="evidence">The FD names the same bytes <code>INPUT-TYPE</code>, <code>INPUT-TR-NUMBER</code>, <code>INPUT-TR-DESC</code> (lines 39–46); records are read <code>INTO WS-INPUT-REC</code> (lines 71–77).</p>
+  <h3>8.2 CARDDEMO.TRANSACTION_TYPE (Db2)</h3>
+  <table>
+    <tr><th>Column</th><th>Db2 type</th><th>Host variable (DCLTRTYP)</th><th>Target type (proposed)</th><th>Conversion note</th></tr>
+    <tr><td>TR_TYPE</td><td>CHAR(2) NOT NULL, PK</td><td>DCL-TR-TYPE X(2)</td><td>CHAR(2), primary key</td><td>Numeric-looking; keep as text to keep leading zeros</td></tr>
+    <tr><td>TR_DESCRIPTION</td><td>VARCHAR(50) NOT NULL</td><td>DCL-TR-DESCRIPTION-LEN S9(4) COMP + -TEXT X(50)</td><td>VARCHAR(50) NOT NULL</td><td>Unload as data, not as a binary image; decide trimming (OQ-10)</td></tr>
+  </table>
+  <h3>8.3 CARDDEMO.TRANSACTION_TYPE_CATEGORY (Db2)</h3>
+  <table>
+    <tr><th>Column</th><th>Db2 type</th><th>Target type (proposed)</th><th>Conversion note</th></tr>
+    <tr><td>TRC_TYPE_CODE</td><td>CHAR(2) NOT NULL</td><td>CHAR(2)</td><td rowspan="2">Composite primary key (type, category). Foreign key on type to TRANSACTION_TYPE with RESTRICT delete; keep that behavior (BR-06)</td></tr>
+    <tr><td>TRC_TYPE_CATEGORY</td><td>CHAR(4) NOT NULL</td><td>CHAR(4) with a 4-digit check, or SMALLINT</td></tr>
+    <tr><td>TRC_CAT_DATA</td><td>VARCHAR(50) NOT NULL</td><td>VARCHAR(50)</td><td></td></tr>
+  </table>
+  <h3>8.4 TRANTYPE.PS / TRAN-TYPE-RECORD (CVTRA03Y, 60 bytes)</h3>
+  <table>
+    <tr><th>Field</th><th class="num">Offset</th><th class="num">Length</th><th>PIC</th><th>Source column</th><th>Conversion note</th></tr>
+    <tr><td>TRAN-TYPE</td><td class="num">0</td><td class="num">2</td><td>X(02)</td><td>TR_TYPE</td><td>KSDS key, KEYS(2 0)</td></tr>
+    <tr><td>TRAN-TYPE-DESC</td><td class="num">2</td><td class="num">50</td><td>X(50)</td><td>CAST(TR_DESCRIPTION AS CHAR(50))</td><td>Space padded</td></tr>
+    <tr><td>FILLER</td><td class="num">52</td><td class="num">8</td><td>X(08)</td><td>REPEAT('0',8)</td><td>Character zeros, not spaces; parity compares must include it</td></tr>
+  </table>
+  <h3>8.5 TRANCATG.PS / TRAN-CAT-RECORD (CVTRA04Y, 60 bytes)</h3>
+  <table>
+    <tr><th>Field</th><th class="num">Offset</th><th class="num">Length</th><th>PIC</th><th>Source column</th><th>Conversion note</th></tr>
+    <tr><td>TRAN-TYPE-CD</td><td class="num">0</td><td class="num">2</td><td>X(02)</td><td>TRC_TYPE_CODE</td><td rowspan="2">KSDS key, KEYS(6 0)</td></tr>
+    <tr><td>TRAN-CAT-CD</td><td class="num">2</td><td class="num">4</td><td>9(04)</td><td>TRC_TYPE_CATEGORY</td></tr>
+    <tr><td>TRAN-CAT-TYPE-DESC</td><td class="num">6</td><td class="num">50</td><td>X(50)</td><td>CAST(TRC_CAT_DATA AS CHAR(50))</td><td>Space padded</td></tr>
+    <tr><td>FILLER</td><td class="num">56</td><td class="num">4</td><td>X(04)</td><td>REPEAT('0',4)</td><td>Character zeros</td></tr>
+  </table>
+  <p class="note">TRAN-CAT-CD is unsigned zoned <code>9(04)</code> in the copybook, but its source is <code>CHAR(4)</code> with no check constraint, so a non-numeric category in Db2 would be unloaded as-is into a numeric field (KD-12).</p>
+</section>
+
+<section id="s9" class="mig">
+  <h2>9. Error handling, restart and recovery</h2>
+  <h3>9.1 Return codes and abends</h3>
+  <table>
+    <tr><th>Job / step</th><th>Code</th><th>Meaning</th><th>Operator action</th></tr>
+    <tr><td>MNTTRDB2 STEP1</td><td>RC=0</td><td>Every record applied or skipped as a comment</td><td>None</td></tr>
+    <tr><td>MNTTRDB2 STEP1</td><td>RC=4</td><td>At least one record not applied (invalid action, duplicate, not found, foreign key, other negative SQLCODE). All other records applied and committed</td><td>Read SYSOUT for the failing records, correct and resubmit only those (procedure TBD, OQ-05)</td></tr>
+    <tr><td>MNTTRDB2 STEP1</td><td>Does not end</td><td>INPFILE failed to open: the read loop never reaches end of file (KD-01). Job card has <code>TIME=1440</code> (no CPU limit)</td><td>Cancel the job; fix INPFILE; rerun</td></tr>
+    <tr><td>MNTTRDB2 STEP1</td><td>Other (Db2 connection, plan authorization)</td><td>Reported by the DSN command processor; not handled by COBTUPDT</td><td>TBD (OQ-05)</td></tr>
+    <tr><td>TRANEXTR STEP10–STEP50</td><td>RC≠0</td><td>Utility error. Later steps skipped per COND (FR-11)</td><td>See 9.3</td></tr>
+  </table>
+  <h3>9.2 File status / SQLCODE handling</h3>
+  <table>
+    <tr><th>Operation</th><th>Status</th><th>Handling</th></tr>
+    <tr><td>OPEN INPFILE</td><td>00 / other</td><td>"OPEN FILE OK" / "OPEN FILE NOT OK"; processing continues either way (KD-01)</td></tr>
+    <tr><td>READ INPFILE</td><td>AT END</td><td>Sets LASTREC='Y', loop ends. Other statuses are not tested</td></tr>
+    <tr><td>INSERT</td><td>0 / &lt;0</td><td>Success message / error message, RC=4, continue</td></tr>
+    <tr><td>UPDATE, DELETE</td><td>0 / +100 / &lt;0</td><td>Success / "No records found." RC=4 / error message RC=4; continue</td></tr>
+    <tr><td>Any SQL</td><td>&gt;0 other than +100</td><td>Not handled (BR-07)</td></tr>
+    <tr><td>CLOSE INPFILE</td><td>any</td><td>Not tested</td></tr>
+  </table>
+  <p class="evidence">Messages are built with <code>STRING … INTO WS-RETURN-MSG</code> without clearing the field first, so a short message keeps the tail of an earlier longer one (KD-02, measured).</p>
+  <h3>9.3 Restart and recovery</h3>
+  <p><strong>MNTTRDB2.</strong> No checkpoint. Changes from all successful records are committed when the program ends normally, including runs with RC=4. If the step abends, Db2 backs out the whole unit of work (DSN RUN default). Rerunning the same INPFILE after a normal end is not clean: adds already applied fail with −803 and deletes with +100, so the rerun ends RC=4 even though the data is correct. Updates are repeatable.</p>
+  <p><strong>TRANEXTR.</strong> STEP30 deletes both flat files before STEP40 and STEP50 recreate them. If STEP40 or STEP50 fails, TRANTYPE.PS or TRANCATG.PS no longer exists and a rerun from STEP10 fails on the missing <code>SYSUT1</code>. If the failed step ended normally with a non-zero return code, <code>DISP=(NEW,CATLG,DELETE)</code> has already cataloged its <code>SYSREC00</code> file, and after STEP40 ends RC=4 STEP50 still runs and catalogs TRANCATG.PS; delete every flat file this run cataloged before restarting at STEP40. Restart at STEP40 (or STEP50), or restore both files from <code>TRANTYPE.BKUP(0)</code> and <code>TRANCATG.PS.BKUP(0)</code> and rerun from the top: STEP50 does not run after STEP40 fails, so restoring only the type file leaves STEP20 without input. Each full rerun adds a GDG generation and, at LIMIT 5, scratches the oldest backup.</p>
+  <p class="note">The repository has no recovery procedure for either job (OQ-05). The steps above are inferred from the JCL and the DSN RUN default and need confirmation by operations.</p>
+</section>
+
+<section id="s10" class="mig">
+  <h2>10. Scheduling, SLAs and volumes</h2>
+  <table class="kv">
+    <tr><th>Scheduler and definition</th><td>Control-M, <code>app/scheduler/CardDemo.controlm</code>: folder <code>WEEKLY-TransactionTypesDBRefresh</code> holding job MNTTRDB2 and smart folders <code>DisclosureGroupsRefresh</code> and <code>TransactionTypesDBRefresh</code> (TRANEXTR). Not in <code>CardDemo.ca7</code>; not in <code>scripts/run_full_batch.sh</code>.</td></tr>
+    <tr><th>Calendar</th><td>Smart folders: <code>DAYS="SA"</code>, all months. Job MNTTRDB2: <code>DAYS="0"</code> with <code>RULE_BASED_CALENDARS NAME="*"</code>. Actual run day: TBD (OQ-02)</td></tr>
+    <tr><th>Time window</th><td>Both jobs: <code>TIMETO="23:00"</code>, no <code>TIMEFROM</code>; <code>MAXWAIT="7"</code>, <code>MAXRERUN="5"</code>. Intended start time and window: TBD (OQ-02)</td></tr>
+    <tr><th>Predecessors</th><td>MNTTRDB2: none in Control-M; INPFILE must exist (OQ-01). TRANEXTR: condition <code>WEEKLY-TransactionTypesDBRefresh-MNTTRDB2</code>. One-time: Db2 tables, GDG bases (<code>DEFGDGD.jcl</code>) and existing TRANTYPE.PS / TRANCATG.PS, or STEP10 / STEP20 fail on a first run (KD-11). The root <code>README.md</code> install order and <code>app/app-transaction-type-db2/README.md</code> step 4 run TRANEXTR before these exist (DEFGDGD is listed after it)</td></tr>
+    <tr><th>Successors</th><td>Control-M: none for TRANEXTR. Data successors TRANTYPE / TRANCATG / TRANREPT are not chained (OQ-04)</td></tr>
+    <tr><th>Frequency conflict</th><td>Control-M says weekly; the TRANEXTR comment says daily (KD-07, OQ-03)</td></tr>
+    <tr><th>SLA</th><td>TBD (OQ-06)</td></tr>
+    <tr><th>Volume</th><td>Sample: 7 transaction types, 18 categories (seed rows and flat files). INPFILE volume: TBD (OQ-06)</td></tr>
+    <tr><th>Work per record</th><td>MNTTRDB2: 1 sequential read + at most 1 SQL statement. TRANEXTR: one full table scan per table, sorted by primary key</td></tr>
+  </table>
+</section>
+
+<section id="s11" class="mig">
+  <h2>11. Non-functional requirements</h2>
+  <table>
+    <tr><th>ID</th><th>Category</th><th>Requirement</th><th>Current-state evidence</th></tr>
+    <tr><td>NFR-01</td><td>Consistency</td><td>The published type and category files shall be a consistent snapshot of both tables.</td><td>Two separate DSNTIAUL runs with separate commits; online CTTU can change types between STEP40 and STEP50 (OQ-11)</td></tr>
+    <tr><td>NFR-02</td><td>Atomicity</td><td>The target shall define whether a change file is applied all-or-nothing or record by record.</td><td>Record by record with RC=4 today (FR-07, OQ-05)</td></tr>
+    <tr><td>NFR-03</td><td>Referential integrity</td><td>Categories shall always reference an existing type; deleting a type in use shall be refused.</td><td>Db2 foreign key RESTRICT (BR-06). Not checked against transactions: deleting a type that transactions still use makes TRANREPT abend after the VSAM reload (KD-15)</td></tr>
+    <tr><td>NFR-04</td><td>Retention</td><td>Previous versions of the published files shall be kept at least as long as today.</td><td>GDG LIMIT 5 per file (BR-11)</td></tr>
+    <tr><td>NFR-05</td><td>Observability</td><td>Counts of applied and failed records shall be reported and exposed to monitoring.</td><td>Per-record SYSOUT lines only; no counts</td></tr>
+    <tr><td>NFR-06</td><td>Security</td><td>Access to change reference data shall be restricted and audited.</td><td>Db2 plan / RACF authorizations not in repository (TBD, OQ-09). Data is non-sensitive reference data (no PAN or personal data)</td></tr>
+    <tr><td>NFR-07</td><td>Performance</td><td>Complete within the batch window at the expected volume.</td><td>TBD (OQ-02, OQ-06)</td></tr>
+  </table>
+</section>
+
+<section id="s12" class="mig">
+  <h2>12. Target-state mapping</h2>
+  <p class="note">Every row below is a <strong>proposal</strong> for discussion; none is decided.</p>
+  <table>
+    <tr><th>Mainframe component</th><th>Target component (proposed)</th><th>Pattern</th><th>Status</th></tr>
+    <tr><td>MNTTRDB2 / COBTUPDT</td><td>Reference-data import job: parse the change file, apply each A/U/D to a <code>transaction_type</code> table, report per-record results and counts. Keep record-by-record semantics unless OQ-05 decides otherwise</td><td>Refactor</td><td>Proposed</td></tr>
+    <tr><td>Db2 tables TRANSACTION_TYPE, TRANSACTION_TYPE_CATEGORY</td><td>Relational tables <code>transaction_type</code>, <code>transaction_type_category</code> with the same keys and RESTRICT foreign key</td><td>Rehost / replatform</td><td>Proposed</td></tr>
+    <tr><td>INPFILE</td><td>Inbound file in object storage, or an admin API / UI replacing the file</td><td>Replace</td><td>Proposed</td></tr>
+    <tr><td>TRANEXTR + TRANTYPE / TRANCATG VSAM reload</td><td>Retire if every consumer (TRANREPT and its target) reads the relational tables directly; otherwise one export job that writes both files and reloads the lookup store in a single run (OQ-12)</td><td>Retire or refactor</td><td>Proposed</td></tr>
+    <tr><td>TRANTYPE.BKUP / TRANCATG.PS.BKUP GDGs</td><td>Table history (temporal table or audit log) or versioned object storage, retention ≥ 5 versions</td><td>Replace</td><td>Proposed</td></tr>
+    <tr><td>Control-M conditions</td><td>Target scheduler / workflow dependency: export after successful import. The same condition also starts DisclosureGroupsRefresh (CLOSEFIL), which needs an equivalent trigger if it stays on Control-M</td><td>Replace</td><td>Proposed</td></tr>
+    <tr><td>RC=4 / no-abend errors</td><td>Job status "completed with warnings" plus per-record error report; fail fast on input-open errors (KD-01)</td><td>Refactor</td><td>Proposed</td></tr>
+  </table>
+</section>
+
+<section id="s13" class="mig">
+  <h2>13. Parity test plan and reconciliation</h2>
+  <p class="note">A true baseline of this stream needs a Db2 subsystem, the CARDDEMO plan and DSNTIAUL, none of which is available here. <strong>No Db2 run was done.</strong> Two supporting measurements were taken instead (13.2); repeat every check on the mainframe before using any value as an acceptance figure.</p>
+  <h3>13.1 Test data</h3>
+  <p>Synthetic repository data only: Db2 seed rows in <code>app/app-transaction-type-db2/ctl/DB2LTTYP.ctl</code> (7 types) and <code>DB2LTCAT.ctl</code> (18 categories); flat files <code>app/data/EBCDIC/AWS.M2.CARDDEMO.TRANTYPE.PS</code> (7 × 60 bytes) and <code>TRANCATG.PS</code> (18 × 60 bytes), ASCII copies <code>app/data/ASCII/trantype.txt</code> and <code>trancatg.txt</code>. An INPFILE must be built for the tests; none is in the repository.</p>
+  <h3>13.2 Control totals</h3>
+  <p class="evidence"><strong>Measured A, COBTUPDT control flow</strong> (2026-12-15, commit <code>0fadce64</code>): a scratch copy of <code>COBTUPDT.cbl</code> with each <code>EXEC SQL</code> block replaced by a call to an in-memory stub table seeded with types 01–07 (stub returns −803 on duplicate insert, +100 on missing key, −532 when deleting a seeded type), compiled with <code>cobc -x -std=ibm</code> (GnuCOBOL 3.1.2) and run on a 9-record INPFILE. The stub is not committed and is not the Db2 behavior; it only exercises the program's branching and messages.<br>
+  <strong>Measured B, TRANEXTR record format</strong>: the two SELECT expressions applied in Python to the seed rows, compared with the repository flat files decoded from EBCDIC (cp037).</p>
+  <table>
+    <tr><th>Check</th><th class="num">Value</th><th>Basis</th><th>Tolerance on mainframe</th></tr>
+    <tr><td>INPFILE records processed (A)</td><td class="num">9</td><td>Measured A</td><td>Exact</td></tr>
+    <tr><td>Applied: insert / update / delete (A)</td><td class="num">1 / 1 / 1</td><td>Measured A</td><td>Exact</td></tr>
+    <tr><td>Comments skipped (A)</td><td class="num">1</td><td>Measured A</td><td>Exact</td></tr>
+    <tr><td>Errors: −803, +100, −532, invalid action ×2 (A)</td><td class="num">5</td><td>Measured A</td><td>Exact, by SQLCODE / message</td></tr>
+    <tr><td>Step return code (A)</td><td class="num">4</td><td>Measured A</td><td>Exact</td></tr>
+    <tr><td>INPFILE missing at open (A)</td><td class="num">no end</td><td>Measured A: 2,671,462 SYSOUT lines in 3 s before timeout</td><td>Confirm on z/OS (KD-01)</td></tr>
+    <tr><td>TRANTYPE.PS records / bytes (B)</td><td class="num">7 / 420</td><td>Measured B</td><td>Exact; equals TRANSACTION_TYPE row count</td></tr>
+    <tr><td>TRANCATG.PS records / bytes (B)</td><td class="num">18 / 1,080</td><td>Measured B</td><td>Exact; equals TRANSACTION_TYPE_CATEGORY row count</td></tr>
+    <tr><td>Extract from seed rows byte-identical to repository flat file (B)</td><td class="num">0 of 7; 0 of 18</td><td>Measured B: seed text is uppercase</td><td>Explains KD-09</td></tr>
+    <tr><td>Same, ignoring case (B)</td><td class="num">6 of 7; 17 of 18</td><td>Measured B: <code>06 REVERAL</code> vs <code>Reversal</code>; <code>060002 NON FRAUD REVERSAL</code> vs <code>Non-fraud reversal</code></td><td>Explains KD-09</td></tr>
+  </table>
+  <h3>13.3 Test cases</h3>
+  <table>
+    <tr><th>ID</th><th>Scenario</th><th>Covers</th><th>Expected result</th></tr>
+    <tr><td>TC-01</td><td>Full run: seed tables, INPFILE of fixed 53-byte records with no separators (column 1 action, columns 2–3 type, 4–53 description): <code>A08…</code>, <code>A09…</code>, <code>U01…</code>, <code>D09…</code> and a <code>*</code> comment, then TRANEXTR. Every seeded type has categories, so a seeded type cannot be deleted (BR-06)</td><td>FR-01–FR-05, FR-08–FR-10</td><td>RC=0 both jobs; record-level compare of TRANSACTION_TYPE (all columns, including description length) and of TRANTYPE.PS / TRANCATG.PS byte for byte, including the zero FILLER</td></tr>
+    <tr><td>TC-02</td><td>Add existing type</td><td>FR-02, BR-04</td><td>−803 message, RC=4, table unchanged for that key, run continues</td></tr>
+    <tr><td>TC-03</td><td>Update missing type</td><td>FR-03, BR-05</td><td>"No records found.", RC=4</td></tr>
+    <tr><td>TC-04</td><td>Delete missing type</td><td>FR-04, BR-05</td><td>"No records found.", RC=4</td></tr>
+    <tr><td>TC-05</td><td>Delete type 01 (has categories)</td><td>FR-04, BR-06</td><td>Negative SQLCODE (−532 expected), RC=4, row 01 kept</td></tr>
+    <tr><td>TC-06</td><td>Action <code>X</code> and lowercase <code>a</code></td><td>FR-06, BR-01</td><td>"ERROR: TYPE NOT VALID", RC=4</td></tr>
+    <tr><td>TC-07</td><td>Mixed good and bad records</td><td>FR-07, BR-08</td><td>Good records applied and committed; RC=4</td></tr>
+    <tr><td>TC-08</td><td>Type code <code>AB</code> or blank</td><td>BR-02, KD-04</td><td>Current: accepted and inserted. Target: decide (OQ-07)</td></tr>
+    <tr><td>TC-09</td><td>INPFILE DD allocated but OPEN fails (for example a DCB conflict); separately, dataset missing</td><td>KD-01</td><td>Current: OPEN failure loops without end; a missing dataset fails allocation before COBTUPDT starts (JCL error). Target: fail fast in both cases</td></tr>
+    <tr><td>TC-10</td><td>Message after a +100 that follows a −803</td><td>KD-02</td><td>Current: garbled message. Target: clean message</td></tr>
+    <tr><td>TC-11</td><td>Empty INPFILE</td><td>FR-01</td><td>"OPEN FILE OK", no records, RC=0</td></tr>
+    <tr><td>TC-12</td><td>TRANEXTR with empty TRANSACTION_TYPE_CATEGORY</td><td>FR-10, FR-11</td><td>Empty TRANCATG.PS; check DSNTIAUL RC and whether STEP50 output is still created</td></tr>
+    <tr><td>TC-13</td><td>TRANEXTR STEP40 fails after STEP30: (a) abend, (b) normal end with RC=4</td><td>9.3</td><td>(a) TRANTYPE.PS absent, STEP50 skipped; restart at STEP40 recreates both. (b) TRANTYPE.PS and TRANCATG.PS cataloged by this run; restart at STEP40 fails until both are deleted. BKUP(0) equals the pre-run file in both cases</td></tr>
+    <tr><td>TC-14</td><td>Load TRANEXTR output with TRANTYPE / TRANCATG, then TRANREPT</td><td>BR-10, 4.7</td><td>REPRO succeeds (keys ascending); report descriptions match the Db2 rows truncated to the report fields: 15 characters for types, 29 for categories (CVTRA07Y, CBTRN03C 1120-WRITE-DETAIL). Negative case: reload with an extract missing leaves an empty KSDS and TRANREPT abends (KD-08)</td></tr>
+    <tr><td>TC-16</td><td>Delete a type with no categories that TRANSACT records still use, run TRANEXTR, reload, then TRANREPT</td><td>NFR-03, KD-15</td><td>Record current behaviour: TRANREPT abends with <code>INVALID TRANSACTION TYPE</code>; the target must refuse the delete or handle the missing key</td></tr>
+    <tr><td>TC-17</td><td>MNTTRDB2 ends not-OK in Control-M: (a) abend, (b) RC=4</td><td>FR-12</td><td>(a) Condition <code>WEEKLY-TransactionTypesDBRefresh-MNTTRDB2</code> not added; TRANEXTR and CLOSEFIL do not start. (b) Record whether Control-M treats RC=4 as OK (OQ-05)</td></tr>
+    <tr><td>TC-15</td><td>Insert description shorter than 50 characters</td><td>BR-03</td><td>Record the stored <code>LENGTH(TR_DESCRIPTION)</code> (50 expected) for the target to match or trim (OQ-10)</td></tr>
+  </table>
+</section>
+
+<section id="s14" class="mig">
+  <h2>14. Cutover and rollback</h2>
+  <table>
+    <tr><th>Topic</th><th>Plan</th></tr>
+    <tr><td>Data migration</td><td>Unload both tables (not the VSAM copies, which may be stale or differ in text, KD-09) and load the target tables; reconcile row counts and every column, including description length.</td></tr>
+    <tr><td>Parallel run</td><td>TBD (OQ-06) number of weekly cycles. Apply the same INPFILE to both systems and compare per-record outcome (applied / error and message), the full table contents, and the published files byte for byte.</td></tr>
+    <tr><td>Go / no-go criteria</td><td>Zero unexplained differences for all parallel cycles; KD decisions signed off; consumers of TRANTYPE / TRANCATG identified (OQ-04, OQ-12).</td></tr>
+    <tr><td>Online writers</td><td>CICS transactions <code>CTTU</code> (COTRTUPC) and <code>CTLI</code> (COTRTLIC) also commit changes to <code>CARDDEMO.TRANSACTION_TYPE</code>. Move or redirect them in the same cutover as the master table, or sync their changes to it; otherwise online edits never reach the target. Scope and order: TBD (OQ-11).</td></tr>
+    <tr><td>Rollback</td><td>TBD (OQ-05). Keep the mainframe tables as master until go-live; the GDG backups give the last 5 published files.</td></tr>
+  </table>
+</section>
+
+<section id="s15" class="mig">
+  <h2>15. Known defects, risks and open questions</h2>
+  <h3>15.1 Known defects and anomalies in the current code</h3>
+  <p class="evidence">From reading the source. KD-01 and KD-02 were reproduced with the GnuCOBOL harness (13.2); KD-09 with the extract emulation. Others are from reading only.</p>
+  <table>
+    <tr><th>ID</th><th>Observation</th><th>Source</th><th>Migration decision</th></tr>
+    <tr><td>KD-01</td><td>If INPFILE fails to open, the program displays "OPEN FILE NOT OK" and carries on. Every READ then fails without raising AT END, so the loop never ends and each pass logs "ERROR: TYPE NOT VALID". With <code>TIME=1440</code> on the job card nothing stops it. Reproduced under GnuCOBOL; z/OS behavior to confirm.</td><td>0001-OPEN-FILES lines 82–90; 1002 lines 100–108; MNTTRDB2.jcl line 2</td><td>Fix (fail fast)</td></tr>
+    <tr><td>KD-02</td><td><code>WS-RETURN-MSG</code> is never cleared before <code>STRING</code>, so messages keep text from earlier ones, e.g. "No records found.TRANSACTION_TYPE table. SQLCODE: -803".</td><td>Lines 123–127, 155–161, 181–183, 211–213, 217–223</td><td>Fix</td></tr>
+    <tr><td>KD-03</td><td>Paragraph <code>9999-ABEND</code> does not abend: it sets RC=4 and returns, and earlier changes are committed. A partly applied change file is the normal outcome of any error.</td><td>Lines 230–233</td><td>Ask business (OQ-05)</td></tr>
+    <tr><td>KD-04</td><td>No validation of the type code (numeric, non-blank) despite the JCL comment; description may be blank; action must be uppercase.</td><td>Lines 109–130; MNTTRDB2.jcl line 16</td><td>Ask business (OQ-07)</td></tr>
+    <tr><td>KD-05</td><td>Positive SQLCODEs other than +100 are ignored silently.</td><td>EVALUATE blocks lines 151, 177, 207</td><td>Fix (log warnings)</td></tr>
+    <tr><td>KD-06</td><td>In Control-M, TRANEXTR sits in smart folder <code>TransactionTypesDBRefresh</code> but its <code>PARENT_FOLDER</code> attribute reads <code>WEEKLY-DisclosureGroupsRefresh</code>.</td><td>CardDemo.controlm line 58</td><td>Fix in target scheduler</td></tr>
+    <tr><td>KD-07</td><td>TRANEXTR comment says it "runs once a day"; Control-M schedules it weekly.</td><td>TRANEXTR.jcl lines 19–22; CardDemo.controlm lines 26, 57</td><td>Ask business (OQ-03)</td></tr>
+    <tr><td>KD-08</td><td>TRANEXTR only writes flat files. The VSAM files that TRANREPT reads are reloaded by TRANTYPE / TRANCATG, which no scheduler runs after TRANEXTR; CA-7 runs them in a separate chain and <code>run_full_batch.sh</code> runs only TRANTYPE. Both reload jobs delete and redefine the cluster before REPRO opens the extract, so a missing extract leaves an empty KSDS and TRANREPT then abends on the first lookup (CBTRN03C 1500-B / 1500-C).</td><td>Scheduler sources; <code>app/jcl/TRANTYPE.jcl</code>, <code>TRANCATG.jcl</code></td><td>Ask business (OQ-04)</td></tr>
+    <tr><td>KD-09</td><td>Db2 seed text differs from the repository flat files: all uppercase, <code>06 REVERAL</code> (typo) and <code>NON FRAUD REVERSAL</code>. The first TRANEXTR after seeding changes every description in the published files; TRANREPT (batch and CICS-requested) shows the new text only after the separate TRANTYPE / TRANCATG reloads succeed (KD-08).</td><td><code>ctl/DB2LTTYP.ctl</code>, <code>ctl/DB2LTCAT.ctl</code>; 13.2</td><td>Ask business (which text is master)</td></tr>
+    <tr><td>KD-10</td><td>MNTTRDB2 allocates <code>INPFILE DD DSN=INPFILE,DISP=SHR</code>, an unqualified placeholder name, with no DCB.</td><td>MNTTRDB2.jcl line 27</td><td>Clarify (OQ-01)</td></tr>
+    <tr><td>KD-11</td><td>STEP50 uses <code>COND=(4,LT)</code> while STEP20–STEP40 use <code>COND=(0,NE)</code>: a backup that ends RC 1–4 skips STEP30 and STEP40 but still runs STEP50, which then cannot allocate the new TRANCATG.PS because STEP30 did not delete the existing one; the type file is left from the previous run. STEP10 has no COND and fails on a first run if TRANTYPE.PS does not yet exist.</td><td>TRANEXTR.jcl lines 31, 42, 53, 65, 95</td><td>Fix (consistent conditions)</td></tr>
+    <tr><td>KD-12</td><td><code>TRC_TYPE_CATEGORY</code> is <code>CHAR(4)</code> without a check, but the VSAM layout declares <code>TRAN-CAT-CD PIC 9(04)</code>.</td><td><code>ddl/TRNTYCAT.ddl</code>; <code>app/cpy/CVTRA04Y.cpy</code></td><td>Fix (constraint in target)</td></tr>
+    <tr><td>KD-13</td><td>Both smart folders remove condition <code>WEEKLY-TransactionTypesDBRefresh-MNTTRDB2</code> when they end. Inference: if one folder ends before the other has started, the second may never start.</td><td>CardDemo.controlm lines 55, 62</td><td>Confirm with scheduling team</td></tr>
+    <tr><td>KD-14</td><td>After SQLCODE −911 Db2 has rolled back the whole unit of work (all earlier changes, since nothing commits), but the program logs it like any other error and continues; later records commit at normal end. Rerunning only the logged failures leaves the rolled-back changes unapplied.</td><td>COBTUPDT 10031–10033 (lines 149–163, 176–190); no COMMIT</td><td>Fix (stop on −911 or commit per record in target)</td></tr>
+    <tr><td>KD-15</td><td>The Db2 foreign key protects categories only. A deleted type that transactions still use is dropped from TRANTYPE.VSAM.KSDS at the next reload, and TRANREPT then abends on the lookup.</td><td>app/cbl/CBTRN03C.cbl 1500-B-LOOKUP-TRANTYPE, lines 494–502</td><td>Fix (check usage before delete)</td></tr>
+  </table>
+  <h3>15.2 Open questions</h3>
+  <table>
+    <tr><th>ID</th><th>Question</th><th>Owner</th><th>Answer</th></tr>
+    <tr><td>OQ-01</td><td>Who produces INPFILE, under what dataset name and DCB, and when?</td><td>TBD</td><td></td></tr>
+    <tr><td>OQ-02</td><td>On which day and at what time do MNTTRDB2 and TRANEXTR actually run, and what is the batch window? Is Control-M authoritative, given neither job is in CA-7 or <code>run_full_batch.sh</code>?</td><td>Scheduling team</td><td></td></tr>
+    <tr><td>OQ-03</td><td>Should TRANEXTR run weekly (Control-M) or daily (JCL comment)?</td><td>Business SME</td><td></td></tr>
+    <tr><td>OQ-04</td><td>Which job reloads TRANTYPE / TRANCATG VSAM after TRANEXTR, and must that happen before the next TRANREPT?</td><td>Application SME</td><td></td></tr>
+    <tr><td>OQ-05</td><td>Should one bad record fail the whole change file (all-or-nothing) or keep today's record-by-record behavior with RC=4? Does Control-M treat RC=4 as OK for starting TRANEXTR? What is the correction and rerun procedure?</td><td>Business SME, operations</td><td></td></tr>
+    <tr><td>OQ-06</td><td>Business and technical owners, criticality, SLA and expected change-file volume?</td><td>TBD</td><td></td></tr>
+    <tr><td>OQ-07</td><td>Should the target validate the type code (two digits, non-blank) and non-blank descriptions, and accept lowercase actions?</td><td>Business SME</td><td></td></tr>
+    <tr><td>OQ-08</td><td>How are transaction categories maintained? No batch program in the repository changes TRANSACTION_TYPE_CATEGORY.</td><td>Application SME</td><td></td></tr>
+    <tr><td>OQ-09</td><td>Where is the bind for plan CARDDEMO / package COBTUPDT, and which authorizations does the job user hold?</td><td>Db2 DBA</td><td></td></tr>
+    <tr><td>OQ-10</td><td>Should descriptions be stored trimmed in the target, given the program stores 50 characters including trailing spaces?</td><td>Target architect</td><td></td></tr>
+    <tr><td>OQ-11</td><td>Is it acceptable that online CTTU / CTLI can change the tables while MNTTRDB2 or TRANEXTR runs, and how do they move at cutover?</td><td>Business SME</td><td></td></tr>
+    <tr><td>OQ-12</td><td>Will any target consumer still need the flat or VSAM copies, or can TRANREPT read the relational tables directly?</td><td>Target architect</td><td></td></tr>
+  </table>
+</section>
+
+<section id="s16" class="mig">
+  <h2>16. Traceability matrix</h2>
+  <table>
+    <tr><th>FR</th><th>Business rules</th><th>Source</th><th>Test cases</th><th>Target component (proposed)</th></tr>
+    <tr><td>FR-01</td><td>n/a</td><td>COBTUPDT 1001, 1002</td><td>TC-01, TC-11</td><td>Import reader</td></tr>
+    <tr><td>FR-02</td><td>BR-02, BR-03, BR-04</td><td>COBTUPDT 1003, 10031</td><td>TC-01, TC-02, TC-08, TC-15</td><td>Import writer</td></tr>
+    <tr><td>FR-03</td><td>BR-03, BR-05</td><td>COBTUPDT 10032</td><td>TC-01, TC-03</td><td>Import writer</td></tr>
+    <tr><td>FR-04</td><td>BR-05, BR-06</td><td>COBTUPDT 10033; TRNTYCAT.ddl</td><td>TC-01, TC-04, TC-05</td><td>Import writer</td></tr>
+    <tr><td>FR-05</td><td>BR-01</td><td>COBTUPDT 1003</td><td>TC-01</td><td>Import reader</td></tr>
+    <tr><td>FR-06</td><td>BR-01, BR-08</td><td>COBTUPDT 1003, 9999</td><td>TC-06</td><td>Import validator</td></tr>
+    <tr><td>FR-07</td><td>BR-07, BR-08</td><td>COBTUPDT 9999</td><td>TC-07, TC-10</td><td>Job status / error report</td></tr>
+    <tr><td>FR-08</td><td>BR-11</td><td>TRANEXTR STEP10, STEP20</td><td>TC-01, TC-13</td><td>Table history</td></tr>
+    <tr><td>FR-09</td><td>BR-09, BR-10</td><td>TRANEXTR STEP30, STEP40</td><td>TC-01, TC-14</td><td>Export job (if kept)</td></tr>
+    <tr><td>FR-10</td><td>BR-09, BR-10</td><td>TRANEXTR STEP50</td><td>TC-01, TC-12, TC-14</td><td>Export job (if kept)</td></tr>
+    <tr><td>FR-11</td><td>n/a</td><td>TRANEXTR COND parameters</td><td>TC-12, TC-13</td><td>Workflow</td></tr>
+    <tr><td>FR-12</td><td>n/a</td><td>CardDemo.controlm</td><td>TC-01, TC-17</td><td>Workflow</td></tr>
+  </table>
+</section>
+
+<section id="s17" class="mig">
+  <h2>17. Glossary</h2>
+  <table>
+    <tr><th>Term</th><th>Meaning</th></tr>
+    <tr><td>Control-M condition</td><td>Named flag a job adds (OUTCOND +) or removes (OUTCOND −) when it ends; jobs with a matching INCOND wait for it</td></tr>
+    <tr><td>Smart folder</td><td>Control-M folder with its own scheduling criteria (here <code>DAYS="SA"</code>) that runs its jobs as a unit</td></tr>
+    <tr><td>DCLGEN</td><td>Db2-generated table declaration and COBOL host structure (<code>dcl/*.dcl</code>)</td></tr>
+    <tr><td>DSNTIAUL</td><td>Db2 sample program that unloads the result of a SELECT to a sequential file</td></tr>
+    <tr><td>IKJEFT01 / DSN RUN</td><td>TSO in batch and the Db2 command that connects to a subsystem and runs a program under a plan</td></tr>
+    <tr><td>GDG</td><td>Generation data group; <code>(+1)</code> creates a new generation, <code>(0)</code> is the latest</td></tr>
+    <tr><td>KSDS / REPRO</td><td>VSAM key-sequenced data set / IDCAMS copy command used to load it</td></tr>
+    <tr><td>SQLCODE</td><td>Db2 result code: 0 success, +100 no row, negative error (−803 duplicate key, −532 delete restricted by foreign key)</td></tr>
+    <tr><td>Transaction category</td><td>Sub-classification of a transaction type; key is type (2) + category (4)</td></tr>
+  </table>
+</section>
+
+<section id="s18" class="mig">
+  <h2>18. Sign-off</h2>
+  <table class="signoff">
+    <tr><th>Role</th><th>Name</th><th>Date</th><th>Decision</th></tr>
+    <tr><td>Business owner</td><td></td><td></td><td></td></tr>
+    <tr><td>Application SME</td><td></td><td></td><td></td></tr>
+    <tr><td>Db2 DBA</td><td></td><td></td><td></td></tr>
+    <tr><td>Target architect</td><td></td><td></td><td></td></tr>
+    <tr><td>QA lead</td><td></td><td></td><td></td></tr>
+  </table>
+</section>
+
+<footer>Generated from <code>docs/frd-template.html</code>. Source baseline commit <code>0fadce64</code>.</footer>
+</main>
+</div>
+</body>
+</html>

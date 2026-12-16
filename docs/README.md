@@ -6,6 +6,7 @@ Functional requirements documents for CardDemo batch streams and online (CICS) t
 |------|------------|
 | [`frd-template.html`](frd-template.html) | Blank template with placeholders and guidance |
 | [`POSTTRAN-frd.html`](POSTTRAN-frd.html) | Filled-in example: daily transaction posting cycle (`app/jcl/POSTTRAN.jcl`, `app/cbl/CBTRN02C.cbl`) |
+| [`MNTTRDB2-frd.html`](MNTTRDB2-frd.html) | Weekly Db2 transaction type refresh (`app/app-transaction-type-db2/jcl/MNTTRDB2.jcl`, `COBTUPDT.cbl`, `TRANEXTR.jcl`) |
 
 Each file is a single self-contained HTML page (inline CSS and SVG, no external libraries). Open it in a browser from a clone, or download the raw file from GitHub.
 
