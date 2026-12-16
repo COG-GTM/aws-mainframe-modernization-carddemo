@@ -6,6 +6,7 @@ Functional requirements documents for CardDemo batch streams and online (CICS) t
 |------|------------|
 | [`frd-template.html`](frd-template.html) | Blank template with placeholders and guidance |
 | [`POSTTRAN-frd.html`](POSTTRAN-frd.html) | Filled-in example: daily transaction posting cycle (`app/jcl/POSTTRAN.jcl`, `app/cbl/CBTRN02C.cbl`) |
+| [`INTCALC-frd.html`](INTCALC-frd.html) | Monthly interest calculation cycle (`app/jcl/INTCALC.jcl`, `app/cbl/CBACT04C.cbl`, `app/jcl/COMBTRAN.jcl`, Control-M `MONTHLY-InterestCalculation`) |
 
 Each file is a single self-contained HTML page (inline CSS and SVG, no external libraries). Open it in a browser from a clone, or download the raw file from GitHub.
 
