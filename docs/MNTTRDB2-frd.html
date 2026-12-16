@@ -365,7 +365,7 @@ footer{color:var(--muted);font-size:12.5px;margin-top:24px}
   <table>
     <tr><th>System / job</th><th>Relationship</th><th>Interface</th><th>Notes</th></tr>
     <tr><td>INPFILE producer</td><td>Upstream</td><td>INPFILE</td><td>Not in the repository (OQ-01)</td></tr>
-    <tr><td>TRANTYPE, TRANCATG (<code>app/jcl/</code>)</td><td>Downstream (data)</td><td>TRANTYPE.PS → TRANTYPE.VSAM.KSDS; TRANCATG.PS → TRANCATG.VSAM.KSDS</td><td>IDCAMS delete, define, REPRO. Scheduled in CA-7 (SCHID 030 / 031) and, for TRANTYPE only, <code>scripts/run_full_batch.sh</code> job 9; not chained to TRANEXTR anywhere (KD-08, OQ-04)</td></tr>
+    <tr><td>TRANTYPE, TRANCATG (<code>app/jcl/</code>)</td><td>Downstream (data)</td><td>TRANTYPE.PS → TRANTYPE.VSAM.KSDS; TRANCATG.PS → TRANCATG.VSAM.KSDS</td><td>IDCAMS delete, define, REPRO. Scheduled in CA-7 (SCHID 030 / 031) and, for TRANTYPE only, <code>scripts/run_full_batch.sh</code> job 9; <code>scripts/remote_refresh.sh</code> submits both (jobs 9 and 10), so retiring them needs that script changed too; not chained to TRANEXTR anywhere (KD-08, OQ-04)</td></tr>
     <tr><td>TRANREPT (<code>app/jcl/TRANREPT.jcl</code>, CBTRN03C)</td><td>Downstream (data)</td><td>DD <code>TRANTYPE</code>, <code>TRANCATG</code> → the two KSDS</td><td>Looks up type and category descriptions for the transaction report. The TRANEXTR comment names this report as the reason for the extract</td></tr>
     <tr><td>CICS report request (transaction <code>CR00</code>, CORPT00C → <code>app/proc/TRANREPT.prc</code>)</td><td>Downstream (data)</td><td>Same <code>TRANTYPE</code> / <code>TRANCATG</code> KSDS via the TRANREPT procedure, submitted through the internal reader</td><td>Online route to the same report; redirecting only the standalone job leaves this route reading the VSAM copies</td></tr>
     <tr><td>CICS <code>CTTU</code> / <code>CTLI</code> (COTRTUPC, COTRTLIC; <code>csd/CRDDEMOD.csd</code>)</td><td>Shares data</td><td><code>CARDDEMO.TRANSACTION_TYPE</code></td><td>Online add / update / delete / list of the same table. No CICS close around MNTTRDB2, so both can change the table at the same time (OQ-11)</td></tr>
@@ -565,6 +565,7 @@ footer{color:var(--muted);font-size:12.5px;margin-top:24px}
     <tr><td>TC-13</td><td>TRANEXTR STEP40 fails after STEP30: (a) abend, (b) normal end with RC=4</td><td>9.3</td><td>(a) TRANTYPE.PS absent, STEP50 skipped; restart at STEP40 recreates both. (b) TRANTYPE.PS and TRANCATG.PS cataloged by this run; restart at STEP40 fails until both are deleted. BKUP(0) equals the pre-run file in both cases</td></tr>
     <tr><td>TC-14</td><td>Load TRANEXTR output with TRANTYPE / TRANCATG, then TRANREPT</td><td>BR-10, 4.7</td><td>REPRO succeeds (keys ascending); report descriptions match the Db2 rows truncated to the report fields: 15 characters for types, 29 for categories (CVTRA07Y, CBTRN03C 1120-WRITE-DETAIL). Negative case: reload with an extract missing leaves an empty KSDS and TRANREPT abends (KD-08)</td></tr>
     <tr><td>TC-16</td><td>Delete a type with no categories that TRANSACT records still use, run TRANEXTR, reload, then TRANREPT</td><td>NFR-03, KD-15</td><td>Record current behaviour: TRANREPT abends with <code>INVALID TRANSACTION TYPE</code>; the target must refuse the delete or handle the missing key</td></tr>
+    <tr><td>TC-17</td><td>MNTTRDB2 ends not-OK in Control-M: (a) abend, (b) RC=4</td><td>FR-12</td><td>(a) Condition <code>WEEKLY-TransactionTypesDBRefresh-MNTTRDB2</code> not added; TRANEXTR and CLOSEFIL do not start. (b) Record whether Control-M treats RC=4 as OK (OQ-05)</td></tr>
     <tr><td>TC-15</td><td>Insert description shorter than 50 characters</td><td>BR-03</td><td>Record the stored <code>LENGTH(TR_DESCRIPTION)</code> (50 expected) for the target to match or trim (OQ-10)</td></tr>
   </table>
 </section>
@@ -636,7 +637,7 @@ footer{color:var(--muted);font-size:12.5px;margin-top:24px}
     <tr><td>FR-09</td><td>BR-09, BR-10</td><td>TRANEXTR STEP30, STEP40</td><td>TC-01, TC-14</td><td>Export job (if kept)</td></tr>
     <tr><td>FR-10</td><td>BR-09, BR-10</td><td>TRANEXTR STEP50</td><td>TC-01, TC-12, TC-14</td><td>Export job (if kept)</td></tr>
     <tr><td>FR-11</td><td>n/a</td><td>TRANEXTR COND parameters</td><td>TC-12, TC-13</td><td>Workflow</td></tr>
-    <tr><td>FR-12</td><td>n/a</td><td>CardDemo.controlm</td><td>TC-01</td><td>Workflow</td></tr>
+    <tr><td>FR-12</td><td>n/a</td><td>CardDemo.controlm</td><td>TC-01, TC-17</td><td>Workflow</td></tr>
   </table>
 </section>
 
