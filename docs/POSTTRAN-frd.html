@@ -473,7 +473,7 @@ footer{color:var(--muted);font-size:12.5px;margin-top:24px}
     <tr><td>CBTRN02C</td><td>Posting service: reader (DALYTRAN) → validator (BR-01–04) → writer (one DB transaction per record). Chunked writes only if validation sees earlier accepted records in the same chunk, since BR-03 depends on prior postings to the account (BR-08, TC-09)</td><td>Refactor</td><td>Proposed</td></tr>
     <tr><td>DALYTRAN.PS</td><td>Inbound file in object storage, or staging table</td><td>Replace</td><td>Proposed</td></tr>
     <tr><td>ACCTDATA, CARDXREF, TCATBALF, TRANSACT KSDS</td><td>Relational tables <code>account</code>, <code>card_xref</code>, <code>tran_cat_balance</code>, <code>transaction</code></td><td>Refactor</td><td>Proposed</td></tr>
-    <tr><td>DALYREJS GDG</td><td><code>transaction_reject</code> table keyed by run ID (retention per NFR-04)</td><td>Replace</td><td>Proposed</td></tr>
+    <tr><td>DALYREJS GDG</td><td><code>transaction_reject</code> table keyed by run ID plus reject sequence within the run (retention per NFR-04)</td><td>Replace</td><td>Proposed</td></tr>
     <tr><td>CA-7 triggers</td><td>Target scheduler / workflow engine</td><td>Replace</td><td>Proposed</td></tr>
     <tr><td>CLOSEFIL / OPENFIL, WAITSTEP</td><td>Retire; database locking and transactions replace closing files</td><td>Retire</td><td>Proposed</td></tr>
     <tr><td>RC=4 / U0999</td><td>Job status "completed with warnings" / "failed" plus alert</td><td>Refactor</td><td>Proposed</td></tr>
