@@ -560,7 +560,7 @@ footer{color:var(--muted);font-size:12.5px;margin-top:24px}
     <tr><td>TC-06</td><td>Balance 333.33 at 25.00 %; balance −333.33 at 25.00 %</td><td>FR-04, BR-06, KD-02</td><td>6.94; −6.94 (−6.944375 truncated toward zero, not −6.95; to be confirmed on z/OS)</td></tr>
     <tr><td>TC-07</td><td>Last account in TCATBALF</td><td>FR-06, KD-01</td><td>Current: interest transaction written but account not updated. Target: per OQ-04</td></tr>
     <tr><td>TC-08</td><td>Account with two cards</td><td>BR-11, KD-08</td><td>Interest transaction carries the first card returned by the AIX</td></tr>
-    <tr><td>TC-09</td><td>INTCALC + COMBTRAN, then INTCALC again with the same PARM, TRANBKP and COMBTRAN</td><td>BR-08, KD-04</td><td>The second merge holds the first run's IDs (from BKUP(0)) and the same IDs again (from SYSTRAN(0)); record the SORT output and what REPRO does with the duplicate keys</td></tr>
+    <tr><td>TC-09</td><td>TRANBKP (so BKUP(0) exists), INTCALC + COMBTRAN, then INTCALC again with the same PARM, TRANBKP and COMBTRAN</td><td>BR-08, KD-04</td><td>The second merge holds the first run's IDs (from BKUP(0)) and the same IDs again (from SYSTRAN(0)); record the SORT output and what REPRO does with the duplicate keys</td></tr>
     <tr><td>TC-10</td><td>Empty TCATBALF</td><td>FR-01</td><td>RC=0, empty SYSTRAN generation, no account changes</td></tr>
     <tr><td>TC-11</td><td>Control-M order (no TRANBKP) versus script order, and with a TRANREPT run after the last TRANBKP</td><td>FR-09, FR-10, KD-09</td><td>Record the TRANSACT contents and IDCAMS RC for each; decide which is authoritative (OQ-03)</td></tr>
   </table>
