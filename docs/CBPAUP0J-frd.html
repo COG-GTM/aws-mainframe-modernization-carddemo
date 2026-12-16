@@ -378,8 +378,8 @@ footer{color:var(--muted);font-size:12.5px;margin-top:24px}
     <tr><th>Field</th><th class="num">Offset</th><th class="num">Length</th><th>PIC / usage</th><th>Target type (proposed)</th><th>Conversion note</th></tr>
     <tr><td>PA-AUTH-DATE-9C</td><td class="num">0</td><td class="num">3</td><td>S9(05) COMP-3</td><td>Part of <code>authorized_at</code> TIMESTAMP</td><td>Stored as 99999 − YYDDD (2-digit year). Convert to a real date with a century rule (OQ-11). Key field PAUT9CTS = bytes 0–7</td></tr>
     <tr><td>PA-AUTH-TIME-9C</td><td class="num">3</td><td class="num">5</td><td>S9(09) COMP-3</td><td>Part of <code>authorized_at</code></td><td>Stored as 999999999 − HHMMSSmmm. Primary key in target: (acct_id, authorized_at) or a surrogate; IMS uniqueness is per parent only</td></tr>
-    <tr><td>PA-AUTH-ORIG-DATE</td><td class="num">8</td><td class="num">6</td><td>X(06)</td><td>DATE</td><td>YYMMDD text from the request</td></tr>
-    <tr><td>PA-AUTH-ORIG-TIME</td><td class="num">14</td><td class="num">6</td><td>X(06)</td><td>TIME</td><td>HHMMSS text</td></tr>
+    <tr><td>PA-AUTH-ORIG-DATE</td><td class="num">8</td><td class="num">6</td><td>X(06)</td><td>CHAR(6); optional derived DATE</td><td>YYMMDD text copied from the request with no validation (COPAUA0C lines 877–878) and shown as text by COPAUS1C. Keep the original text; if a DATE column is added, set it NULL for values that do not parse and list them in the migration exceptions</td></tr>
+    <tr><td>PA-AUTH-ORIG-TIME</td><td class="num">14</td><td class="num">6</td><td>X(06)</td><td>CHAR(6); optional derived TIME</td><td>HHMMSS text, unvalidated like PA-AUTH-ORIG-DATE: same handling</td></tr>
     <tr><td>PA-CARD-NUM</td><td class="num">20</td><td class="num">16</td><td>X(16)</td><td>CHAR(16), protected</td><td>Card number (PAN): tokenize or encrypt in the target (NFR-06)</td></tr>
     <tr><td>PA-AUTH-TYPE</td><td class="num">36</td><td class="num">4</td><td>X(04)</td><td>CHAR(4)</td><td></td></tr>
     <tr><td>PA-CARD-EXPIRY-DATE</td><td class="num">40</td><td class="num">4</td><td>X(04)</td><td>CHAR(4)</td><td>MMYY text</td></tr>
