@@ -557,7 +557,7 @@ footer{color:var(--muted);font-size:12.5px;margin-top:24px}
     <tr><td>TC-03</td><td>Group <code>ZEROAPR</code></td><td>BR-05</td><td>No interest transaction; account still rewritten and cycle totals reset (BR-07), unless it is the last account in TCATBALF (KD-01)</td></tr>
     <tr><td>TC-04</td><td>Missing DEFAULT row for a (type, category) with a balance</td><td>BR-04, FR-08</td><td>U0999, "ERROR READING DEFAULT DISCLOSURE GROUP"</td></tr>
     <tr><td>TC-05</td><td>Category balance for an account not in ACCTDATA / not in CARDXREF</td><td>FR-02</td><td>U0999 with "ACCOUNT NOT FOUND" then "ERROR READING ACCOUNT FILE" / "ERROR READING XREF FILE"</td></tr>
-    <tr><td>TC-06</td><td>Balance 333.33 at 25.00 %; balance −100.00 at 15.00 %</td><td>FR-04, BR-06, KD-02</td><td>6.94; −1.25 (sign kept, truncation toward zero to be confirmed on z/OS)</td></tr>
+    <tr><td>TC-06</td><td>Balance 333.33 at 25.00 %; balance −333.33 at 25.00 %</td><td>FR-04, BR-06, KD-02</td><td>6.94; −6.94 (−6.944375 truncated toward zero, not −6.95; to be confirmed on z/OS)</td></tr>
     <tr><td>TC-07</td><td>Last account in TCATBALF</td><td>FR-06, KD-01</td><td>Current: interest transaction written but account not updated. Target: per OQ-04</td></tr>
     <tr><td>TC-08</td><td>Account with two cards</td><td>BR-11, KD-08</td><td>Interest transaction carries the first card returned by the AIX</td></tr>
     <tr><td>TC-09</td><td>INTCALC + COMBTRAN, then INTCALC again with the same PARM, TRANBKP and COMBTRAN</td><td>BR-08, KD-04</td><td>The second merge holds the first run's IDs (from BKUP(0)) and the same IDs again (from SYSTRAN(0)); record the SORT output and what REPRO does with the duplicate keys</td></tr>
