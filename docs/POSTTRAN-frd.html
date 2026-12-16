@@ -249,7 +249,7 @@ footer{color:var(--muted);font-size:12.5px;margin-top:24px}
           <line x1="460" y1="526" x2="460" y2="553" marker-end="url(#m3)"/>
           <line x1="550" y1="585" x2="638" y2="585" marker-end="url(#m3)"/>
           <line x1="460" y1="615" x2="460" y2="636" marker-end="url(#m3)"/>
-          <line x1="740" y1="310" x2="740" y2="378"/>
+          <polyline points="820,290 860,290 860,550 790,550 790,563" marker-end="url(#m3)"/>
           <line x1="740" y1="420" x2="740" y2="563" marker-end="url(#m3)"/>
           <polyline points="840,585 920,585 920,100 592,100" marker-end="url(#m3)"/>
           <polyline points="630,660 920,660 920,585"/>
@@ -309,7 +309,7 @@ footer{color:var(--muted);font-size:12.5px;margin-top:24px}
     <tr><td>CLOSEFIL / OPENFIL</td><td>Contention control</td><td>CICS files TRANSACT, CCXREF, ACCTDAT, CXACAIX, USRSEC</td><td>Close the CICS copies before batch update and reopen after</td></tr>
     <tr><td>CICS online (COBIL00C, COTRN02C, COACTUPC)</td><td>Shares data</td><td>ACCTDAT, TRANSACT</td><td>Online bill payment and transaction add write the same files during the online day</td></tr>
     <tr><td>INTCALC (CBACT04C)</td><td>Downstream</td><td>TCATBALF, ACCTDATA, CARDXREF</td><td>Interest is computed from the category balances POSTTRAN maintains</td></tr>
-    <tr><td>COMBTRAN</td><td>Downstream</td><td>TRANSACT.BKUP(0) + SYSTRAN(0) → TRANSACT</td><td>Merges interest transactions with posted transactions. Requires a TRANBKP run after POSTTRAN; otherwise BKUP(0) is the pre-posting snapshot and the day's postings are lost.</td></tr>
+    <tr><td>COMBTRAN</td><td>Downstream</td><td>TRANSACT.BKUP(0) + SYSTRAN(0) → TRANSACT</td><td>Merges interest transactions with posted transactions. TRANREPT also catalogs a new TRANSACT.BKUP(+1), so it must not run between TRANBKP and COMBTRAN or COMBTRAN will merge the wrong generation. Requires a TRANBKP run after POSTTRAN; otherwise BKUP(0) is the pre-posting snapshot and the day's postings are lost.</td></tr>
     <tr><td>CREASTMT (CBSTM03A), TRANREPT (CBTRN03C)</td><td>Downstream</td><td>TRANSACT</td><td>Statements and transaction report</td></tr>
     <tr><td>PRTCATBL</td><td>Downstream</td><td>TCATBALF</td><td>Category balance report</td></tr>
     <tr><td>DALYREJS consumer</td><td>Downstream</td><td>DALYREJS GDG</td><td>No program in the repository reads it (OQ-05)</td></tr>
@@ -325,7 +325,7 @@ footer{color:var(--muted);font-size:12.5px;margin-top:24px}
     <tr><td>FR-03</td><td>The system shall reject a transaction whose cross-referenced account does not exist.</td><td>Given a valid card whose XREF-ACCT-ID is absent from ACCTFILE, then reason 0101 "ACCOUNT RECORD NOT FOUND".</td><td>1500-B-LOOKUP-ACCT, lines 393–399</td><td>Must</td></tr>
     <tr><td>FR-04</td><td>The system shall reject a transaction that would take the account over its credit limit, using the rule in BR-03.</td><td>Given ACCT-CREDIT-LIMIT &lt; ACCT-CURR-CYC-CREDIT − ACCT-CURR-CYC-DEBIT + amount, then reason 0102 "OVERLIMIT TRANSACTION", unless BR-04 also fails, in which case 0103 overwrites it (KD-03, TC-06).</td><td>1500-B-LOOKUP-ACCT, lines 403–413</td><td>Must</td></tr>
     <tr><td>FR-05</td><td>The system shall reject a transaction that originated after the account expiration date.</td><td>Given ACCT-EXPIRAION-DATE &lt; first 10 characters of DALYTRAN-ORIG-TS, then reason 0103 "TRANSACTION RECEIVED AFTER ACCT EXPIRATION".</td><td>1500-B-LOOKUP-ACCT, lines 414–420</td><td>Must</td></tr>
-    <tr><td>FR-06</td><td>The system shall write each rejected transaction to a new DALYREJS generation as the 350-byte input record followed by an 80-byte trailer (4-digit reason, 76-character description).</td><td>Given a rejected record, then DALYREJS contains one 430-byte record whose bytes 1–350 equal the input and bytes 351–354 equal the reason code.</td><td>2500-WRITE-REJECT-REC, lines 446–465</td><td>Must</td></tr>
+    <tr><td>FR-06</td><td>The system shall write each rejected transaction to a new DALYREJS generation as the 350-byte input record followed by an 80-byte trailer (4-digit reason, 76-character description).</td><td>Given a rejected record, then DALYREJS contains one 430-byte record whose bytes 1–350 equal the input, bytes 351–354 equal the reason code, and bytes 355–430 equal that reason's description (BR-01–BR-04).</td><td>2500-WRITE-REJECT-REC, lines 446–465</td><td>Must</td></tr>
     <tr><td>FR-07</td><td>The system shall add the amount of each accepted transaction to the category balance for (account ID, type code, category code), creating the record with that amount if it does not exist.</td><td>Given no TCATBALF record for the key, then one is written with TRAN-CAT-BAL = amount. Given an existing record, then TRAN-CAT-BAL increases by amount.</td><td>2700-UPDATE-TCATBAL, 2700-A, 2700-B, lines 467–544</td><td>Must</td></tr>
     <tr><td>FR-08</td><td>The system shall add the amount of each accepted transaction to the account current balance, and to current-cycle credit if amount ≥ 0 or current-cycle debit if amount &lt; 0.</td><td>Given amount +25.00, then ACCT-CURR-BAL and ACCT-CURR-CYC-CREDIT each increase by 25.00. Given amount −10.00, then ACCT-CURR-BAL decreases by 10.00 and ACCT-CURR-CYC-DEBIT changes by −10.00.</td><td>2800-UPDATE-ACCOUNT-REC, lines 545–560</td><td>Must</td></tr>
     <tr><td>FR-09</td><td>The system shall write each accepted transaction to the transaction master, copying all input fields and setting the processing timestamp to the current time in the format <code>YYYY-MM-DD-HH.MM.SS.hh0000</code>.</td><td>Given an accepted record, then TRANFILE contains a record with the same TRAN-ID and fields, and TRAN-PROC-TS set to run time (input DALYTRAN-PROC-TS ignored).</td><td>2000-POST-TRANSACTION, 2900-WRITE-TRANSACTION-FILE, Z-GET-DB2-FORMAT-TIMESTAMP</td><td>Must</td></tr>
@@ -486,7 +486,7 @@ footer{color:var(--muted);font-size:12.5px;margin-top:24px}
   <h3>13.1 Test data</h3>
   <p>Repository sample data in <code>app/data/ASCII</code> (EBCDIC versions in <code>app/data/EBCDIC</code>): <code>dailytran.txt</code> (300), <code>acctdata.txt</code> (50), <code>cardxref.txt</code> (50), <code>tcatbal.txt</code> (50), loaded into an empty TRANSACT. The data is synthetic.</p>
   <h3>13.2 Baseline control totals</h3>
-  <p class="evidence">Measured on 2026-12-15 by compiling the unmodified <code>CBTRN02C.cbl</code> with GnuCOBOL 3.1.2 (<code>-std=ibm -fsign=EBCDIC</code>, Berkeley DB indexed files) and running it on the ASCII sample data. This was <strong>not</strong> a z/OS run; repeat the baseline on the mainframe before using these numbers as acceptance values.</p>
+  <p class="evidence">Measured on 2026-12-15 by compiling the unmodified <code>CBTRN02C.cbl</code> with GnuCOBOL 3.1.2 (<code>-std=ibm -fsign=EBCDIC</code>, Berkeley DB indexed files) and running it on the ASCII sample data. This was <strong>not</strong> a z/OS run; repeat the baseline on the mainframe before using these numbers as acceptance values. To replay it, pad each ASCII sample row to the program's record length (e.g. <code>cardxref.txt</code> rows are 36 bytes; XREFFILE records are 50) and load CARDXREF, ACCTDATA and TCATBALF into indexed files keyed as in section 4.1 before running.</p>
   <table>
     <tr><th>Check</th><th class="num">Baseline value</th><th>Tolerance</th></tr>
     <tr><td>Records read (TRANSACTIONS PROCESSED)</td><td class="num">300</td><td>Exact</td></tr>
@@ -505,7 +505,7 @@ footer{color:var(--muted);font-size:12.5px;margin-top:24px}
   <h3>13.3 Test cases</h3>
   <table>
     <tr><th>ID</th><th>Scenario</th><th>Covers</th><th>Expected result</th></tr>
-    <tr><td>TC-01</td><td>Full sample run</td><td>FR-01, FR-06–FR-10</td><td>All control totals in 13.2 match, and a record-level compare of ACCTDATA, TCATBALF (by full key) and TRANSACT (by TRAN-ID, all fields; TRAN-PROC-TS by date) shows no differences</td></tr>
+    <tr><td>TC-01</td><td>Full sample run</td><td>FR-01, FR-06–FR-10</td><td>All control totals in 13.2 match, and a record-level compare of ACCTDATA, TCATBALF (by full key) and TRANSACT (by TRAN-ID, all fields) shows no differences. TRAN-PROC-TS is run time, so check it matches <code>YYYY-MM-DD-HH.MM.SS.hh0000</code> and falls inside the run window rather than comparing values. Reject records compared in full, including the 76-byte description</td></tr>
     <tr><td>TC-02</td><td>Card number not in XREF</td><td>FR-02, BR-01</td><td>Reject 0100; account, category balance and TRANSACT unchanged</td></tr>
     <tr><td>TC-03</td><td>XREF points to missing account</td><td>FR-03, BR-02</td><td>Reject 0101</td></tr>
     <tr><td>TC-04</td><td>Amount takes WS-TEMP-BAL one cent over the limit / exactly at the limit</td><td>FR-04, BR-03</td><td>Over: reject 0102. At limit: posted</td></tr>
