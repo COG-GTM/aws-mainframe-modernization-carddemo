@@ -515,7 +515,7 @@ footer{color:var(--muted);font-size:12.5px;margin-top:24px}
     <tr><td>TC-08</td><td>New vs existing category key</td><td>FR-07, BR-06</td><td>Record created / balance added</td></tr>
     <tr><td>TC-09</td><td>Two transactions on one account where only the second exceeds the limit</td><td>BR-08</td><td>First posted, second rejected 0102</td></tr>
     <tr><td>TC-10</td><td>Empty DALYTRAN</td><td>FR-01, FR-10</td><td>0 processed, 0 rejected, RC=0, empty DALYREJS generation</td></tr>
-    <tr><td>TC-11</td><td>Duplicate TRAN-ID in DALYTRAN</td><td>FR-11, KD-09</td><td>Current: U0999 after the category balance and account are already updated. Target behavior: decide (OQ-08)</td></tr>
+    <tr><td>TC-11</td><td>Duplicate TRAN-ID in DALYTRAN, where both records pass validation</td><td>FR-11, KD-09</td><td>Current: U0999 after the category balance and account are already updated. Target behavior: decide (OQ-08)</td></tr>
     <tr><td>TC-12</td><td>ACCTFILE missing at open</td><td>FR-11</td><td>Abend U0999 with the open error message</td></tr>
   </table>
 </section>
@@ -545,7 +545,7 @@ footer{color:var(--muted);font-size:12.5px;margin-top:24px}
     <tr><td>KD-06</td><td>WS-TEMP-BAL is S9(09)V99 while account amounts are S9(10)V99; COMPUTE has no ON SIZE ERROR, so a balance of 1,000,000,000.00 or more would lose its high-order digit in the check.</td><td>Lines 403–405; WS-TEMP-BAL</td><td>Fix (use full precision)</td></tr>
     <tr><td>KD-07</td><td>No unit of work: category balance and account are updated before the TRANSACT write; an abend between them leaves a partial posting.</td><td>2000-POST-TRANSACTION</td><td>Fix (NFR-02)</td></tr>
     <tr><td>KD-08</td><td>Input DALYTRAN-PROC-TS is discarded and replaced with run time.</td><td>Lines 424–438</td><td>Replicate</td></tr>
-    <tr><td>KD-09</td><td>A duplicate TRAN-ID gives status 22 on the TRANSACT write and abends U0999 after the category balance and account were already updated for that record.</td><td>2900-WRITE-TRANSACTION-FILE</td><td>Ask business (OQ-08)</td></tr>
+    <tr><td>KD-09</td><td>A duplicate TRAN-ID on a second record that passes validation gives status 22 on the TRANSACT write and abends U0999 after the category balance and account were already updated for that record.</td><td>2900-WRITE-TRANSACTION-FILE</td><td>Ask business (OQ-08)</td></tr>
     <tr><td>KD-10</td><td>The XREFFILE and ACCTFILE reads and the ACCTFILE rewrite have INVALID KEY clauses but no file-status check, so other I/O errors on them do not reach 9999-ABEND-PROGRAM.</td><td>Lines 380–422, 554–559</td><td>Fix (abend on any unexpected status)</td></tr>
   </table>
   <h3>15.2 Open questions</h3>
