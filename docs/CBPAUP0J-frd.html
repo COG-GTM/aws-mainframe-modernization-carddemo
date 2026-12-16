@@ -509,7 +509,7 @@ footer{color:var(--muted);font-size:12.5px;margin-top:24px}
     <tr><td>C. 00, as of 23299</td><td class="num">22</td><td class="num">12</td><td class="num">202</td><td class="num">115</td><td>Accounts 1, 7, 13, 15, 16, 18, 23, 34, 48 and the blank-key root</td><td>Exact, by account</td></tr>
     <tr><td>D. 05, as of 23325</td><td class="num">22</td><td class="num">19</td><td class="num">202</td><td class="num">197</td><td>Accounts 18 (3) and 34 (2), all dated 24096 (future relative to run date), blank-key root</td><td>Exact, by account</td></tr>
   </table>
-  <p>Additional checks for every scenario: step RC; number of checkpoints (1 final, since the sample has fewer than 1,000 roots); and a record-level compare of every surviving PAUTSUM0 and PAUTDTL1 segment (all bytes), not only the totals.</p>
+  <p>Additional checks for every scenario: step RC; number of checkpoints (1 final, since the sample has fewer than 1,000 roots); and a record-level compare of every surviving PAUTSUM0 and PAUTDTL1 segment, not only the totals. Compare mainframe runs with the pre-run image byte for byte; compare the target with the mainframe field by field after the section 8 conversions, leaving out the FILLER bytes the mappings drop.</p>
   <h3>13.3 Test cases</h3>
   <table>
     <tr><th>ID</th><th>Scenario</th><th>Covers</th><th>Expected result</th></tr>
