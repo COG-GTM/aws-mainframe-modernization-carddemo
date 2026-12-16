@@ -6,6 +6,7 @@ Functional requirements documents for CardDemo batch streams and online (CICS) t
 |------|------------|
 | [`frd-template.html`](frd-template.html) | Blank template with placeholders and guidance |
 | [`POSTTRAN-frd.html`](POSTTRAN-frd.html) | Filled-in example: daily transaction posting cycle (`app/jcl/POSTTRAN.jcl`, `app/cbl/CBTRN02C.cbl`) |
+| [`CBPAUP0J-frd.html`](CBPAUP0J-frd.html) | Pending authorization purge, IMS BMP (`app/app-authorization-ims-db2-mq/jcl/CBPAUP0J.jcl`, `app/app-authorization-ims-db2-mq/cbl/CBPAUP0C.cbl`) |
 
 Each file is a single self-contained HTML page (inline CSS and SVG, no external libraries). Open it in a browser from a clone, or download the raw file from GitHub.
 

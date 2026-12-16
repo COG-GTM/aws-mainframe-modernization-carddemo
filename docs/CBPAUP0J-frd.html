@@ -1,0 +1,638 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CBPAUP0J Pending Authorization Purge - Functional Requirements Document</title>
+<style>
+:root{--ink:#1d2433;--muted:#5b6476;--line:#d7dce5;--bg:#f6f7fa;--card:#fff;--accent:#1f5fae;--accent-soft:#e8f0fb;--warn:#a15c00;--warn-soft:#fff4e0;--ok:#1e7a46;--bad:#b42318;--mig:#6b3fa0;--mig-soft:#f3edfa}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;font:15px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:var(--ink);background:var(--bg)}
+code,pre,.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.88em}
+code{background:#eef1f6;padding:1px 4px;border-radius:3px}
+.layout{display:grid;grid-template-columns:260px 1fr;min-height:100vh}
+nav.toc{position:sticky;top:0;height:100vh;overflow:auto;background:#fff;border-right:1px solid var(--line);padding:20px 16px;font-size:13.5px}
+nav.toc h2{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:16px 0 6px}
+nav.toc a{display:block;color:var(--ink);text-decoration:none;padding:3px 6px;border-radius:4px}
+nav.toc a:hover{background:var(--accent-soft)}
+nav.toc .mig a{color:var(--mig)}
+main{padding:28px 40px 80px;max-width:1180px}
+header.doc{background:#fff;border:1px solid var(--line);border-left:6px solid var(--accent);border-radius:8px;padding:20px 24px;margin-bottom:24px}
+header.doc h1{margin:0 0 4px;font-size:26px}
+header.doc .sub{color:var(--muted)}
+.badges{margin-top:10px;display:flex;gap:8px;flex-wrap:wrap}
+.badge{font-size:12px;padding:2px 8px;border-radius:12px;background:var(--accent-soft);color:var(--accent);border:1px solid #c9dbf3}
+.badge.mig{background:var(--mig-soft);color:var(--mig);border-color:#dccbef}
+.badge.warn{background:var(--warn-soft);color:var(--warn);border-color:#f3d9a8}
+.toolbar{display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin-top:14px;font-size:13.5px}
+.toolbar label{cursor:pointer}
+section{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:20px 24px;margin-bottom:20px}
+section.mig{border-top:4px solid var(--mig)}
+section h2{margin:0 0 12px;font-size:20px}
+section h3{margin:20px 0 8px;font-size:16px}
+section.mig h2::after{content:"Migration";font-size:11px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--mig);background:var(--mig-soft);border:1px solid #dccbef;border-radius:10px;padding:1px 8px;margin-left:10px;vertical-align:middle}
+table{width:100%;border-collapse:collapse;margin:8px 0 4px;font-size:13.5px}
+th,td{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
+th{background:#f0f3f8;font-weight:600}
+table.kv th{width:220px}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.none{color:var(--muted);font-style:italic}
+.guide{background:var(--accent-soft);border-left:3px solid var(--accent);padding:8px 12px;margin:8px 0 12px;font-size:13.5px;color:#23426b;border-radius:0 4px 4px 0}
+.guide::before{content:"Guidance: ";font-weight:600}
+body.hide-guide .guide{display:none}
+.ph{background:#fff7d6;border:1px dashed #d8b84a;border-radius:3px;padding:0 4px;color:#7a5d00}
+.note{background:var(--warn-soft);border-left:3px solid var(--warn);padding:8px 12px;margin:8px 0;font-size:13.5px;border-radius:0 4px 4px 0}
+.evidence{font-size:12.5px;color:var(--muted)}
+.diagram{overflow-x:auto;border:1px solid var(--line);border-radius:6px;background:#fbfcfe;padding:8px;margin:8px 0}
+.diagram svg{display:block;margin:0 auto;max-width:100%;height:auto}
+.legend{font-size:12.5px;color:var(--muted);margin-top:4px}
+.tag{display:inline-block;font-size:11.5px;padding:0 6px;border-radius:3px;border:1px solid var(--line);background:#f6f7fa;white-space:nowrap}
+.tag.r{color:#1f5fae;border-color:#c9dbf3;background:#eef4fc}
+.tag.w{color:#1e7a46;border-color:#bfe3cd;background:#edf8f1}
+.tag.u{color:#a15c00;border-color:#f3d9a8;background:#fff6e6}
+.tag.x{color:#b42318;border-color:#f4c7c3;background:#fdf0ef}
+body[data-stream="batch"] .online-only{display:none}
+body[data-stream="online"] .batch-only{display:none}
+.signoff td{height:34px}
+footer{color:var(--muted);font-size:12.5px;margin-top:24px}
+@media print{nav.toc,.toolbar{display:none}.layout{display:block}main{padding:0;max-width:none}section{break-inside:avoid-page}body{background:#fff}}
+@media (max-width:900px){.layout{display:block}nav.toc{position:static;height:auto}main{padding:16px}}
+</style>
+</head>
+<body data-stream="batch">
+<div class="layout">
+<nav class="toc">
+  <strong>FRD: CBPAUP0J</strong>
+  <h2>Core</h2>
+  <a href="#s0">0. Document control</a>
+  <a href="#s1">1. Stream identity</a>
+  <a href="#s2">2. Purpose and scope</a>
+  <a href="#s3">3. Flow diagram</a>
+  <a href="#s4">4. Dependencies</a>
+  <a href="#s6">6. Functional requirements</a>
+  <a href="#s7">7. Business rules catalog</a>
+  <h2>Migration</h2>
+  <div class="mig">
+  <a href="#s8">8. Data and record layouts</a>
+  <a href="#s9">9. Error handling, restart, recovery</a>
+  <a href="#s10">10. Scheduling, SLAs, volumes</a>
+  <a href="#s11">11. Non-functional requirements</a>
+  <a href="#s12">12. Target-state mapping</a>
+  <a href="#s13">13. Parity test plan</a>
+  <a href="#s14">14. Cutover and rollback</a>
+  <a href="#s15">15. Known defects, risks, open questions</a>
+  <a href="#s16">16. Traceability matrix</a>
+  <a href="#s17">17. Glossary</a>
+  <a href="#s18">18. Sign-off</a>
+  </div>
+</nav>
+<main>
+
+<header class="doc">
+  <h1>CBPAUP0J: Pending Authorization Purge</h1>
+  <div class="sub">CardDemo, Authorization extension (IMS / Db2 / MQ) · Batch job stream · Functional Requirements Document</div>
+  <div class="badges">
+    <span class="badge">Status: Draft</span>
+    <span class="badge">Version 0.1</span>
+    <span class="badge mig">Migration wave: TBD</span>
+  </div>
+  <p class="evidence">Facts are taken from the repository source. Values marked <strong>TBD</strong> are not in the repository and need an owner (section 15.2). Section 5 (Screens and interaction) applies to online streams only and is omitted. CBPAUP0C runs as an IMS BMP and could not be executed here; section 13 gives control totals derived from the sample IMS unload, labelled as derived.</p>
+</header>
+
+<section id="s0">
+  <h2>0. Document control</h2>
+  <table class="kv">
+    <tr><th>Document ID</th><td>FRD-CARDDEMO-CBPAUP0J</td></tr>
+    <tr><th>Author</th><td>Devin (draft for review)</td></tr>
+    <tr><th>Reviewers</th><td>TBD: business SME (card authorizations), IMS application SME, target architect, QA lead</td></tr>
+    <tr><th>Source baseline</th><td><code>COG-GTM/aws-mainframe-modernization-carddemo</code>, branch <code>main</code>, commit <code>0fadce64</code>. Files: <code>app/app-authorization-ims-db2-mq/jcl/CBPAUP0J.jcl</code>, <code>app/app-authorization-ims-db2-mq/cbl/CBPAUP0C.cbl</code>, copybooks <code>CIPAUSMY</code>, <code>CIPAUDTY</code>, <code>ims/PSBPAUTB.psb</code>, <code>ims/DBPAUTP0.dbd</code>, <code>ims/DBPAUTX0.dbd</code>, <code>app/scheduler/CardDemo.ca7</code></td></tr>
+    <tr><th>Last updated</th><td>2026-12-15</td></tr>
+  </table>
+  <h3>Revision history</h3>
+  <table>
+    <tr><th>Version</th><th>Date</th><th>Author</th><th>Change</th></tr>
+    <tr><td>0.1</td><td>2026-12-15</td><td>Devin</td><td>Initial draft from source analysis, a decode of the sample IMS unload, and a GnuCOBOL check of the checkpoint-frequency comparison</td></tr>
+  </table>
+</section>
+
+<section id="s1">
+  <h2>1. Stream identity</h2>
+  <table class="kv">
+    <tr><th>Stream name</th><td>Pending authorization purge (delete expired pending authorizations)</td></tr>
+    <tr><th>Stream type</th><td>Batch (IMS BMP)</td></tr>
+    <tr><th>Job(s)</th><td><code>app/app-authorization-ims-db2-mq/jcl/CBPAUP0J.jcl</code>, single step <code>STEP01</code>: <code>EXEC PGM=DFSRRC00,PARM='BMP,CBPAUP0C,PSBPAUTB'</code></td></tr>
+    <tr><th>Programs</th><td><code>CBPAUP0C</code> (COBOL with EXEC DLI, <code>app/app-authorization-ims-db2-mq/cbl/CBPAUP0C.cbl</code>, 386 lines), run under the IMS region controller <code>DFSRRC00</code></td></tr>
+    <tr><th>Application</th><td>CardDemo, optional Authorization extension (<code>app/app-authorization-ims-db2-mq</code>)</td></tr>
+    <tr><th>Business owner</th><td>TBD (OQ-07)</td></tr>
+    <tr><th>Technical owner</th><td>TBD (OQ-07). Git history attributes the module to the AWS CardDemo authors; there is no CODEOWNERS file.</td></tr>
+    <tr><th>Frequency and trigger</th><td>Daily according to <code>app/app-authorization-ims-db2-mq/README.md</code> ("Daily purging of expired authorizations"). In CA-7 (<code>app/scheduler/CardDemo.ca7</code>) CBPAUP0J is triggered by completion of <code>CLOSEFIL</code> (SCHID 030, line 43) and triggers <code>POSTTRAN</code> (line 70). It is not in <code>app/scheduler/CardDemo.controlm</code> or <code>scripts/run_full_batch.sh</code>. Clock time: TBD (OQ-06).</td></tr>
+    <tr><th>Criticality</th><td>Medium (proposed, TBD). It is the only process that removes pending authorizations, so without it the IMS database and the counts shown on the authorization summary screen grow without bound. It is also destructive: deleted authorizations are not archived, and with the shipped parameter it deletes every authorization dated today or earlier (KD-08).</td></tr>
+  </table>
+</section>
+
+<section id="s2">
+  <h2>2. Purpose and scope</h2>
+  <h3>2.1 Business purpose</h3>
+  <p>When a card is used, the online authorization program (transaction <code>CP00</code>, <code>COPAUA0C</code>) approves or declines the request and records it as a <em>pending authorization</em> under the account, together with running counts and amounts of approved and declined authorizations. Pending authorizations are meant to be short-lived: they hold until the matching transaction posts or the hold expires. This job removes authorizations older than a retention period given as a run parameter, and removes the account's summary record when no approved authorizations remain. Users of the authorization summary and detail screens (<code>CPVS</code>, <code>CPVD</code>) stop seeing purged authorizations.</p>
+  <h3>2.2 Technical summary</h3>
+  <p><code>CBPAUP0C</code> reads a 17-byte parameter from <code>SYSIN</code> (expiry days, checkpoint frequency, checkpoint display frequency, debug flag) and today's Julian date (YYDDD). It walks the HIDAM database <code>DBPAUTP0</code> through PCB 2 of PSB <code>PSBPAUTB</code>: <code>GN</code> for each root <code>PAUTSUM0</code> (one per account) and <code>GNP</code> for each child <code>PAUTDTL1</code> (one per authorization). A child whose age in days is at least the expiry value is deleted with <code>DLET</code>, and the summary's approved or declined count and amount are reduced in working storage. After the children, the root is deleted if its approved count is zero or less. It takes an IMS checkpoint (<code>CHKP</code>) when a counter passes the checkpoint frequency and again at the end, displays four totals, and ends with RC=0. On any unexpected DL/I status it displays the status and returns with RC=16 without abending.</p>
+  <h3>2.3 In scope / out of scope</h3>
+  <table>
+    <tr><th>In scope</th><th>Out of scope</th></tr>
+    <tr><td>
+      <ul>
+        <li>Job CBPAUP0J and program CBPAUP0C</li>
+        <li>Expiry, delete, summary-delete and checkpoint logic</li>
+        <li>The IMS database DBPAUTP0 / DBPAUTX0 as accessed through PSBPAUTB</li>
+        <li>Scheduler position in CA-7</li>
+      </ul></td>
+    <td>
+      <ul>
+        <li>Online authorization processing (COPAUA0C, MQ request/reply), screens COPAUS0C / COPAUS1C and fraud marking COPAUS2C (Db2 <code>AUTHFRDS</code>), referenced only as dependencies</li>
+        <li>IMS utilities for the same database: unload/reload (DBPAUTP0.jcl, UNLDPADB / PAUDBUNL, LOADPADB / PAUDBLOD, UNLDGSAM / DBUNLDGS)</li>
+        <li>Jobs that are only neighbours in CA-7 (CLOSEFIL, POSTTRAN), which share no data with this job</li>
+        <li>Matching authorizations to posted transactions: no program in the repository sets match status <code>M</code> or <code>E</code> (OQ-05)</li>
+      </ul></td></tr>
+  </table>
+</section>
+
+<section id="s3">
+  <h2>3. Flow diagram</h2>
+  <h3>3.1 Job chain (CA-7)</h3>
+  <div class="diagram">
+    <svg viewBox="0 0 960 230" width="960" role="img" aria-label="CA-7 job chain: CLOSEFIL, CBPAUP0J, POSTTRAN, WAITSTEP, OPENFIL">
+      <defs><marker id="m1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#5b6476"/></marker></defs>
+      <g font-size="13" text-anchor="middle">
+        <rect x="15" y="40" width="150" height="56" rx="6" fill="#fff" stroke="#9aa3b5"/><text x="90" y="64">CLOSEFIL</text><text x="90" y="82" font-size="11" fill="#5b6476">CEMT close CICS files</text>
+        <rect x="210" y="40" width="150" height="56" rx="6" fill="#e8f0fb" stroke="#1f5fae" stroke-width="2"/><text x="285" y="64" font-weight="600">CBPAUP0J</text><text x="285" y="82" font-size="11" fill="#5b6476">IMS BMP purge</text>
+        <rect x="405" y="40" width="150" height="56" rx="6" fill="#fff" stroke="#9aa3b5"/><text x="480" y="64">POSTTRAN</text><text x="480" y="82" font-size="11" fill="#5b6476">daily posting</text>
+        <rect x="600" y="40" width="150" height="56" rx="6" fill="#fff" stroke="#9aa3b5"/><text x="675" y="64">WAITSTEP</text><text x="675" y="82" font-size="11" fill="#5b6476">wait</text>
+        <rect x="795" y="40" width="150" height="56" rx="6" fill="#fff" stroke="#9aa3b5"/><text x="870" y="64">OPENFIL</text><text x="870" y="82" font-size="11" fill="#5b6476">CEMT open CICS files</text>
+        <line x1="165" y1="68" x2="208" y2="68" stroke="#5b6476" stroke-width="1.5" marker-end="url(#m1)"/>
+        <line x1="360" y1="68" x2="403" y2="68" stroke="#5b6476" stroke-width="1.5" marker-end="url(#m1)"/>
+        <line x1="555" y1="68" x2="598" y2="68" stroke="#5b6476" stroke-width="1.5" marker-end="url(#m1)"/>
+        <line x1="750" y1="68" x2="793" y2="68" stroke="#5b6476" stroke-width="1.5" marker-end="url(#m1)"/>
+        <text x="480" y="24" font-size="11" fill="#5b6476">All triggers SCHID 030 (CardDemo.ca7 lines 43, 70, 97, 124)</text>
+        <rect x="150" y="150" width="270" height="56" rx="6" fill="#fff" stroke="#9aa3b5" stroke-dasharray="5,4"/><text x="285" y="173">CICS online: CP00, CPVS, CPVD</text><text x="285" y="191" font-size="11" fill="#5b6476">CP00/CPVS lookups closed; CPVD can update</text>
+        <line x1="285" y1="98" x2="285" y2="148" stroke="#a15c00" stroke-width="1.5" stroke-dasharray="5,4"/>
+        <text x="295" y="128" font-size="11" fill="#a15c00" text-anchor="start">IMS database not closed by CLOSEFIL</text>
+        <rect x="560" y="150" width="385" height="56" rx="6" fill="#fff4e0" stroke="#d8b84a"/><text x="752" y="173" font-size="12">Not defined in CardDemo.controlm</text><text x="752" y="191" font-size="12">or scripts/run_full_batch.sh</text>
+      </g>
+    </svg>
+  </div>
+  <p class="legend">CLOSEFIL closes only the CICS VSAM files (TRANSACT, CCXREF, ACCTDAT, CXACAIX, USRSEC). It does not stop IMS access, so CICS transactions can still reach the pending-authorization database while the purge runs. They cannot complete normally, though: CP00 (COPAUA0C) reads CCXREF and ACCTDAT (5100/5200-READ paragraphs) and CPVS (COPAUS0C) reads CXACAIX and ACCTDAT, and while those files are closed the reads fail and take the programs' error paths. CPVD (COPAUS1C) is different: a user already on the detail screen can mark or unmark fraud (MARK-AUTH-FRAUD), which uses the account and authorization keys held in the COMMAREA, links to COPAUS2C (Db2 <code>AUTHFRDS</code>) and replaces the PAUTDTL1 segment, with no VSAM read. That path stays a live IMS writer during the purge. How much online traffic overlaps the purge is TBD (OQ-06, NFR-01).</p>
+
+  <h3>3.2 Step and dataset flow</h3>
+  <div class="diagram">
+    <svg viewBox="0 0 960 340" width="960" role="img" aria-label="CBPAUP0J STEP01 inputs and the IMS database it updates">
+      <defs><marker id="m2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#5b6476"/></marker></defs>
+      <g font-size="12.5" text-anchor="middle">
+        <rect x="20" y="25" width="230" height="56" rx="4" fill="#eef4fc" stroke="#1f5fae"/><text x="135" y="48">SYSIN (in-stream)</text><text x="135" y="67" font-family="monospace">00,00001,00001,Y</text>
+        <rect x="20" y="110" width="230" height="70" rx="4" fill="#eef4fc" stroke="#1f5fae"/><text x="135" y="132">STEPLIB, DFSRESLB, IMS DD</text><text x="135" y="150" font-size="11">IMS.SDFSRESL, XXXXXXXX.PROD.LOADLIB</text><text x="135" y="166" font-size="11">IMS.PSBLIB, IMS.DBDLIB</text>
+        <rect x="20" y="210" width="230" height="44" rx="4" fill="#eef4fc" stroke="#1f5fae"/><text x="135" y="237">System date, ACCEPT FROM DAY</text>
+        <rect x="355" y="95" width="230" height="80" rx="6" fill="#e8f0fb" stroke="#1f5fae" stroke-width="2"/><text x="470" y="120" font-weight="600">STEP01</text><text x="470" y="139">PGM=DFSRRC00, BMP</text><text x="470" y="158">CBPAUP0C / PSBPAUTB</text>
+        <rect x="690" y="20" width="250" height="160" rx="6" fill="#fff6e6" stroke="#a15c00"/><text x="815" y="42" font-weight="600">DBPAUTP0 (HIDAM, VSAM)</text><text x="815" y="58" font-size="11">DD DDPAUTP0</text>
+        <rect x="725" y="70" width="180" height="36" rx="4" fill="#fff" stroke="#a15c00"/><text x="815" y="86">PAUTSUM0 root, 100 B</text><text x="815" y="100" font-size="10.5">key ACCNTID (account)</text>
+        <rect x="725" y="130" width="180" height="36" rx="4" fill="#fff" stroke="#a15c00"/><text x="815" y="146">PAUTDTL1 child, 200 B</text><text x="815" y="160" font-size="10.5">key PAUT9CTS (inverted time)</text>
+        <line x1="815" y1="106" x2="815" y2="128" stroke="#a15c00" stroke-width="1.5"/>
+        <rect x="690" y="210" width="250" height="44" rx="4" fill="#fff" stroke="#9aa3b5"/><text x="815" y="230">DBPAUTX0 primary index</text><text x="815" y="246" font-size="11">DD DDPAUTX0</text>
+        <line x1="815" y1="182" x2="815" y2="208" stroke="#9aa3b5" stroke-width="1.5"/>
+        <rect x="690" y="280" width="250" height="44" rx="4" fill="#edf8f1" stroke="#1e7a46"/><text x="815" y="300">SYSOUT</text><text x="815" y="316" font-size="11">parm echo, debug, CHKP, totals, errors</text>
+        <rect x="320" y="250" width="300" height="56" rx="6" fill="#fff" stroke="#9aa3b5" stroke-dasharray="5,4"/><text x="470" y="273">IMS online control region</text><text x="470" y="291" font-size="11">owns the database data sets (no DB DDs in this JCL)</text>
+        <line x1="250" y1="53" x2="353" y2="112" stroke="#5b6476" stroke-width="1.5" marker-end="url(#m2)"/>
+        <line x1="250" y1="145" x2="353" y2="138" stroke="#5b6476" stroke-width="1.5" marker-end="url(#m2)"/>
+        <line x1="250" y1="232" x2="353" y2="162" stroke="#5b6476" stroke-width="1.5" marker-end="url(#m2)"/>
+        <line x1="585" y1="125" x2="688" y2="100" stroke="#5b6476" stroke-width="1.5" marker-start="url(#m2)" marker-end="url(#m2)"/>
+        <text x="636" y="92" font-size="11" fill="#a15c00">GN / GNP</text><text x="640" y="136" font-size="11" fill="#b42318">DLET, CHKP</text>
+        <line x1="585" y1="160" x2="688" y2="295" stroke="#5b6476" stroke-width="1.5" marker-end="url(#m2)"/>
+        <line x1="470" y1="175" x2="470" y2="248" stroke="#9aa3b5" stroke-width="1.5" stroke-dasharray="5,4"/>
+      </g>
+    </svg>
+  </div>
+  <p class="legend">Blue: input. Orange: database read and updated in place (deletes only). Green: output. The database DD names and production DSNs (<code>OEM.IMS.IMSP.PAUTHDB</code>, <code>OEM.IMS.IMSP.PAUTHDBX</code>) come from the utility jobs <code>DBPAUTP0.jcl</code> and <code>UNLDPADB.JCL</code>; CBPAUP0J itself names neither.</p>
+
+  <h3>3.3 Program logic flow (CBPAUP0C)</h3>
+  <div class="diagram">
+    <svg viewBox="0 0 960 760" width="960" role="img" aria-label="CBPAUP0C logic flow">
+      <defs><marker id="m3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#5b6476"/></marker></defs>
+      <g font-size="12.5" text-anchor="middle" stroke-width="1.5">
+        <rect x="310" y="10" width="300" height="40" rx="20" fill="#e8f0fb" stroke="#1f5fae"/><text x="460" y="35">Dates, SYSIN, defaults (1000)</text>
+        <rect x="310" y="80" width="300" height="40" rx="4" fill="#fff" stroke="#9aa3b5"/><text x="460" y="105">Read next summary: GN PAUTSUM0 (2000)</text>
+        <polygon points="460,150 560,185 460,220 360,185" fill="#fff" stroke="#9aa3b5"/><text x="460" y="190">DIBSTAT?</text>
+        <rect x="30" y="160" width="260" height="52" rx="20" fill="#e8f0fb" stroke="#1f5fae"/><text x="160" y="182">Final CHKP (9000), display</text><text x="160" y="200">4 totals, RC=0</text>
+        <rect x="660" y="160" width="260" height="52" rx="4" fill="#fdf0ef" stroke="#b42318"/><text x="790" y="182">Display status, RC=16,</text><text x="790" y="200">GOBACK (9999)</text>
+        <rect x="310" y="250" width="300" height="40" rx="4" fill="#fff" stroke="#9aa3b5"/><text x="460" y="275">Read next detail: GNP PAUTDTL1 (3000)</text>
+        <polygon points="460,320 560,355 460,390 360,355" fill="#fff" stroke="#9aa3b5"/><text x="460" y="360">DIBSTAT?</text>
+        <polygon points="460,425 580,465 460,505 340,465" fill="#fff" stroke="#9aa3b5"/><text x="460" y="462">Age in days ≥</text><text x="460" y="478">expiry days? (4000)</text>
+        <rect x="310" y="540" width="300" height="56" rx="4" fill="#fdf0ef" stroke="#b42318"/><text x="460" y="563">Reduce summary count / amount</text><text x="460" y="581">in memory; DLET PAUTDTL1 (5000)</text>
+        <polygon points="170,425 280,465 170,505 60,465" fill="#fff" stroke="#9aa3b5"/><text x="170" y="462">Approved count</text><text x="170" y="478">≤ 0?</text>
+        <rect x="40" y="540" width="260" height="56" rx="4" fill="#fdf0ef" stroke="#b42318"/><text x="170" y="563">DLET PAUTSUM0 (6000)</text><text x="170" y="581" font-size="11">remaining children deleted too</text>
+        <polygon points="170,640 280,680 170,720 60,680" fill="#fff" stroke="#9aa3b5"/><text x="170" y="677">Processed count</text><text x="170" y="693">&gt; CHKP freq?</text>
+        <rect x="330" y="660" width="260" height="40" rx="4" fill="#fff" stroke="#9aa3b5"/><text x="460" y="685">CHKP ID RMAD0000 (9000)</text>
+        <g stroke="#5b6476" fill="none">
+          <line x1="460" y1="50" x2="460" y2="78" marker-end="url(#m3)"/>
+          <line x1="460" y1="120" x2="460" y2="148" marker-end="url(#m3)"/>
+          <line x1="360" y1="185" x2="292" y2="185" marker-end="url(#m3)"/>
+          <line x1="560" y1="185" x2="658" y2="185" marker-end="url(#m3)"/>
+          <line x1="460" y1="220" x2="460" y2="248" marker-end="url(#m3)"/>
+          <line x1="460" y1="290" x2="460" y2="318" marker-end="url(#m3)"/>
+          <polyline points="560,355 790,355 790,214" marker-end="url(#m3)"/>
+          <line x1="460" y1="390" x2="460" y2="423" marker-end="url(#m3)"/>
+          <line x1="460" y1="505" x2="460" y2="538" marker-end="url(#m3)"/>
+          <polyline points="610,568 650,568 650,270 612,270" marker-end="url(#m3)"/>
+          <line x1="580" y1="465" x2="650" y2="465"/>
+          <polyline points="360,355 170,355 170,423" marker-end="url(#m3)"/>
+          <line x1="170" y1="505" x2="170" y2="538" marker-end="url(#m3)"/>
+          <line x1="170" y1="596" x2="170" y2="638" marker-end="url(#m3)"/>
+          <polyline points="60,465 25,465 25,618 168,618" marker-end="url(#m3)"/>
+          <line x1="280" y1="680" x2="328" y2="680" marker-end="url(#m3)"/>
+          <polyline points="590,680 940,680 940,100 612,100" marker-end="url(#m3)"/>
+          <polyline points="170,720 170,745 940,745 940,680"/>
+        </g>
+        <g font-size="11" fill="#5b6476">
+          <text x="326" y="177">GB (end)</text><text x="610" y="177">other</text><text x="482" y="238">found</text>
+          <text x="300" y="347">GE / GB</text><text x="680" y="347">other</text><text x="482" y="408">found</text>
+          <text x="476" y="525">yes</text><text x="606" y="457">no</text>
+          <text x="186" y="525">yes</text><text x="40" y="457">no</text>
+          <text x="304" y="672">yes</text><text x="186" y="738">no</text>
+          <text x="900" y="92">next summary</text><text x="690" y="420">next detail</text>
+        </g>
+      </g>
+    </svg>
+  </div>
+  <p class="legend">Paragraph numbers refer to <code>CBPAUP0C.cbl</code>. Red: deletes and error exit. Every DL/I call (GN, GNP, DLET, CHKP) goes to the error exit on an unexpected status. The approved-count test ignores the declined count (KD-01), and the count reductions are never written back (KD-02).</p>
+</section>
+
+<section id="s4">
+  <h2>4. Dependencies</h2>
+  <p class="evidence">Access: <span class="tag r">R</span> read, <span class="tag w">W</span> write, <span class="tag u">U</span> update, <span class="tag x">D</span> delete.</p>
+  <h3>4.1 Files (VSAM, sequential, GDG)</h3>
+  <table>
+    <tr><th>DD</th><th>Dataset</th><th>Organization</th><th>Key</th><th>Layout</th><th>Access</th><th>Purpose</th></tr>
+    <tr><td><code>SYSIN</code></td><td>In-stream (<code>DD *</code>), JCL line 36–37</td><td>In-stream card, 80 bytes</td><td>n/a</td><td><code>PRM-INFO</code> (17 bytes, CBPAUP0C lines 98–108)</td><td><span class="tag r">R</span> <code>ACCEPT</code></td><td>Run parameters</td></tr>
+    <tr><td><code>SYSOUT</code>, <code>SYSOUX</code>, <code>SYSPRINT</code>, <code>SYSABOUT</code>, <code>ABENDAID</code>, <code>SYSUDUMP</code>, <code>IMSERR</code></td><td><code>SYSOUT=*</code></td><td>Spool</td><td>n/a</td><td>DISPLAY text</td><td><span class="tag w">W</span></td><td>Run log, totals, dumps</td></tr>
+    <tr><td><code>STEPLIB</code>, <code>DFSRESLB</code>, <code>DFSSEL</code>, <code>PROCLIB</code>, <code>IMS</code></td><td>IMS.SDFSRESL, XXXXXXXX.PROD.LOADLIB, IMS.PROCLIB, IMS.PSBLIB, IMS.DBDLIB (DISP=SHR)</td><td>PDS libraries</td><td>n/a</td><td>n/a</td><td><span class="tag r">R</span></td><td>IMS region load modules, program load library (placeholder HLQ, KD-09), PSB and DBD libraries</td></tr>
+    <tr><td><code>IEFRDER</code>, <code>IMSLOGR</code></td><td><code>DUMMY</code></td><td>n/a</td><td>n/a</td><td>n/a</td><td>n/a</td><td>No batch log; a BMP logs through the online IMS system</td></tr>
+  </table>
+  <p>No VSAM, sequential or GDG data files. The program has an empty <code>FILE-CONTROL</code> (lines 30–31). The IMS database data sets are described in 4.3.</p>
+  <h3>4.2 Db2 tables</h3>
+  <p class="none">None. CBPAUP0C has no <code>EXEC SQL</code>. The only Db2 table in the extension, <code>AUTHFRDS</code>, is written by the online program COPAUS2C (see 4.7).</p>
+  <h3>4.3 IMS databases</h3>
+  <table>
+    <tr><th>DBD</th><th>PSB / PCB</th><th>Segments</th><th>DL/I calls</th><th>Purpose</th></tr>
+    <tr><td><code>DBPAUTP0</code>: HIDAM over VSAM, DD <code>DDPAUTP0</code>, data set group SIZE=4096 (<code>ims/DBPAUTP0.dbd</code>)</td><td><code>PSBPAUTB</code>, PCB <code>PAUTBPCB</code>, TYPE=DB, PROCOPT=AP, KEYLEN=14, CMPAT=YES (<code>ims/PSBPAUTB.psb</code>). Addressed as PCB number 2 (<code>PAUT-PCB-NUM</code>, line 82) because CMPAT=YES puts the I/O PCB first.</td><td><code>PAUTSUM0</code> root, 100 bytes, key <code>ACCNTID</code> (bytes 1–6, packed, unique); <code>PAUTDTL1</code> child, 200 bytes, key <code>PAUT9CTS</code> (bytes 1–8, unique)</td><td><span class="tag r">R</span> <code>GN</code> PAUTSUM0 (line 223); <span class="tag r">R</span> <code>GNP</code> PAUTDTL1 (255); <span class="tag x">D</span> <code>DLET</code> PAUTDTL1 (310); <span class="tag x">D</span> <code>DLET</code> PAUTSUM0 (335); <code>CHKP</code> (355)</td><td>Pending authorizations by account</td></tr>
+    <tr><td><code>DBPAUTX0</code>: HIDAM primary index, INDEX/VSAM/PROT, DD <code>DDPAUTX0</code> (<code>ims/DBPAUTX0.dbd</code>)</td><td>Used implicitly through DBPAUTP0</td><td><code>PAUTINDX</code>, 6 bytes, FREQ=100000, indexes ACCNTID</td><td>Maintained by IMS when a root is deleted</td><td>Root index</td></tr>
+  </table>
+  <p class="evidence">The DBD declares <code>EXIT=(*,KEY,DATA,NOPATH,(NOCASCADE),LOG)</code>, a data capture exit. No exit routine is in the repository, so whether deletes are propagated elsewhere is unknown (OQ-13).</p>
+  <h3>4.4 MQ queues</h3>
+  <p class="none">None. MQ is used only by the online program COPAUA0C.</p>
+  <h3>4.5 Copybooks</h3>
+  <table>
+    <tr><th>Copybook</th><th>Defines</th><th>Used for</th><th>Also used by</th></tr>
+    <tr><td><code>CIPAUSMY</code></td><td>Fields of <code>01 PENDING-AUTH-SUMMARY</code> (line 116–117)</td><td>PAUTSUM0 segment I/O area</td><td>COPAUA0C, COPAUS0C, COPAUS1C, PAUDBUNL, PAUDBLOD, DBUNLDGS</td></tr>
+    <tr><td><code>CIPAUDTY</code></td><td>Fields of <code>01 PENDING-AUTH-DETAILS</code> (line 120–121)</td><td>PAUTDTL1 segment I/O area</td><td>COPAUA0C, COPAUS0C, COPAUS1C, COPAUS2C, PAUDBUNL, PAUDBLOD, DBUNLDGS</td></tr>
+  </table>
+  <p class="evidence">CBPAUP0C does not copy <code>PAUTBPCB</code> or <code>IMSFUNCS</code>. It uses EXEC DLI with the DL/I interface block (<code>DIBSTAT</code>), not <code>CALL 'CBLTDLI'</code>.</p>
+  <h3>4.6 Shared utilities and called programs</h3>
+  <table>
+    <tr><th>Module</th><th>Type</th><th>Called from</th><th>Purpose</th></tr>
+    <tr><td><code>DFSRRC00</code></td><td>IMS region controller</td><td>JCL STEP01</td><td>Starts the BMP region, schedules PSB PSBPAUTB and gives control to CBPAUP0C</td></tr>
+    <tr><td>EXEC DLI interface</td><td>IMS language interface</td><td>2000, 3000, 5000, 6000, 9000</td><td>GN, GNP, DLET, CHKP; status returned in <code>DIBSTAT</code></td></tr>
+    <tr><td><code>ACCEPT … FROM DATE</code> / <code>FROM DAY</code></td><td>COBOL system date</td><td>1000-INITIALIZE, lines 186–187</td><td>YYMMDD (unused) and YYDDD (used for expiry)</td></tr>
+  </table>
+  <p>No <code>CALL</code> statements. No Language Environment abend service: the error path sets RC=16 and returns (KD-05).</p>
+  <h3>4.7 Other applications and jobs</h3>
+  <table>
+    <tr><th>System / job</th><th>Relationship</th><th>Interface</th><th>Notes</th></tr>
+    <tr><td>COPAUA0C (CICS <code>CP00</code>, MQ-triggered)</td><td>Upstream producer, runs concurrently</td><td>DBPAUTP0 via PSBPAUTB</td><td>Inserts or replaces PAUTSUM0 and adds to its counts and amounts (8400-UPDATE-SUMMARY), and inserts PAUTDTL1 with <code>PA-AUTH-DATE-9C = 99999 − YYDDD</code> and <code>PA-AUTH-TIME-9C = 999999999 − HHMMSSmmm</code> (8500-INSERT-AUTH, lines 874–875). The purge's date rule (BR-05) relies on this encoding.</td></tr>
+    <tr><td>COPAUS0C (<code>CPVS</code>), COPAUS1C (<code>CPVD</code>)</td><td>Downstream consumers, run concurrently</td><td>DBPAUTP0</td><td>Display summary counts and amounts and the detail list. COPAUS1C replaces PAUTDTL1 to set the fraud flag. Purged authorizations disappear from these screens; summary counts stay stale (KD-02).</td></tr>
+    <tr><td>COPAUS2C</td><td>Related</td><td>Db2 <code>AUTHFRDS</code></td><td>Copies an authorization to Db2 when it is marked as fraud. The purge deletes fraud-flagged details from IMS like any other (BR-12); the Db2 copy remains.</td></tr>
+    <tr><td>DBPAUTP0.jcl (DFSURGU0), UNLDPADB / PAUDBUNL, UNLDGSAM / DBUNLDGS, LOADPADB / PAUDBLOD</td><td>Share the database</td><td>DBPAUTP0</td><td>Unload, reorganization and reload utilities. LOADPADB also runs as a BMP with PSBPAUTB. Not scheduled in the repository.</td></tr>
+    <tr><td>CLOSEFIL</td><td>CA-7 predecessor</td><td>None</td><td>Closes CICS VSAM files only; no data shared with this job</td></tr>
+    <tr><td>POSTTRAN</td><td>CA-7 successor</td><td>None</td><td>Posts daily transactions from VSAM; does not read or update pending authorizations</td></tr>
+  </table>
+</section>
+
+<section id="s6">
+  <h2>6. Functional requirements</h2>
+  <p class="evidence">Line numbers refer to <code>app/app-authorization-ims-db2-mq/cbl/CBPAUP0C.cbl</code> unless stated.</p>
+  <table>
+    <tr><th>ID</th><th>Requirement</th><th>Acceptance criteria</th><th>Source</th><th>Priority</th></tr>
+    <tr><td>FR-01</td><td>The system shall read the run parameters (expiry days, checkpoint frequency, checkpoint display frequency, debug flag) from SYSIN, apply the defaults in BR-01 to BR-04, and display the parameter record and today's YYDDD date.</td><td>Given SYSIN <code>00,00001,00001,Y</code>, when the job starts, then SYSOUT shows "CBPAUP0C PARM RECEIVED :00,00001,00001,Y", expiry days is 0 and debug is on. Given <code>XX</code> in columns 1–2, then expiry days is 5.</td><td>1000-INITIALIZE, lines 183–210</td><td>Must</td></tr>
+    <tr><td>FR-02</td><td>The system shall read every pending-authorization summary (root) in database key order, counting each one read, until end of database.</td><td>Given a database with N roots, when the job ends normally, then "# TOTAL SUMMARY READ" equals N.</td><td>2000-FIND-NEXT-AUTH-SUMMARY, lines 216–242; main loop 142–167</td><td>Must</td></tr>
+    <tr><td>FR-03</td><td>For each summary, the system shall read every authorization detail (child) under it in key order, counting each one read.</td><td>Given a root with k children, then "# TOTAL DETAILS READ" increases by k for that root (before any implicit deletes in FR-07).</td><td>3000-FIND-NEXT-AUTH-DTL, lines 248–272; inner loop 146–154</td><td>Must</td></tr>
+    <tr><td>FR-04</td><td>The system shall treat a detail as expired when its age in days, computed by BR-05 and BR-06, is greater than or equal to the expiry days.</td><td>Given expiry 5, a detail dated 26344 and today 26349, then it is expired. Given a detail dated 26345, then it is kept.</td><td>4000-CHECK-IF-EXPIRED, lines 277–297</td><td>Must</td></tr>
+    <tr><td>FR-05</td><td>The system shall delete each expired detail from the database and count it.</td><td>Given an expired detail, then it no longer exists after the run and "# DETAILS REC DELETED" includes it.</td><td>5000-DELETE-AUTH-DTL, lines 303–323</td><td>Must</td></tr>
+    <tr><td>FR-06</td><td>For each expired detail, the system shall reduce the summary's approved count and amount (response code <code>00</code>) or declined count and amount (any other code) in working storage, as in BR-07.</td><td>Given a summary with approved count 3 and one expired approved detail of 10.00, then the in-memory approved count becomes 2 and approved amount falls by 10.00. The stored summary is not changed (KD-02).</td><td>4000-CHECK-IF-EXPIRED, lines 287–293</td><td>Must</td></tr>
+    <tr><td>FR-07</td><td>After processing a summary's details, the system shall delete the summary when its in-memory approved count is zero or less (BR-08). Deleting the root deletes any children still under it.</td><td>Given a root whose stored approved count equals the number of its approved details that expire in this run, then the root and every remaining child are gone and "# SUMMARY REC DELETED" includes the root. Given one approved detail not expired, then the root remains. Given approved details that expired in an earlier run, the root stays even after the last one is deleted, because the stored count was never reduced (KD-02).</td><td>MAIN-PARA lines 156–158; 6000-DELETE-AUTH-SUMMARY, lines 328–347</td><td>Must</td></tr>
+    <tr><td>FR-08</td><td>The system shall take an IMS checkpoint when the count of summaries processed since the last checkpoint passes the checkpoint frequency (BR-09), reset that count, and take a final checkpoint at end of database. It shall display a progress line when the count of checkpoints reaches the display frequency (BR-10).</td><td>Given SYSIN checkpoint frequency <code>00001</code> and 2,500 roots, then intermediate checkpoints are taken after summaries 1,000 and 2,000 (measured comparison behaviour, BR-09), plus one final checkpoint.</td><td>MAIN-PARA lines 160–164, 169; 9000-TAKE-CHECKPOINT, lines 352–372</td><td>Must</td></tr>
+    <tr><td>FR-09</td><td>The system shall display, at the end of a normal run, the totals of summaries read, summaries deleted, details read and details deleted, and end with RC=0.</td><td>Given a normal run, then SYSOUT has the four "#" lines between dashed separators and the step RC is 0.</td><td>MAIN-PARA lines 171–180</td><td>Must</td></tr>
+    <tr><td>FR-10</td><td>The system shall stop processing on any DL/I status other than those handled (GN: blank, GB; GNP: blank, GE, GB; DLET and CHKP: blank), display the status and context, set RC=16 and return to IMS.</td><td>Given the detail DLET returns a non-blank status, then SYSOUT shows "AUTH DETAIL DELETE FAILED :" with the status (for the summary DLET, "AUTH SUMMARY DELETE FAILED :"), then "CBPAUP0C ABENDING ...", and the step ends with RC=16 (not an abend, KD-05).</td><td>Lines 236–240, 266–270, 317–320, 342–345, 365–369; 9999-ABEND 377–383</td><td>Must</td></tr>
+    <tr><td>FR-11</td><td>When the debug flag is <code>Y</code>, the system shall display a trace line before every summary read, detail read, detail delete and summary delete.</td><td>Given debug <code>Y</code>, then SYSOUT has one "DEBUG:" line per DL/I read or delete. Given <code>N</code>, then none.</td><td>Lines 219–221, 251–253, 306–308, 331–333</td><td>Should</td></tr>
+  </table>
+</section>
+
+<section id="s7">
+  <h2>7. Business rules catalog</h2>
+  <table>
+    <tr><th>ID</th><th>Rule</th><th>Condition (as coded)</th><th>Outcome</th><th>Code / message</th><th>Source</th></tr>
+    <tr><td>BR-01</td><td>Expiry days default</td><td><code>P-EXPIRY-DAYS</code> (columns 1–2) <code>NOT NUMERIC</code></td><td>Expiry days = 5; otherwise the value given (0–99). The shipped JCL gives <code>00</code>.</td><td>n/a</td><td>Lines 196–200; JCL line 37</td></tr>
+    <tr><td>BR-02</td><td>Checkpoint frequency default</td><td><code>P-CHKP-FREQ</code> (columns 4–8, PIC X(5)) = SPACES, ZERO or LOW-VALUES</td><td>Set to <code>'5    '</code> (alphanumeric MOVE of literal 5, left-justified)</td><td>n/a</td><td>Lines 201–203</td></tr>
+    <tr><td>BR-03</td><td>Checkpoint display frequency default</td><td><code>P-CHKP-DIS-FREQ</code> (columns 10–14, PIC X(5)) = SPACES, ZERO or LOW-VALUES</td><td>Set to <code>'10   '</code></td><td>n/a</td><td>Lines 204–206</td></tr>
+    <tr><td>BR-04</td><td>Debug flag</td><td><code>P-DEBUG-FLAG</code> (column 16) ≠ <code>'Y'</code></td><td>Forced to <code>'N'</code></td><td>n/a</td><td>Lines 207–209</td></tr>
+    <tr><td>BR-05</td><td>Authorization date</td><td><code>WS-AUTH-DATE = 99999 − PA-AUTH-DATE-9C</code></td><td>Recovers the YYDDD date the authorization was stored (COPAUA0C stores the complement so newest sorts first)</td><td>n/a</td><td>Line 280; COPAUA0C line 874</td></tr>
+    <tr><td>BR-06</td><td>Expiry test</td><td><code>WS-DAY-DIFF = CURRENT-YYDDD − WS-AUTH-DATE</code>; expired if <code>WS-DAY-DIFF ≥ WS-EXPIRY-DAYS</code>. Plain subtraction of YYDDD numbers.</td><td>Expired → delete. Inclusive: with 0, everything dated today or earlier expires. Future-dated details (negative difference) never expire. Wrong across a year end (KD-04). <code>WS-DAY-DIFF</code> is S9(4) COMP: with TRUNC(STD) a difference of 10,000 or more keeps only its last four digits (e.g. 10,003 → 3, kept with 5-day retention); with TRUNC(BIN) the halfword holds up to 32,767. The compile option is TBD (OQ-14).</td><td>n/a</td><td>Lines 282–285</td></tr>
+    <tr><td>BR-07</td><td>Approved vs declined adjustment</td><td><code>PA-AUTH-RESP-CODE = '00'</code></td><td>Approved: approved count −1, approved amount − <code>PA-APPROVED-AMT</code>. Otherwise declined: declined count −1, declined amount − <code>PA-TRANSACTION-AMT</code>. Approved mirrors how COPAUA0C 8400-UPDATE-SUMMARY adds it; the declined subtraction does not reverse the original addition, which used a different amount (KD-11). In memory only.</td><td>n/a</td><td>Lines 287–293</td></tr>
+    <tr><td>BR-08</td><td>Summary deletion</td><td><code>PA-APPROVED-AUTH-CNT &lt;= 0 AND PA-APPROVED-AUTH-CNT &lt;= 0</code> (same field twice)</td><td>Delete root and, through IMS, every remaining child. Declined count and remaining details are not considered (KD-01).</td><td>"# SUMMARY REC DELETED"</td><td>Lines 156–158</td></tr>
+    <tr><td>BR-09</td><td>Checkpoint trigger</td><td><code>WS-AUTH-SMRY-PROC-CNT &gt; P-CHKP-FREQ</code>: a PIC 9(8) counter compared with a PIC X(5) field, which COBOL performs as an alphanumeric comparison of <code>'0000000n'</code> against the parameter padded with spaces</td><td>Measured with GnuCOBOL: parameter <code>00001</code> is first exceeded at count 1,000; default <code>'5    '</code> is not exceeded at any count up to 200,000 (and not before 50,000,000). Counter resets to 0 after each intermediate checkpoint. A final checkpoint is always taken.</td><td>"CHKP SUCCESS: …" (see BR-10)</td><td>Lines 160–164, 169</td></tr>
+    <tr><td>BR-10</td><td>Checkpoint progress message</td><td><code>WS-NO-CHKP &gt;= P-CHKP-DIS-FREQ</code> (same alphanumeric comparison)</td><td>Display progress and reset the checkpoint count. With <code>00001</code>, after 1,000 checkpoints.</td><td>CHKP SUCCESS: AUTH COUNT - n, APP ID - acct</td><td>Lines 358–364</td></tr>
+    <tr><td>BR-11</td><td>DL/I error</td><td>GN status not blank/GB; GNP not blank/GE/GB; DLET or CHKP not blank</td><td>Stop; RC=16; GOBACK</td><td>AUTH SUMMARY READ FAILED, AUTH DETAIL READ FAILED, AUTH DETAIL DELETE FAILED, AUTH SUMMARY DELETE FAILED, CHKP FAILED, then CBPAUP0C ABENDING ...</td><td>Lines 228–241, 259–271, 315–321, 340–346, 358–370, 377–383</td></tr>
+    <tr><td>BR-12</td><td>No other criteria</td><td>Expiry is by date only</td><td>Match status (<code>P</code>/<code>D</code>/<code>E</code>/<code>M</code>), fraud flag (<code>F</code>/<code>R</code>), card and amount do not affect deletion</td><td>n/a</td><td>4000-CHECK-IF-EXPIRED</td></tr>
+    <tr><td>BR-13</td><td>Checkpoint ID</td><td><code>WK-CHKPT-ID</code> = <code>'RMAD'</code> + <code>WK-CHKPT-ID-CTR</code>, counter never incremented</td><td>Every checkpoint has ID <code>RMAD0000</code></td><td>n/a</td><td>Lines 75–77, 355</td></tr>
+  </table>
+</section>
+
+<section id="s8" class="mig">
+  <h2>8. Data and record layouts</h2>
+  <p>Both segments mix packed decimal (COMP-3), binary halfwords (COMP) and EBCDIC text, so they cannot be converted with a single code-page translation: each field needs its own rule. Offsets are 0-based. In the sample unload (<code>app/app-authorization-ims-db2-mq/data/EBCDIC/AWS.M2.CARDDEMO.IMSDATA.DBPAUTP0.dat</code>, DFSURGU0 format, RECFM=VB) the segment data starts 39 bytes into each segment record (140 bytes for PAUTSUM0, 240 for PAUTDTL1) after the 4-byte RDW and the unload prefix. The first and last records are 88-byte unload header and trailer records with no segment data: skip them in conversion and do not count them as summaries or details.</p>
+  <h3>8.1 PAUTSUM0, pending authorization summary (CIPAUSMY, 100 bytes)</h3>
+  <table>
+    <tr><th>Field</th><th class="num">Offset</th><th class="num">Length</th><th>PIC / usage</th><th>Target type (proposed)</th><th>Conversion note</th></tr>
+    <tr><td>PA-ACCT-ID</td><td class="num">0</td><td class="num">6</td><td>S9(11) COMP-3</td><td>BIGINT / DECIMAL(11), primary key</td><td>IMS sequence field ACCNTID. Unpack; sign nibble C. One sample root has <code>X'404040404040'</code> (spaces), not valid packed data (KD-10)</td></tr>
+    <tr><td>PA-CUST-ID</td><td class="num">6</td><td class="num">9</td><td>9(09)</td><td>INTEGER</td><td>Zoned, unsigned</td></tr>
+    <tr><td>PA-AUTH-STATUS</td><td class="num">15</td><td class="num">1</td><td>X(01)</td><td>CHAR(1)</td><td>Not referenced by CBPAUP0C</td></tr>
+    <tr><td>PA-ACCOUNT-STATUS</td><td class="num">16</td><td class="num">10</td><td>X(02) OCCURS 5</td><td>Child table or 5 columns</td><td>Repeating group</td></tr>
+    <tr><td>PA-CREDIT-LIMIT</td><td class="num">26</td><td class="num">6</td><td>S9(09)V99 COMP-3</td><td>DECIMAL(11,2)</td><td>Packed, 2 implied decimals</td></tr>
+    <tr><td>PA-CASH-LIMIT</td><td class="num">32</td><td class="num">6</td><td>S9(09)V99 COMP-3</td><td>DECIMAL(11,2)</td><td>Packed</td></tr>
+    <tr><td>PA-CREDIT-BALANCE</td><td class="num">38</td><td class="num">6</td><td>S9(09)V99 COMP-3</td><td>DECIMAL(11,2)</td><td>Not adjusted by the purge (KD-02)</td></tr>
+    <tr><td>PA-CASH-BALANCE</td><td class="num">44</td><td class="num">6</td><td>S9(09)V99 COMP-3</td><td>DECIMAL(11,2)</td><td>Packed</td></tr>
+    <tr><td>PA-APPROVED-AUTH-CNT</td><td class="num">50</td><td class="num">2</td><td>S9(04) COMP</td><td>SMALLINT</td><td>Big-endian signed halfword; drives BR-08</td></tr>
+    <tr><td>PA-DECLINED-AUTH-CNT</td><td class="num">52</td><td class="num">2</td><td>S9(04) COMP</td><td>SMALLINT</td><td>Big-endian signed halfword</td></tr>
+    <tr><td>PA-APPROVED-AUTH-AMT</td><td class="num">54</td><td class="num">6</td><td>S9(09)V99 COMP-3</td><td>DECIMAL(11,2)</td><td>Packed</td></tr>
+    <tr><td>PA-DECLINED-AUTH-AMT</td><td class="num">60</td><td class="num">6</td><td>S9(09)V99 COMP-3</td><td>DECIMAL(11,2)</td><td>Packed</td></tr>
+    <tr><td>FILLER</td><td class="num">66</td><td class="num">34</td><td>X(34)</td><td>Drop</td><td></td></tr>
+  </table>
+  <h3>8.2 PAUTDTL1, pending authorization detail (CIPAUDTY, 200 bytes)</h3>
+  <table>
+    <tr><th>Field</th><th class="num">Offset</th><th class="num">Length</th><th>PIC / usage</th><th>Target type (proposed)</th><th>Conversion note</th></tr>
+    <tr><td>PA-AUTH-DATE-9C</td><td class="num">0</td><td class="num">3</td><td>S9(05) COMP-3</td><td>Part of <code>authorized_at</code> TIMESTAMP</td><td>Stored as 99999 − YYDDD (2-digit year). Convert to a real date with a century rule (OQ-11). Key field PAUT9CTS = bytes 0–7</td></tr>
+    <tr><td>PA-AUTH-TIME-9C</td><td class="num">3</td><td class="num">5</td><td>S9(09) COMP-3</td><td>Part of <code>authorized_at</code></td><td>Stored as 999999999 − HHMMSSmmm. Primary key in target: (acct_id, authorized_at) or a surrogate; IMS uniqueness is per parent only</td></tr>
+    <tr><td>PA-AUTH-ORIG-DATE</td><td class="num">8</td><td class="num">6</td><td>X(06)</td><td>CHAR(6); optional derived DATE</td><td>YYMMDD text copied from the request with no validation (COPAUA0C lines 877–878) and shown as text by COPAUS1C. Keep the original text; if a DATE column is added, set it NULL for values that do not parse and list them in the migration exceptions</td></tr>
+    <tr><td>PA-AUTH-ORIG-TIME</td><td class="num">14</td><td class="num">6</td><td>X(06)</td><td>CHAR(6); optional derived TIME</td><td>HHMMSS text, unvalidated like PA-AUTH-ORIG-DATE: same handling</td></tr>
+    <tr><td>PA-CARD-NUM</td><td class="num">20</td><td class="num">16</td><td>X(16)</td><td>CHAR(16), protected</td><td>Card number (PAN): tokenize or encrypt in the target (NFR-06)</td></tr>
+    <tr><td>PA-AUTH-TYPE</td><td class="num">36</td><td class="num">4</td><td>X(04)</td><td>CHAR(4)</td><td></td></tr>
+    <tr><td>PA-CARD-EXPIRY-DATE</td><td class="num">40</td><td class="num">4</td><td>X(04)</td><td>CHAR(4)</td><td>MMYY text</td></tr>
+    <tr><td>PA-MESSAGE-TYPE</td><td class="num">44</td><td class="num">6</td><td>X(06)</td><td>VARCHAR(6)</td><td></td></tr>
+    <tr><td>PA-MESSAGE-SOURCE</td><td class="num">50</td><td class="num">6</td><td>X(06)</td><td>VARCHAR(6)</td><td></td></tr>
+    <tr><td>PA-AUTH-ID-CODE</td><td class="num">56</td><td class="num">6</td><td>X(06)</td><td>CHAR(6)</td><td></td></tr>
+    <tr><td>PA-AUTH-RESP-CODE</td><td class="num">62</td><td class="num">2</td><td>X(02); 88 PA-AUTH-APPROVED '00'</td><td>CHAR(2)</td><td>Drives BR-07</td></tr>
+    <tr><td>PA-AUTH-RESP-REASON</td><td class="num">64</td><td class="num">4</td><td>X(04)</td><td>CHAR(4)</td><td></td></tr>
+    <tr><td>PA-PROCESSING-CODE</td><td class="num">68</td><td class="num">6</td><td>9(06)</td><td>CHAR(6)</td><td>Zoned, unsigned. Keep as six-character text with leading zeros (e.g. <code>000010</code>): COPAUS1C displays six digits and AUTHFRDS stores CHAR(6)</td></tr>
+    <tr><td>PA-TRANSACTION-AMT</td><td class="num">74</td><td class="num">7</td><td>S9(10)V99 COMP-3</td><td>DECIMAL(12,2)</td><td>Subtracted from declined amount (BR-07)</td></tr>
+    <tr><td>PA-APPROVED-AMT</td><td class="num">81</td><td class="num">7</td><td>S9(10)V99 COMP-3</td><td>DECIMAL(12,2)</td><td>Subtracted from approved amount (BR-07). Summary amount is S9(09)V99, one digit shorter</td></tr>
+    <tr><td>PA-MERCHANT-CATAGORY-CODE</td><td class="num">88</td><td class="num">4</td><td>X(04)</td><td>CHAR(4)</td><td>Spelling as in source</td></tr>
+    <tr><td>PA-ACQR-COUNTRY-CODE</td><td class="num">92</td><td class="num">3</td><td>X(03)</td><td>CHAR(3)</td><td></td></tr>
+    <tr><td>PA-POS-ENTRY-MODE</td><td class="num">95</td><td class="num">2</td><td>9(02)</td><td>SMALLINT</td><td>Zoned</td></tr>
+    <tr><td>PA-MERCHANT-ID</td><td class="num">97</td><td class="num">15</td><td>X(15)</td><td>VARCHAR(15)</td><td></td></tr>
+    <tr><td>PA-MERCHANT-NAME</td><td class="num">112</td><td class="num">22</td><td>X(22)</td><td>VARCHAR(22)</td><td>Trim; check code page</td></tr>
+    <tr><td>PA-MERCHANT-CITY</td><td class="num">134</td><td class="num">13</td><td>X(13)</td><td>VARCHAR(13)</td><td></td></tr>
+    <tr><td>PA-MERCHANT-STATE</td><td class="num">147</td><td class="num">2</td><td>X(02)</td><td>CHAR(2)</td><td></td></tr>
+    <tr><td>PA-MERCHANT-ZIP</td><td class="num">149</td><td class="num">9</td><td>X(09)</td><td>VARCHAR(9)</td><td></td></tr>
+    <tr><td>PA-TRANSACTION-ID</td><td class="num">158</td><td class="num">15</td><td>X(15)</td><td>VARCHAR(15)</td><td></td></tr>
+    <tr><td>PA-MATCH-STATUS</td><td class="num">173</td><td class="num">1</td><td>X(01); 88s P, D, E, M</td><td>CHAR(1)</td><td>Ignored by the purge (BR-12)</td></tr>
+    <tr><td>PA-AUTH-FRAUD</td><td class="num">174</td><td class="num">1</td><td>X(01); 88s F, R</td><td>CHAR(1)</td><td>Ignored by the purge (BR-12)</td></tr>
+    <tr><td>PA-FRAUD-RPT-DATE</td><td class="num">175</td><td class="num">8</td><td>X(08)</td><td>DATE, nullable</td><td>Spaces when not reported (COPAUA0C line 908; all 202 sample details) → NULL. When set by COPAUS1C/COPAUS2C it is CICS FORMATTIME MMDDYY with DATESEP, <code>MM/DD/YY</code>: parse with the century rule (OQ-11)</td></tr>
+    <tr><td>FILLER</td><td class="num">183</td><td class="num">17</td><td>X(17)</td><td>Drop</td><td></td></tr>
+  </table>
+  <h3>8.3 PRM-INFO, run parameter (SYSIN, 17 bytes used)</h3>
+  <table>
+    <tr><th>Field</th><th class="num">Offset</th><th class="num">Length</th><th>PIC / usage</th><th>Target type (proposed)</th><th>Conversion note</th></tr>
+    <tr><td>P-EXPIRY-DAYS</td><td class="num">0</td><td class="num">2</td><td>9(02)</td><td>Integer job parameter <code>retentionDays</code></td><td>Default 5 if not numeric (BR-01)</td></tr>
+    <tr><td>P-CHKP-FREQ</td><td class="num">3</td><td class="num">5</td><td>X(05)</td><td>Integer <code>commitInterval</code></td><td>Compared as text today (BR-09, KD-03)</td></tr>
+    <tr><td>P-CHKP-DIS-FREQ</td><td class="num">9</td><td class="num">5</td><td>X(05)</td><td>Integer, or replaced by structured progress logging</td><td>Compared as text (BR-10)</td></tr>
+    <tr><td>P-DEBUG-FLAG</td><td class="num">15</td><td class="num">1</td><td>X(01)</td><td>Log level</td><td>BR-04</td></tr>
+    <tr><td>FILLER (separators)</td><td class="num">2, 8, 14, 16</td><td class="num">1 each</td><td>X(01)</td><td>Drop</td><td>Commas in the shipped card</td></tr>
+  </table>
+</section>
+
+<section id="s9" class="mig">
+  <h2>9. Error handling, restart and recovery</h2>
+  <h3>9.1 Return codes and abends</h3>
+  <table>
+    <tr><th>Code</th><th>Meaning</th><th>Operator action</th></tr>
+    <tr><td>RC=0</td><td>Normal end; totals displayed</td><td>None</td></tr>
+    <tr><td>RC=16</td><td>DL/I error in GN, GNP, DLET or CHKP; program returned through 9999-ABEND (no abend, no dump)</td><td>Read the "FAILED" line for the status code; fix the cause (for example database stopped or unavailable); rerun from the start. TBD whether CA-7 still triggers POSTTRAN on RC=16 (OQ-09).</td></tr>
+    <tr><td>IMS / system abends (e.g. U0xxx from DFSRRC00, S0C7)</td><td>Not issued by CBPAUP0C; possible from IMS scheduling failures or invalid packed data</td><td>TBD operational runbook (OQ-12)</td></tr>
+  </table>
+  <h3>9.2 DL/I status handling</h3>
+  <table>
+    <tr><th>Call</th><th>Status</th><th>Handling</th></tr>
+    <tr><td>GN PAUTSUM0 (2000)</td><td>blank</td><td>Process the summary</td></tr>
+    <tr><td></td><td>GB</td><td>End of database: leave the main loop</td></tr>
+    <tr><td></td><td>any other</td><td>Display "AUTH SUMMARY READ FAILED" and summaries read so far; RC=16</td></tr>
+    <tr><td>GNP PAUTDTL1 (3000)</td><td>blank</td><td>Process the detail</td></tr>
+    <tr><td></td><td>GE, GB</td><td>No more details for this summary</td></tr>
+    <tr><td></td><td>any other</td><td>Display "AUTH DETAIL READ FAILED", account and details read; RC=16</td></tr>
+    <tr><td>DLET PAUTDTL1 / PAUTSUM0 (5000 / 6000)</td><td>blank</td><td>Count the delete</td></tr>
+    <tr><td></td><td>any other</td><td>Display "… DELETE FAILED" and account; RC=16</td></tr>
+    <tr><td>CHKP (9000)</td><td>blank</td><td>Count the checkpoint</td></tr>
+    <tr><td></td><td>any other</td><td>Display "CHKP FAILED", count and account; RC=16</td></tr>
+  </table>
+  <p class="evidence">The 88-levels <code>RETRY-CONDITION</code> (BA, FH, TE), <code>DATABASE-UNAVAILABLE</code> and others in <code>WS-IMS-VARIABLES</code> (lines 83–95) are declared but never used; there is no retry.</p>
+  <h3>9.3 Restart and recovery</h3>
+  <p>Not restartable from a checkpoint: the program never issues <code>XRST</code>, and every checkpoint has the same ID <code>RMAD0000</code> (BR-13). Checkpoints only commit work. On RC=16 the program returns normally, so IMS commits the deletes made since the last checkpoint instead of backing them out (inferred from IMS BMP behaviour on normal termination; confirm with the IMS SME, KD-05). Recovery is to fix the cause and rerun from the start. A rerun deletes the remaining expired details, but it does not reproduce an uninterrupted run: the stored summary counts were never reduced (KD-02), and the approved details deleted by the failed run are no longer there to be subtracted, so a summary the uninterrupted run would have deleted can survive the rerun with no approved details under it. If deleted data must be recovered, the database has to be restored from an image copy plus IMS log forward recovery; no backup step exists in the job (OQ-12).</p>
+</section>
+
+<section id="s10" class="mig">
+  <h2>10. Scheduling, SLAs and volumes</h2>
+  <table class="kv">
+    <tr><th>Scheduler and definition</th><td>CA-7, <code>app/scheduler/CardDemo.ca7</code> (job CBPAUP0J, lines 45–70). Not in Control-M (<code>CardDemo.controlm</code> defines CLOSEFIL, COMBTRAN, DISCGRP, INTCALC, MNTTRDB2, OPENFIL, TRANBKP, TRANEXTR, WAITSTEP) and not in <code>scripts/run_full_batch.sh</code> (OQ-06).</td></tr>
+    <tr><th>Predecessors</th><td>CA-7: CLOSEFIL (trigger, SCHID 030). No data dependency.</td></tr>
+    <tr><th>Successors</th><td>CA-7: POSTTRAN (trigger, SCHID 030). No data dependency.</td></tr>
+    <tr><th>Batch window / online hours</th><td>TBD. The job runs as a BMP against the online IMS system, but CLOSEFIL has closed the VSAM files CP00 and CPVS read, so online authorization is degraded rather than concurrent for the duration (section 3.1, NFR-01).</td></tr>
+    <tr><th>SLA</th><td>TBD (OQ-07)</td></tr>
+    <tr><th>Typical / peak volume</th><td>TBD (OQ-07). Sample data: 22 summary roots and 202 detail segments. The index DBD declares FREQ=100000 for roots, a sizing estimate, not a measured volume.</td></tr>
+    <tr><th>Typical elapsed / response time</th><td>TBD. The CA-7 listing shows identical statistics for every job (1058 runs, last run 06198/0700, ELAPTM=2359), so they are sample values and are not used here.</td></tr>
+  </table>
+</section>
+
+<section id="s11" class="mig">
+  <h2>11. Non-functional requirements</h2>
+  <table>
+    <tr><th>ID</th><th>Category</th><th>Requirement</th><th>Current-state evidence</th></tr>
+    <tr><td>NFR-01</td><td>Concurrency</td><td>The purge shall commit at a configurable interval so that online authorization (insert/replace on the same accounts) is not blocked for long.</td><td>Runs as a BMP with PROCOPT=AP while the IMS database stays open to CICS; today CLOSEFIL closes the VSAM files CP00 and CPVS need, so contention is mainly with CPVD fraud marking (REPL of PAUTDTL1, section 3.1) and any CP00/CPVS work that does not reach those reads. The target may not have that window. With the default parameter no intermediate checkpoint is taken (BR-09), so locks and backout scope cover the whole run.</td></tr>
+    <tr><td>NFR-02</td><td>Audit</td><td>The run shall report counts that reconcile: details read = details deleted explicitly + deleted with their summary + remaining.</td><td>Children deleted by a root delete are not counted (KD-01); only four totals go to SYSOUT.</td></tr>
+    <tr><td>NFR-03</td><td>Data retention</td><td>The retention period shall be a governed configuration value with a documented business owner.</td><td>Hard-coded in JCL SYSIN as <code>00</code>; program default 5 (BR-01); purged data is not archived.</td></tr>
+    <tr><td>NFR-04</td><td>Observability</td><td>The run shall emit structured totals and per-checkpoint progress, without per-record debug output in production.</td><td>Shipped JCL sets debug <code>Y</code> (one line per segment).</td></tr>
+    <tr><td>NFR-05</td><td>Restartability</td><td>A failed run shall be safely rerunnable from the start, or resumable from its last commit, without double-applying any change.</td><td>Not met today: a rerun after a partial run can keep summaries an uninterrupted run would delete (section 9.3, KD-02).</td></tr>
+    <tr><td>NFR-06</td><td>Security</td><td>Card numbers in authorization records shall be protected at rest in the target, and deletion shall meet the retention policy for cardholder data.</td><td>PA-CARD-NUM stored in clear in PAUTDTL1. Sample data is synthetic.</td></tr>
+    <tr><td>NFR-07</td><td>Date correctness</td><td>Age shall be computed from real dates, correct across year and century boundaries.</td><td>YYDDD subtraction (KD-04).</td></tr>
+  </table>
+</section>
+
+<section id="s12" class="mig">
+  <h2>12. Target-state mapping</h2>
+  <p class="evidence">All rows are proposals for review, not decisions.</p>
+  <table>
+    <tr><th>Mainframe component</th><th>Target component</th><th>Pattern</th><th>Status</th></tr>
+    <tr><td>CBPAUP0C</td><td>Scheduled purge job: select expired authorizations by retention rule, delete them, then delete or recompute the account summary, committing every N accounts</td><td>Rewrite</td><td>Proposed</td></tr>
+    <tr><td>IMS DBPAUTP0 (PAUTSUM0 / PAUTDTL1) and index DBPAUTX0</td><td>Relational tables <code>pending_auth_summary</code> (PK acct_id) and <code>pending_auth_detail</code> (PK acct_id + authorized_at, FK to summary, index on authorized_at), shared with the migrated online authorization service</td><td>Refactor</td><td>Proposed</td></tr>
+    <tr><td>Inverted key PA-AUTH-DATE-9C / PA-AUTH-TIME-9C</td><td>A real <code>authorized_at</code> timestamp; newest-first ordering done with <code>ORDER BY … DESC</code></td><td>Refactor</td><td>Proposed</td></tr>
+    <tr><td>Db2 <code>AUTHFRDS</code> key (CARD_NUM, AUTH_TS)</td><td>Keep AUTH_TS derived as COPAUS2C builds it: date from the request text <code>PA-AUTH-ORIG-DATE</code> plus the time decoded from <code>PA-AUTH-TIME-9C</code> (COPAUS2C lines 103–114). It is not <code>authorized_at</code>, whose date comes from the stored key; when the two dates differ (e.g. a request around midnight), deriving AUTH_TS from <code>authorized_at</code> would make a migrated fraud mark insert a second row instead of updating the existing one</td><td>Refactor</td><td>Proposed</td></tr>
+    <tr><td>Root DLET cascading to children</td><td>Explicit delete of children (or <code>ON DELETE CASCADE</code>) with the cascaded count reported (NFR-02)</td><td>Refactor</td><td>Proposed</td></tr>
+    <tr><td>SYSIN PRM-INFO</td><td>Job parameters: retention days, commit interval, log level, and an optional business date for testing</td><td>Replace</td><td>Proposed</td></tr>
+    <tr><td>IMS CHKP</td><td>Database commit every N accounts</td><td>Replace</td><td>Proposed</td></tr>
+    <tr><td>DFSRRC00 BMP region, PSBPAUTB</td><td>Application runtime with database credentials scoped to select and delete on both tables, plus update on <code>pending_auth_summary</code> if surviving summaries are recomputed (OQ-03)</td><td>Replace</td><td>Proposed</td></tr>
+    <tr><td>CA-7 trigger chain CLOSEFIL → CBPAUP0J → POSTTRAN</td><td>Target scheduler. The purge reads no data from its neighbours, but the order matters: once a summary is deleted, the next authorization for that account is decided on <code>ACCT-CURR-BAL</code> (COPAUA0C lines 672–679), which POSTTRAN (CBTRN02C) updates. Keep online authorization unavailable from the purge until posting has finished, as CLOSEFIL … OPENFIL does today; otherwise it decides on pre-posting balances with the holds already purged. Hold or explicitly reject requests during that window instead of consuming them as today (KD-12)</td><td>Replace</td><td>Proposed</td></tr>
+    <tr><td>SYSOUT DISPLAY totals; RC=0 / RC=16</td><td>Structured log and metrics; job status succeeded / failed with alert</td><td>Refactor</td><td>Proposed</td></tr>
+    <tr><td>Deleted data</td><td>Optional archive table before delete, if the business requires it (OQ-08)</td><td>TBD</td><td>Open</td></tr>
+  </table>
+</section>
+
+<section id="s13" class="mig">
+  <h2>13. Parity test plan and reconciliation</h2>
+  <h3>13.1 Test data</h3>
+  <p>Repository sample unload <code>app/app-authorization-ims-db2-mq/data/EBCDIC/AWS.M2.CARDDEMO.IMSDATA.DBPAUTP0.dat</code> (51,736 bytes, 226 VB records: unload header, 22 PAUTSUM0, 202 PAUTDTL1, trailer). The data is synthetic. Decoded content:</p>
+  <ul>
+    <li>21 accounts (1, 5, 7, 13, 15–18, 23, 29–34, 38, 42, 45–48) plus one root with key <code>X'404040404040'</code> and approved count <code>X'4040'</code> = 16,448 (KD-10).</li>
+    <li>All 202 details have response code <code>00</code> (approved), match status <code>P</code> and a blank fraud flag, so the declined path (BR-07 else, KD-01) is not covered by the sample and needs constructed data.</li>
+    <li>Authorization dates (YYDDD): 23292 (41), 23296 (14), 23299 (60), 23300 (32), 23306 (1), 23310 (5), 23311 (12), 23320 (32), 24096 (5).</li>
+    <li>For every account, the stored approved count equals its number of details and the approved amount equals the sum of their approved amounts (total 1,838.30).</li>
+  </ul>
+  <h3>13.2 Expected control totals</h3>
+  <p class="note"><strong>Derived, not measured.</strong> CBPAUP0C needs an IMS BMP region and could not be run here. These values were computed on 2026-12-15 (baseline commit <code>0fadce64</code>) by decoding the sample unload with a Python script and applying BR-05 to BR-08 as coded. Business dates other than today require a date override for <code>ACCEPT FROM DAY</code> on the mainframe (TBD tool). Repeat on the mainframe before using these as acceptance values. The checkpoint comparison in BR-09 was measured separately: a test program using the same PIC 9(8) and PIC X(5) fields compiled with GnuCOBOL 3.1.2 (<code>cobc -x -std=ibm -fsign=EBCDIC</code>).</p>
+  <table>
+    <tr><th>Scenario (expiry days, run date YYDDD)</th><th class="num">Summaries read</th><th class="num">Summaries deleted</th><th class="num">Details read</th><th class="num">Details deleted</th><th>Remaining after run</th><th>Tolerance</th></tr>
+    <tr><td>A. Shipped JCL: 00, any date from 24096 to 33291 (e.g. 26349). In that range every age is 0 to 9,999, so no TRUNC option changes <code>WS-DAY-DIFF</code> (BR-06, OQ-14)</td><td class="num">22</td><td class="num">21</td><td class="num">202</td><td class="num">202</td><td>Only the blank-key root, with no children</td><td>Exact; RC=0</td></tr>
+    <tr><td>B. Default 05, as of 23305</td><td class="num">22</td><td class="num">17</td><td class="num">202</td><td class="num">147</td><td>Accounts 7 (29 details), 13 (21), 18 (3), 34 (2), blank-key root; stored counts unchanged</td><td>Exact, by account</td></tr>
+    <tr><td>C. 00, as of 23299</td><td class="num">22</td><td class="num">12</td><td class="num">202</td><td class="num">115</td><td>Accounts 1, 7, 13, 15, 16, 18, 23, 34, 48 and the blank-key root</td><td>Exact, by account</td></tr>
+    <tr><td>D. 05, as of 23325</td><td class="num">22</td><td class="num">19</td><td class="num">202</td><td class="num">197</td><td>Accounts 18 (3) and 34 (2), all dated 24096 (future relative to run date), blank-key root</td><td>Exact, by account</td></tr>
+  </table>
+  <p>Additional checks for every scenario: step RC; number of checkpoints (1 final, since the sample has fewer than 1,000 roots); and a record-level compare of every surviving PAUTSUM0 and PAUTDTL1 segment, not only the totals. Compare mainframe runs with the pre-run image byte for byte; compare the target with the mainframe field by field after the section 8 conversions, leaving out the FILLER bytes the mappings drop. The blank-key root (KD-10) is not loaded into the target, so compare it through the migration exceptions list, not the target tables.</p>
+  <h3>13.3 Test cases</h3>
+  <table>
+    <tr><th>ID</th><th>Scenario</th><th>Covers</th><th>Expected result</th></tr>
+    <tr><td>TC-01</td><td>Sample data, scenario A</td><td>FR-01–FR-09, BR-05–BR-08</td><td>Totals as in 13.2 A; the database holds only the blank-key root</td></tr>
+    <tr><td>TC-02</td><td>Sample data, scenarios B, C, D</td><td>FR-04, FR-07, BR-06</td><td>Totals and surviving accounts as in 13.2; surviving summaries byte-identical to the input (KD-02)</td></tr>
+    <tr><td>TC-03</td><td>Detail aged exactly expiry days / expiry − 1, each under a summary that also has a current approved detail (so the summary survives)</td><td>BR-06</td><td>Deleted / kept</td></tr>
+    <tr><td>TC-04</td><td>Detail dated after the run date, under a summary that also has a current approved detail</td><td>BR-06</td><td>Kept</td></tr>
+    <tr><td>TC-05</td><td>Columns 1–2 of SYSIN non-numeric; checkpoint fields blank; debug <code>X</code></td><td>BR-01–BR-04</td><td>Expiry 5, checkpoint frequency <code>5</code>, display <code>10</code>, debug off</td></tr>
+    <tr><td>TC-06</td><td>Account with one expired and one current approved detail</td><td>FR-06, FR-07, KD-02</td><td>Expired detail deleted; summary kept with original counts and amounts. Second run after the other detail expires: that detail deleted, summary still kept (in-memory approved count 1, KD-02)</td></tr>
+    <tr><td>TC-07</td><td>Account with stored approved count 0 and two current declined details</td><td>BR-08, KD-01</td><td>Summary and both details deleted; "# DETAILS REC DELETED" does not include them</td></tr>
+    <tr><td>TC-08</td><td>Expired declined detail</td><td>BR-07</td><td>Declined count and amount reduced in memory by 1 and the transaction amount</td></tr>
+    <tr><td>TC-09</td><td>Detail dated 25364, run date 26001, expiry 5</td><td>BR-06, KD-04</td><td>Deleted (difference 637), although only 2 calendar days old</td></tr>
+    <tr><td>TC-10</td><td>2,500 roots, checkpoint frequency <code>00001</code>; same with default</td><td>FR-08, BR-09, BR-10</td><td>Intermediate checkpoints after summaries 1,000 and 2,000 plus final; default: final only. In both runs no "CHKP SUCCESS" progress line appears, because display frequency <code>00001</code> is first exceeded after 1,000 checkpoints (BR-10)</td></tr>
+    <tr><td>TC-11</td><td>DLET fails (database stopped mid-run), once on a detail and once on a summary</td><td>FR-10, BR-11, KD-05</td><td>"AUTH DETAIL DELETE FAILED" or "AUTH SUMMARY DELETE FAILED" respectively, then "CBPAUP0C ABENDING ...", RC=16; deletes since the last checkpoint committed</td></tr>
+    <tr><td>TC-12</td><td>Empty database</td><td>FR-02, FR-09</td><td>All totals 0, one checkpoint, RC=0</td></tr>
+    <tr><td>TC-13</td><td>Rerun after TC-11 where the summary DLET failed after that account's expired approved details were deleted; those deletes are committed by the RC=16 normal termination (KD-05), not by a checkpoint</td><td>NFR-05, KD-02</td><td>Current: remaining expired details deleted, but that account's summary can survive because its stored approved count still includes the details deleted by the failed run. Target behaviour: same end state as an uninterrupted run</td></tr>
+    <tr><td>TC-14</td><td>Fraud-flagged (<code>F</code>) expired detail</td><td>BR-12</td><td>Deleted from the database; Db2 AUTHFRDS row unaffected</td></tr>
+    <tr><td>TC-15</td><td>GN on a summary, GNP on a detail, and CHKP each return an unhandled status (e.g. database stopped), one run per case</td><td>FR-10, BR-11, KD-05</td><td>"AUTH SUMMARY READ FAILED  :" with the summary count, "AUTH DETAIL READ FAILED  :" with the account and detail count, or "CHKP FAILED: DIBSTAT - " with the count and account; then "CBPAUP0C ABENDING ...", RC=16, and no "#" totals lines</td></tr>
+    <tr><td>TC-16</td><td>1,000,000 roots, checkpoint and display frequency both <code>00001</code></td><td>FR-08, BR-09, BR-10</td><td>First "CHKP SUCCESS: AUTH COUNT - " line after the 1,000th checkpoint (summary 1,000,000, since a checkpoint is taken every 1,000 summaries); the target shall report progress at the agreed interval</td></tr>
+  </table>
+</section>
+
+<section id="s14" class="mig">
+  <h2>14. Cutover and rollback</h2>
+  <table>
+    <tr><th>Topic</th><th>Plan</th></tr>
+    <tr><td>Data migration</td><td>Unload DBPAUTP0 with the IMS utility DFSURGU0 (DBPAUTP0.jcl), whose format is described in section 8. Do not substitute PAUDBUNL for reconciliation: it writes summaries and details to two files (details prefixed with the 6-byte packed parent key) and skips roots whose PA-ACCT-ID is not numeric, together with their children (PAUDBUNL lines 43–48, 227–237). PAUTDTL1 carries no account ID (CIPAUDTY), so set each detail's <code>acct_id</code> from the PAUTSUM0 record that precedes it in the unload; the DFSURGU0 prefix in the sample has no parent key (its key area is zeros) (PAUDBLOD likewise passes the parent key separately, lines 269–281). Convert each field by the rules in section 8 (packed, binary, EBCDIC, inverted date/time with century rule), load the target tables, and reconcile root and detail counts against the DFSURGU0 unload and approved/declined totals per account. Roots whose key is not valid packed data (the sample's <code>X'404040404040'</code> root, KD-10) cannot load into a numeric key: route them to an exceptions list, count them separately in the reconciliation, and decide per OQ-10 whether to drop or repair them before cutover. From the unload until the switch, fence every writer to DBPAUTP0: do not run CBPAUP0J, and stop CP00 (COPAUA0C inserts details and replaces summaries, lines 781–792) and CPVD (COPAUS1C writes fraud marks straight to IMS, lines 520–535, even while the CICS files are closed). Otherwise capture and apply every change made after the unload. Every program that uses the database must move at the same cutover: the purge, online authorization (COPAUA0C), the summary and detail screens (COPAUS0C reads summaries; COPAUS1C replaces details to set fraud flags) and the fraud copy COPAUS2C. Moving only some of them leaves the rest reading and updating the old IMS database.</td></tr>
+    <tr><td>Parallel run</td><td>TBD number of cycles. Run both purges on the same pre-run snapshot with the same business date and retention, then compare the surviving summary and detail sets record by record and the four totals. Totals alone cannot show that the wrong accounts were purged. Then replay the same post-purge authorization requests through both online paths and compare approve/decline decisions per request, since 6000-MAKE-DECISION uses the surviving summary balance, or the account master where the summary was deleted (KD-02); any agreed fix to KD-02 is an expected difference to sign off.</td></tr>
+    <tr><td>Go / no-go criteria</td><td>Zero unexplained differences for all parallel cycles; decisions on KD-01 to KD-04 signed off (fixed behaviour is compared against the agreed rule, not the legacy output).</td></tr>
+    <tr><td>Rollback</td><td>TBD. Deletes are destructive, so keep a pre-run snapshot (image copy on the mainframe, table backup or archive in the target) until the run is verified. Point of no return: the move of the online authorization service, because from then on new summaries and details (COPAUA0C 8000-WRITE-AUTH-TO-DB) are written only to the target. Switching back after that requires replaying into IMS those writes, the deletes made by any target purge runs (otherwise purged authorizations and summaries come back, and COPAUA0C decides on a restored summary balance instead of the account master), and the fraud flags set on details by COPAUS1C (MARK-AUTH-FRAUD, which replaces PAUTDTL1 separately from authorization writes); how is TBD (OQ-12).</td></tr>
+  </table>
+</section>
+
+<section id="s15" class="mig">
+  <h2>15. Known defects, risks and open questions</h2>
+  <h3>15.1 Known defects and anomalies in the current code</h3>
+  <p class="evidence">From reading <code>CBPAUP0C.cbl</code> and the JCL. KD-03 was confirmed with a GnuCOBOL test; the others were not run.</p>
+  <table>
+    <tr><th>ID</th><th>Observation</th><th>Source</th><th>Migration decision</th></tr>
+    <tr><td>KD-01</td><td>The summary-delete condition tests <code>PA-APPROVED-AUTH-CNT</code> twice and never tests <code>PA-DECLINED-AUTH-CNT</code>. A summary is deleted when no approved authorizations remain even if current declined details are still under it; IMS deletes those children with the root and they are not counted. An account that only ever had declined authorizations loses them on the first run after they are stored, whatever the retention.</td><td>Lines 156–158</td><td>Ask business (OQ-02)</td></tr>
+    <tr><td>KD-02</td><td>The count and amount reductions are made in working storage and never written back (<code>REPL</code> is not issued). Surviving summaries keep counts and amounts that include purged authorizations; the summary screen shows them, and COPAUA0C keeps adding to them. Because later runs subtract only what they delete, a summary whose approved details expire across more than one run (or across a failed run and its rerun) keeps a positive approved count and is never deleted, even with no details left. <code>PA-CREDIT-BALANCE</code> is never reduced, although the module README lists "adjustment of available credit when unmatched authorizations are deleted". COPAUA0C 6000-MAKE-DECISION approves only if the amount ≤ <code>PA-CREDIT-LIMIT − PA-CREDIT-BALANCE</code> (lines 665–671), so for accounts whose summary survives, purging releases no available credit: later requests are decided against holds that no longer exist. A target that recomputes the summary would approve requests the mainframe declines. Where the purge deleted the summary, the next request is decided on the account master instead (<code>ACCT-CREDIT-LIMIT − ACCT-CURR-BAL</code>, lines 672–679) and 8400-UPDATE-SUMMARY inserts a new summary with zero counts.</td><td>Lines 287–293; README line 86</td><td>Ask business (OQ-03)</td></tr>
+    <tr><td>KD-03</td><td>Checkpoint and display frequencies are PIC X(5) compared with PIC 9(8) counters, which COBOL does as a text comparison. Measured: <code>00001</code> means every 1,000 summaries; the default <code>5</code> means never. A long run therefore holds all its deletes in one unit of work.</td><td>Lines 101–103, 160, 201–206, 360</td><td>Fix (numeric commit interval, OQ-04)</td></tr>
+    <tr><td>KD-04</td><td>Age is <code>CURRENT-YYDDD − auth YYDDD</code>. Across a year end the difference jumps by 636 or more (e.g. 26001 − 25364 = 637), so late-December authorizations expire early. Across a century (99xxx → 00xxx) the difference is negative and nothing expires. Two-digit year from <code>ACCEPT FROM DAY</code>. Differences of 10,000 or more (authorizations about 10 years old) are truncated to four digits under TRUNC(STD) and can fall below the retention (BR-06).</td><td>Lines 45–47, 187, 280–284</td><td>Fix (NFR-07)</td></tr>
+    <tr><td>KD-05</td><td>9999-ABEND does not abend: it sets RC=16 and GOBACKs. IMS treats this as normal termination and commits the deletes since the last checkpoint; there is no <code>ROLB</code>. The message "ABENDING" is misleading.</td><td>Lines 377–383</td><td>Fix (fail and roll back the open unit of work)</td></tr>
+    <tr><td>KD-06</td><td>Dead or unused code: <code>WS-ERR-FLG</code> never set (loop condition line 142); <code>WK-CHKPT-ID-CTR</code> never incremented; <code>CURRENT-DATE</code>, <code>IDX</code>, <code>WS-TOT-REC-WRITTEN</code>, <code>WS-INFILE-STATUS</code>, <code>WS-CUSTID-STATUS</code>, <code>PSB-NAME</code>, <code>WS-IMS-PSB-SCHD-FLG</code>, the IMS-RETURN-CODE 88s and the linkage PCB masks unused.</td><td>Lines 41–95, 128–133</td><td>Do not migrate</td></tr>
+    <tr><td>KD-07</td><td>No restart: checkpoints are basic, without <code>XRST</code>, and all carry ID <code>RMAD0000</code>.</td><td>Lines 75–77, 355</td><td>Replace with commit interval; rerun from start</td></tr>
+    <tr><td>KD-08</td><td>The shipped SYSIN sets expiry <code>00</code>, so every run deletes every authorization dated today or earlier, including ones taken minutes before. It also sets debug <code>Y</code>, writing one line per segment. The program's own default (5 days) applies only to a non-numeric value.</td><td>JCL line 37; lines 196–200</td><td>Ask business (OQ-01)</td></tr>
+    <tr><td>KD-09</td><td>STEPLIB has a placeholder <code>XXXXXXXX.PROD.LOADLIB</code>, and the IMS library names (<code>IMS.SDFSRESL</code>, <code>IMS.PSBLIB</code>) differ from the other jobs in the module (<code>OEMA.IMS.IMSP.SDFSRESL</code>, <code>OEM.IMS.IMSP.PSBLIB</code>).</td><td>JCL lines 26–34</td><td>Environment configuration</td></tr>
+    <tr><td>KD-10</td><td>The sample unload contains one root with key <code>X'404040404040'</code> (spaces, not valid packed data) and approved count 16,448. It survives the purge. <code>MOVE PA-ACCT-ID TO WS-CURR-APP-ID</code> on this root may raise a data exception depending on compiler options.</td><td>Sample data; line 233</td><td>Ask (OQ-10)</td></tr>
+    <tr><td>KD-11</td><td>COPAUA0C adds the declined amount before the detail is built: 8000-WRITE-AUTH-TO-DB runs 8400-UPDATE-SUMMARY (<code>ADD PA-TRANSACTION-AMT TO PA-DECLINED-AUTH-AMT</code>, line 821) before 8500-INSERT-AUTH moves the request amount into <code>PA-TRANSACTION-AMT</code> (line 885). The summary therefore gets the amount left in the detail buffer from the previous request (or its initial value), while the purge subtracts the detail's own amount. Stored declined amounts do not equal the sum of their details, and declined totals recomputed in the target will differ from the stored ones at cutover.</td><td>COPAUA0C lines 786–792, 821, 885; CBPAUP0C lines 287–293</td><td>Ask business (OQ-03)</td></tr>
+    <tr><td>KD-12</td><td>During the CLOSEFIL window, COPAUA0C still takes authorization requests off the MQ queue, with <code>MQGMO-NO-SYNCPOINT</code> (3100-READ-REQUEST-MQ, lines 389–409). The CCXREF read then fails as a critical error and 9500-LOG-ERROR ends the task through 9990-END-ROUTINE before 7100-SEND-RESPONSE (lines 448–462, 495–512). Because the message was taken outside syncpoint, the request is lost and the requester gets no reply. The purge window therefore drops authorization requests unless the trigger or queue is stopped.</td><td>COPAUA0C lines 389–409, 448–462, 495–512</td><td>Ask business / operations (OQ-06)</td></tr>
+  </table>
+  <h3>15.2 Open questions</h3>
+  <table>
+    <tr><th>ID</th><th>Question</th><th>Owner</th><th>Answer</th></tr>
+    <tr><td>OQ-01</td><td>What is the business retention period for pending authorizations? Is the shipped <code>00</code> intended, or should it be the program default of 5 days or another value?</td><td>Business SME</td><td></td></tr>
+    <tr><td>OQ-02</td><td>Should a summary be deleted only when both approved and declined counts are zero, or only when it has no remaining details (KD-01)?</td><td>Business SME</td><td></td></tr>
+    <tr><td>OQ-03</td><td>Should the purge write back the reduced counts and amounts, and should it reduce the credit balance (KD-02)?</td><td>Business SME</td><td></td></tr>
+    <tr><td>OQ-04</td><td>What commit interval is required while online authorization runs?</td><td>IMS SME, target architect</td><td></td></tr>
+    <tr><td>OQ-05</td><td>Should matched (<code>M</code>), expired (<code>E</code>) or fraud-flagged (<code>F</code>) authorizations be treated differently? No program in the repository sets <code>M</code> or <code>E</code>.</td><td>Business SME</td><td></td></tr>
+    <tr><td>OQ-06</td><td>CBPAUP0J is only in CA-7. Which scheduler is authoritative, and at what time does the job run?</td><td>Operations</td><td></td></tr>
+    <tr><td>OQ-07</td><td>Business and technical owners, production volumes, batch window and SLA?</td><td>TBD</td><td></td></tr>
+    <tr><td>OQ-08</td><td>Must purged authorizations be archived for audit or dispute handling before deletion?</td><td>Business SME, compliance</td><td></td></tr>
+    <tr><td>OQ-09</td><td>How does CA-7 treat RC=16 from CBPAUP0J: does POSTTRAN still trigger?</td><td>Operations</td><td></td></tr>
+    <tr><td>OQ-10</td><td>Is the blank-key root in the sample unload an artifact of the sample, or can production contain such roots?</td><td>IMS SME</td><td></td></tr>
+    <tr><td>OQ-11</td><td>Which century rule converts the 2-digit year in PA-AUTH-DATE-9C during data migration?</td><td>Target architect</td><td></td></tr>
+    <tr><td>OQ-12</td><td>What is the operational recovery procedure (image copy schedule, log retention, runbook) for this database?</td><td>Operations, IMS SME</td><td></td></tr>
+    <tr><td>OQ-13</td><td>The DBD declares a data capture exit. Is an exit routine installed, and does it propagate deletes to another system?</td><td>IMS SME</td><td></td></tr>
+    <tr><td>OQ-14</td><td>Which TRUNC compiler option is CBPAUP0C built with in production (affects WS-DAY-DIFF, BR-06)?</td><td>Application SME</td><td></td></tr>
+  </table>
+</section>
+
+<section id="s16" class="mig">
+  <h2>16. Traceability matrix</h2>
+  <table>
+    <tr><th>FR</th><th>Business rules</th><th>Source (CBPAUP0C)</th><th>Test cases</th><th>Target component (proposed)</th></tr>
+    <tr><td>FR-01</td><td>BR-01–BR-04</td><td>1000-INITIALIZE</td><td>TC-01, TC-05</td><td>Job parameters</td></tr>
+    <tr><td>FR-02</td><td>n/a</td><td>2000, main loop</td><td>TC-01, TC-12</td><td>Account reader</td></tr>
+    <tr><td>FR-03</td><td>n/a</td><td>3000, inner loop</td><td>TC-01</td><td>Detail reader / query</td></tr>
+    <tr><td>FR-04</td><td>BR-05, BR-06, BR-12</td><td>4000</td><td>TC-02, TC-03, TC-04, TC-09, TC-14</td><td>Retention predicate</td></tr>
+    <tr><td>FR-05</td><td>BR-06</td><td>5000</td><td>TC-01, TC-02</td><td>Detail delete</td></tr>
+    <tr><td>FR-06</td><td>BR-07</td><td>4000</td><td>TC-06, TC-08</td><td>Summary recompute</td></tr>
+    <tr><td>FR-07</td><td>BR-08</td><td>Main lines 156–158, 6000</td><td>TC-01, TC-02, TC-06, TC-07</td><td>Summary delete</td></tr>
+    <tr><td>FR-08</td><td>BR-09, BR-10, BR-13</td><td>Main lines 160–169, 9000</td><td>TC-10, TC-16</td><td>Commit interval</td></tr>
+    <tr><td>FR-09</td><td>n/a</td><td>Main lines 171–180</td><td>TC-01, TC-12</td><td>Run metrics</td></tr>
+    <tr><td>FR-10</td><td>BR-11</td><td>9999 and error branches</td><td>TC-11, TC-13, TC-15</td><td>Error handling</td></tr>
+    <tr><td>FR-11</td><td>BR-04</td><td>Debug DISPLAYs</td><td>TC-05</td><td>Logging</td></tr>
+  </table>
+</section>
+
+<section id="s17" class="mig">
+  <h2>17. Glossary</h2>
+  <table>
+    <tr><th>Term</th><th>Meaning</th></tr>
+    <tr><td>BMP</td><td>Batch message processing region: an IMS batch program that runs against databases owned by the online IMS system</td></tr>
+    <tr><td>CA-7</td><td>Broadcom workload automation scheduler; triggers jobs on completion of others</td></tr>
+    <tr><td>CHKP</td><td>IMS checkpoint call: commits database changes made since the previous checkpoint</td></tr>
+    <tr><td>DFSRRC00</td><td>IMS region controller program named in the JCL to start an IMS batch or BMP region</td></tr>
+    <tr><td>DIBSTAT</td><td>Two-character DL/I status code in the DL/I interface block after an EXEC DLI call (blank = success, GE = not found, GB = end of database)</td></tr>
+    <tr><td>DLET, GN, GNP</td><td>DL/I delete, get next, get next within parent</td></tr>
+    <tr><td>HIDAM</td><td>Hierarchical indexed direct access method: IMS database with a separate primary index on the root key</td></tr>
+    <tr><td>Pending authorization</td><td>An approved or declined card authorization held until it is matched to a posted transaction or expires</td></tr>
+    <tr><td>PCB / PSB</td><td>Program communication block / program specification block: the program's view of the database and its processing options</td></tr>
+    <tr><td>PROCOPT=AP</td><td>PCB processing option allowing all DL/I calls (get, insert, replace, delete) with path calls</td></tr>
+    <tr><td>RC</td><td>Step return code</td></tr>
+    <tr><td>XRST</td><td>IMS extended restart call; not used by this program</td></tr>
+    <tr><td>YYDDD</td><td>Julian date: 2-digit year and day of year (001–366)</td></tr>
+  </table>
+</section>
+
+<section id="s18" class="mig">
+  <h2>18. Sign-off</h2>
+  <table class="signoff">
+    <tr><th>Role</th><th>Name</th><th>Date</th><th>Decision</th></tr>
+    <tr><td>Business owner</td><td></td><td></td><td></td></tr>
+    <tr><td>Application SME</td><td></td><td></td><td></td></tr>
+    <tr><td>Target architect</td><td></td><td></td><td></td></tr>
+    <tr><td>QA lead</td><td></td><td></td><td></td></tr>
+  </table>
+</section>
+
+<footer>Generated from <code>docs/frd-template.html</code>. Source baseline commit <code>0fadce64</code>.</footer>
+</main>
+</div>
+</body>
+</html>
