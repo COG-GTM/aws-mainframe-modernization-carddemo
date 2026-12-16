@@ -475,7 +475,7 @@ footer{color:var(--muted);font-size:12.5px;margin-top:24px}
   </table>
   <h3>9.3 Restart and recovery</h3>
   <p>CBACT04C has no checkpoint or commit logic. ACCTDATA is rewritten in place one account at a time. SYSTRAN(+1) is deleted on abend (<code>DISP=(NEW,CATLG,DELETE)</code>), so an abend leaves some accounts already charged and reset with no surviving interest transactions for them. A plain rerun would charge those accounts again and, because their cycle totals are already zero, cannot be detected from the account record.</p>
-  <p class="note">The repository has no recovery procedure and no job in the cycle backs up ACCTDATA before INTCALC. The minimum implied by the code (inference, to be confirmed by operations): restore ACCTDATA to its pre-run state, then rerun INTCALC with the same PARM. If COMBTRAN has already run, the transaction master must be restored too. For COMBTRAN, rerunning after TRANBKP needs the correct BKUP(0) and an empty KSDS (OQ-10).</p>
+  <p class="note">The repository has no recovery procedure and no job in the cycle backs up ACCTDATA before INTCALC. The minimum implied by the code (inference, to be confirmed by operations): restore ACCTDATA to its pre-run state, then rerun INTCALC with the same PARM. If COMBTRAN has already run, the transaction master must be restored too. For COMBTRAN, rerunning after TRANBKP needs the correct BKUP(0) and an empty KSDS (OQ-10). After an INTCALC abend, SYSTRAN(+1) is deleted and SYSTRAN(0) is still the previous run's generation, so COMBTRAN must not run until INTCALC succeeds. The scripts do not check return codes (KD-11), so they would merge last month's interest again.</p>
 </section>
 
 <section id="s10" class="mig">
