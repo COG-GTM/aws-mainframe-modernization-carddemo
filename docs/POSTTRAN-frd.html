@@ -310,7 +310,7 @@ footer{color:var(--muted);font-size:12.5px;margin-top:24px}
     <tr><td>CICS online (COBIL00C, COTRN02C, COACTUPC)</td><td>Shares data</td><td>ACCTDAT, TRANSACT</td><td>Online bill payment and transaction add write the same files during the online day</td></tr>
     <tr><td>INTCALC (CBACT04C)</td><td>Downstream</td><td>TCATBALF, ACCTDATA, CARDXREF</td><td>Interest is computed from the category balances POSTTRAN maintains. INTCALC also zeros ACCT-CURR-CYC-CREDIT and ACCT-CURR-CYC-DEBIT, which resets the base of the next POSTTRAN credit-limit check (BR-03); the parallel run must span an INTCALC cycle</td></tr>
     <tr><td>COMBTRAN</td><td>Downstream</td><td>TRANSACT.BKUP(0) + SYSTRAN(0) → TRANSACT</td><td>Merges interest transactions with posted transactions. TRANREPT also catalogs a new TRANSACT.BKUP(+1), so it must not run between TRANBKP and COMBTRAN or COMBTRAN will merge the wrong generation. Requires a TRANBKP run after POSTTRAN; otherwise BKUP(0) is the pre-posting snapshot and the day's postings are lost.</td></tr>
-    <tr><td>CREASTMT (CBSTM03A), TRANREPT (CBTRN03C)</td><td>Downstream</td><td>TRANSACT</td><td>Statements and transaction report</td></tr>
+    <tr><td>CREASTMT (CBSTM03A), TRANREPT (CBTRN03C)</td><td>Downstream</td><td>TRANSACT; ACCTDATA (CREASTMT STEP040)</td><td>Statements and transaction report. Statements also print the account balances POSTTRAN updates</td></tr>
     <tr><td>PRTCATBL</td><td>Downstream</td><td>TCATBALF</td><td>Category balance report</td></tr>
     <tr><td>DALYREJS consumer</td><td>Downstream</td><td>DALYREJS GDG</td><td>No program in the repository reads it (OQ-05)</td></tr>
   </table>
