@@ -205,7 +205,7 @@ footer{color:var(--muted);font-size:12.5px;margin-top:24px}
       </g>
     </svg>
   </div>
-  <p class="note">The sources disagree. Control-M runs COMBTRAN straight after INTCALC, so <code>TRANSACT.BKUP(0)</code> is whichever generation was written last, by the daily TRANBKP or by TRANREPT (which also writes <code>TRANSACT.BKUP(+1)</code>), and REPRO loads into a transaction KSDS that has not been emptied. The scripts back up and redefine the KSDS first and rebuild its alternate index afterwards (KD-09, OQ-03).</p>
+  <p class="note">The sources disagree. Control-M runs COMBTRAN straight after INTCALC, so <code>TRANSACT.BKUP(0)</code> is whichever generation was written last, by the daily TRANBKP or by TRANREPT (which also writes <code>TRANSACT.BKUP(+1)</code>), and REPRO loads into a transaction KSDS that has not been emptied. The scripts back up and redefine the KSDS first and rebuild its alternate index afterwards (KD-09, OQ-03). They submit COMBTRAN straight after TRANBKP with no wait (<code>run_interest_calc.sh</code> lines 23–26, <code>run_full_batch.sh</code> lines 55–58), so COMBTRAN can read the previous BKUP(0) if TRANBKP has not finished.</p>
 
   <h3>3.2 Step and dataset flow</h3>
   <div class="diagram">
