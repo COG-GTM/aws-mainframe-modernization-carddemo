@@ -33,7 +33,7 @@ section h2{margin:0 0 12px;font-size:20px}
 section h3{margin:20px 0 8px;font-size:16px}
 section.mig h2::after{content:"Migration";font-size:11px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--mig);background:var(--mig-soft);border:1px solid #dccbef;border-radius:10px;padding:1px 8px;margin-left:10px;vertical-align:middle}
 table{width:100%;border-collapse:collapse;margin:8px 0 4px;font-size:13.5px}
-th,td{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
+th,td{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top;overflow-wrap:anywhere}
 th{background:#f0f3f8;font-weight:600}
 table.kv th{width:220px}
 td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
@@ -275,7 +275,7 @@ footer{color:var(--muted);font-size:12.5px;margin-top:24px}
         <rect x="330" y="80" width="300" height="40" rx="4" fill="#fff" stroke="#9aa3b5"/><text x="480" y="105">Read next record (1002-READ-RECORDS)</text>
         <polygon points="480,150 570,185 480,220 390,185" fill="#fff" stroke="#9aa3b5"/><text x="480" y="190">End of file?</text>
         <rect x="20" y="160" width="270" height="56" rx="20" fill="#e8f0fb" stroke="#1f5fae"/><text x="155" y="183">Close INPFILE (2001), STOP RUN</text><text x="155" y="201">RC=4 if any error, else 0</text>
-        <polygon points="480,250 590,285 480,320 370,285" fill="#fff" stroke="#9aa3b5"/><text x="480" y="282">Column 1</text><text x="480" y="298">(1003-TREAT-RECORD)</text>
+        <polygon points="480,250 620,285 480,320 340,285" fill="#fff" stroke="#9aa3b5"/><text x="480" y="280">Column 1</text><text x="480" y="295">(1003-TREAT-RECORD)</text>
         <rect x="20" y="370" width="160" height="50" rx="4" fill="#edf8f1" stroke="#1e7a46"/><text x="100" y="391">'A' INSERT</text><text x="100" y="408" font-size="11">10031-INSERT-DB</text>
         <rect x="210" y="370" width="160" height="50" rx="4" fill="#fff6e6" stroke="#a15c00"/><text x="290" y="391">'U' UPDATE</text><text x="290" y="408" font-size="11">10032-UPDATE-DB</text>
         <rect x="400" y="370" width="160" height="50" rx="4" fill="#fdf0ef" stroke="#b42318"/><text x="480" y="391">'D' DELETE</text><text x="480" y="408" font-size="11">10033-DELETE-DB</text>
@@ -384,7 +384,7 @@ footer{color:var(--muted);font-size:12.5px;margin-top:24px}
     <tr><td>FR-04</td><td>For action <code>D</code>, the system shall delete the given transaction type.</td><td>Given a type with no categories, then the row is deleted and SYSOUT shows "RECORD DELETED SUCCESSFULLY". Given no row, then "No records found." and RC=4. Given a type that still has categories, then the delete is refused (BR-06) and RC=4.</td><td>Lines 117–119; 10033-DELETE-DB lines 196–229; <code>ddl/TRNTYCAT.ddl</code></td><td>Must</td></tr>
     <tr><td>FR-05</td><td>The system shall skip records with <code>*</code> in column 1.</td><td>Given a <code>*</code> record, then SYSOUT shows "IGNORING COMMENTED LINE" and the table is unchanged.</td><td>Lines 120–121</td><td>Must</td></tr>
     <tr><td>FR-06</td><td>The system shall report any other value in column 1 as invalid and continue.</td><td>Given <code>X03…</code> (or lowercase <code>a05…</code>), then SYSOUT shows "ERROR: TYPE NOT VALID", RC=4 and the next record is processed.</td><td>Lines 122–128; 9999-ABEND lines 230–233</td><td>Must</td></tr>
-    <tr><td>FR-07</td><td>The system shall continue after any record error and end with RC=4 if any record failed, otherwise RC=0. Changes from successful records are kept.</td><td>Given 9 records of which 5 fail, then all 9 are processed, the 3 valid changes are applied and the step ends RC=4 (measured with the harness in 13.2; commit at normal end is the DSN RUN default, not coded).</td><td>9999-ABEND lines 230–233; no COMMIT/ROLLBACK in program</td><td>Must</td></tr>
+    <tr><td>FR-07</td><td>The system shall continue after any record error and end with RC=4 if any record failed, otherwise RC=0. Changes from successful records are kept, except after SQLCODE −911 (deadlock or timeout), which rolls back every earlier change while the program continues (KD-14).</td><td>Given 9 records of which 5 fail, then all 9 are processed, the 3 valid changes are applied and the step ends RC=4 (measured with the harness in 13.2; commit at normal end is the DSN RUN default, not coded).</td><td>9999-ABEND lines 230–233; no COMMIT/ROLLBACK in program</td><td>Must</td></tr>
     <tr><td>FR-08</td><td>TRANEXTR shall back up the current transaction type and category files to new GDG generations before replacing them.</td><td>Given TRANTYPE.PS and TRANCATG.PS of n and m records, then TRANTYPE.BKUP(0) and TRANCATG.PS.BKUP(0) after the run hold the same n and m records byte for byte.</td><td>TRANEXTR.jcl STEP10 (lines 31–41), STEP20 (lines 42–52)</td><td>Must</td></tr>
     <tr><td>FR-09</td><td>TRANEXTR shall recreate TRANTYPE.PS with one 60-byte record per <code>TRANSACTION_TYPE</code> row, ascending by type: type (2) + description padded to 50 + <code>00000000</code>.</td><td>Given 7 rows, then TRANTYPE.PS has 7 records of 60 bytes in key order, each matching BR-09.</td><td>TRANEXTR.jcl STEP30 (lines 53–61), STEP40 (lines 65–91)</td><td>Must</td></tr>
     <tr><td>FR-10</td><td>TRANEXTR shall recreate TRANCATG.PS with one 60-byte record per <code>TRANSACTION_TYPE_CATEGORY</code> row, ascending by type then category: type (2) + category (4) + description padded to 50 + <code>0000</code>.</td><td>Given 18 rows, then TRANCATG.PS has 18 records of 60 bytes in key order, each matching BR-09.</td><td>TRANEXTR.jcl STEP50 (lines 95–122)</td><td>Must</td></tr>
@@ -477,7 +477,7 @@ footer{color:var(--muted);font-size:12.5px;margin-top:24px}
   <p class="evidence">Messages are built with <code>STRING … INTO WS-RETURN-MSG</code> without clearing the field first, so a short message keeps the tail of an earlier longer one (KD-02, measured).</p>
   <h3>9.3 Restart and recovery</h3>
   <p><strong>MNTTRDB2.</strong> No checkpoint. Changes from all successful records are committed when the program ends normally, including runs with RC=4. If the step abends, Db2 backs out the whole unit of work (DSN RUN default). Rerunning the same INPFILE after a normal end is not clean: adds already applied fail with −803 and deletes with +100, so the rerun ends RC=4 even though the data is correct. Updates are repeatable.</p>
-  <p><strong>TRANEXTR.</strong> STEP30 deletes both flat files before STEP40 and STEP50 recreate them. If STEP40 or STEP50 fails, TRANTYPE.PS or TRANCATG.PS no longer exists and a rerun from STEP10 fails on the missing <code>SYSUT1</code>. Restart at STEP40 (or STEP50), or restore the file from <code>TRANTYPE.BKUP(0)</code> / <code>TRANCATG.PS.BKUP(0)</code> and rerun from the top. Each full rerun adds a GDG generation and, at LIMIT 5, scratches the oldest backup.</p>
+  <p><strong>TRANEXTR.</strong> STEP30 deletes both flat files before STEP40 and STEP50 recreate them. If STEP40 or STEP50 fails, TRANTYPE.PS or TRANCATG.PS no longer exists and a rerun from STEP10 fails on the missing <code>SYSUT1</code>. If the failed step ended normally with a non-zero return code, <code>DISP=(NEW,CATLG,DELETE)</code> has already cataloged its <code>SYSREC00</code> file; delete it before restarting that step. Restart at STEP40 (or STEP50), or restore the file from <code>TRANTYPE.BKUP(0)</code> / <code>TRANCATG.PS.BKUP(0)</code> and rerun from the top. Each full rerun adds a GDG generation and, at LIMIT 5, scratches the oldest backup.</p>
   <p class="note">The repository has no recovery procedure for either job (OQ-05). The steps above are inferred from the JCL and the DSN RUN default and need confirmation by operations.</p>
 </section>
 
@@ -502,7 +502,7 @@ footer{color:var(--muted);font-size:12.5px;margin-top:24px}
     <tr><th>ID</th><th>Category</th><th>Requirement</th><th>Current-state evidence</th></tr>
     <tr><td>NFR-01</td><td>Consistency</td><td>The published type and category files shall be a consistent snapshot of both tables.</td><td>Two separate DSNTIAUL runs with separate commits; online CTTU can change types between STEP40 and STEP50 (OQ-11)</td></tr>
     <tr><td>NFR-02</td><td>Atomicity</td><td>The target shall define whether a change file is applied all-or-nothing or record by record.</td><td>Record by record with RC=4 today (FR-07, OQ-05)</td></tr>
-    <tr><td>NFR-03</td><td>Referential integrity</td><td>Categories shall always reference an existing type; deleting a type in use shall be refused.</td><td>Db2 foreign key RESTRICT (BR-06)</td></tr>
+    <tr><td>NFR-03</td><td>Referential integrity</td><td>Categories shall always reference an existing type; deleting a type in use shall be refused.</td><td>Db2 foreign key RESTRICT (BR-06). Not checked against transactions: deleting a type that transactions still use makes TRANREPT abend after the VSAM reload (KD-15)</td></tr>
     <tr><td>NFR-04</td><td>Retention</td><td>Previous versions of the published files shall be kept at least as long as today.</td><td>GDG LIMIT 5 per file (BR-11)</td></tr>
     <tr><td>NFR-05</td><td>Observability</td><td>Counts of applied and failed records shall be reported and exposed to monitoring.</td><td>Per-record SYSOUT lines only; no counts</td></tr>
     <tr><td>NFR-06</td><td>Security</td><td>Access to change reference data shall be restricted and audited.</td><td>Db2 plan / RACF authorizations not in repository (TBD, OQ-09). Data is non-sensitive reference data (no PAN or personal data)</td></tr>
@@ -520,7 +520,7 @@ footer{color:var(--muted);font-size:12.5px;margin-top:24px}
     <tr><td>INPFILE</td><td>Inbound file in object storage, or an admin API / UI replacing the file</td><td>Replace</td><td>Proposed</td></tr>
     <tr><td>TRANEXTR + TRANTYPE / TRANCATG VSAM reload</td><td>Retire if every consumer (TRANREPT and its target) reads the relational tables directly; otherwise one export job that writes both files and reloads the lookup store in a single run (OQ-12)</td><td>Retire or refactor</td><td>Proposed</td></tr>
     <tr><td>TRANTYPE.BKUP / TRANCATG.PS.BKUP GDGs</td><td>Table history (temporal table or audit log) or versioned object storage, retention ≥ 5 versions</td><td>Replace</td><td>Proposed</td></tr>
-    <tr><td>Control-M conditions</td><td>Target scheduler / workflow dependency: export after successful import</td><td>Replace</td><td>Proposed</td></tr>
+    <tr><td>Control-M conditions</td><td>Target scheduler / workflow dependency: export after successful import. The same condition also starts DisclosureGroupsRefresh (CLOSEFIL), which needs an equivalent trigger if it stays on Control-M</td><td>Replace</td><td>Proposed</td></tr>
     <tr><td>RC=4 / no-abend errors</td><td>Job status "completed with warnings" plus per-record error report; fail fast on input-open errors (KD-01)</td><td>Refactor</td><td>Proposed</td></tr>
   </table>
 </section>
@@ -549,7 +549,7 @@ footer{color:var(--muted);font-size:12.5px;margin-top:24px}
   <h3>13.3 Test cases</h3>
   <table>
     <tr><th>ID</th><th>Scenario</th><th>Covers</th><th>Expected result</th></tr>
-    <tr><td>TC-01</td><td>Full run: seed tables, INPFILE with one valid A, U and D and a comment, then TRANEXTR</td><td>FR-01–FR-05, FR-08–FR-10</td><td>RC=0 both jobs; record-level compare of TRANSACTION_TYPE (all columns, including description length) and of TRANTYPE.PS / TRANCATG.PS byte for byte, including the zero FILLER</td></tr>
+    <tr><td>TC-01</td><td>Full run: seed tables, INPFILE with <code>A 08</code>, <code>A 09</code>, <code>U 01</code>, <code>D 09</code> and a comment, then TRANEXTR. Every seeded type has categories, so a seeded type cannot be deleted (BR-06)</td><td>FR-01–FR-05, FR-08–FR-10</td><td>RC=0 both jobs; record-level compare of TRANSACTION_TYPE (all columns, including description length) and of TRANTYPE.PS / TRANCATG.PS byte for byte, including the zero FILLER</td></tr>
     <tr><td>TC-02</td><td>Add existing type</td><td>FR-02, BR-04</td><td>−803 message, RC=4, table unchanged for that key, run continues</td></tr>
     <tr><td>TC-03</td><td>Update missing type</td><td>FR-03, BR-05</td><td>"No records found.", RC=4</td></tr>
     <tr><td>TC-04</td><td>Delete missing type</td><td>FR-04, BR-05</td><td>"No records found.", RC=4</td></tr>
@@ -563,6 +563,7 @@ footer{color:var(--muted);font-size:12.5px;margin-top:24px}
     <tr><td>TC-12</td><td>TRANEXTR with empty TRANSACTION_TYPE_CATEGORY</td><td>FR-10, FR-11</td><td>Empty TRANCATG.PS; check DSNTIAUL RC and whether STEP50 output is still created</td></tr>
     <tr><td>TC-13</td><td>TRANEXTR STEP40 fails after STEP30</td><td>9.3</td><td>TRANTYPE.PS absent; restart at STEP40 recreates it; BKUP(0) equals the pre-run file</td></tr>
     <tr><td>TC-14</td><td>Load TRANEXTR output with TRANTYPE / TRANCATG, then TRANREPT</td><td>BR-10, 4.7</td><td>REPRO succeeds (keys ascending); report descriptions match the Db2 rows</td></tr>
+    <tr><td>TC-16</td><td>Delete a type with no categories that TRANSACT records still use, run TRANEXTR, reload, then TRANREPT</td><td>NFR-03, KD-15</td><td>Record current behaviour: TRANREPT abends with <code>INVALID TRANSACTION TYPE</code>; the target must refuse the delete or handle the missing key</td></tr>
     <tr><td>TC-15</td><td>Insert description shorter than 50 characters</td><td>BR-03</td><td>Record the stored <code>LENGTH(TR_DESCRIPTION)</code> (50 expected) for the target to match or trim (OQ-10)</td></tr>
   </table>
 </section>
@@ -597,6 +598,8 @@ footer{color:var(--muted);font-size:12.5px;margin-top:24px}
     <tr><td>KD-11</td><td>STEP50 uses <code>COND=(4,LT)</code> while STEP20–STEP40 use <code>COND=(0,NE)</code>: a warning in an earlier step skips the type unload but still runs the category unload, so the two files can come from different runs. STEP10 has no COND and fails on a first run if TRANTYPE.PS does not yet exist.</td><td>TRANEXTR.jcl lines 31, 42, 53, 65, 95</td><td>Fix (consistent conditions)</td></tr>
     <tr><td>KD-12</td><td><code>TRC_TYPE_CATEGORY</code> is <code>CHAR(4)</code> without a check, but the VSAM layout declares <code>TRAN-CAT-CD PIC 9(04)</code>.</td><td><code>ddl/TRNTYCAT.ddl</code>; <code>app/cpy/CVTRA04Y.cpy</code></td><td>Fix (constraint in target)</td></tr>
     <tr><td>KD-13</td><td>Both smart folders remove condition <code>WEEKLY-TransactionTypesDBRefresh-MNTTRDB2</code> when they end. Inference: if one folder ends before the other has started, the second may never start.</td><td>CardDemo.controlm lines 55, 62</td><td>Confirm with scheduling team</td></tr>
+    <tr><td>KD-14</td><td>After SQLCODE −911 Db2 has rolled back the whole unit of work (all earlier changes, since nothing commits), but the program logs it like any other error and continues; later records commit at normal end. Rerunning only the logged failures leaves the rolled-back changes unapplied.</td><td>COBTUPDT 10031–10033 (lines 149–163, 176–190); no COMMIT</td><td>Fix (stop on −911 or commit per record in target)</td></tr>
+    <tr><td>KD-15</td><td>The Db2 foreign key protects categories only. A deleted type that transactions still use is dropped from TRANTYPE.VSAM.KSDS at the next reload, and TRANREPT then abends on the lookup.</td><td>app/cbl/CBTRN03C.cbl 1500-B-LOOKUP-TRANTYPE, lines 494–502</td><td>Fix (check usage before delete)</td></tr>
   </table>
   <h3>15.2 Open questions</h3>
   <table>
