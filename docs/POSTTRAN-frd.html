@@ -418,8 +418,8 @@ footer{color:var(--muted);font-size:12.5px;margin-top:24px}
   <h3>9.1 Return codes and abends</h3>
   <table>
     <tr><th>Code</th><th>Meaning</th><th>Operator action</th></tr>
-    <tr><td>RC=0</td><td>All records posted</td><td>None</td></tr>
-    <tr><td>RC=4</td><td>One or more records rejected; all others posted</td><td>Review DALYREJS(0), the generation this run just created. Process for correcting and resubmitting rejects: TBD (OQ-05)</td></tr>
+    <tr><td>RC=0</td><td>No records rejected</td><td>None. RC=0 does not prove every account was updated: a failed account rewrite is not counted or reported (KD-01)</td></tr>
+    <tr><td>RC=4</td><td>One or more records rejected; all others posted, subject to KD-01</td><td>Review DALYREJS(0), the generation this run just created. Process for correcting and resubmitting rejects: TBD (OQ-05)</td></tr>
     <tr><td>U0999</td><td>Unexpected file status on the operations listed in FR-11; SYSOUT shows the operation and "FILE STATUS IS: NNNN…"</td><td>See 9.3</td></tr>
   </table>
   <h3>9.2 File status handling</h3>
