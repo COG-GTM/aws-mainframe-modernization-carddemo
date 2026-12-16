@@ -482,7 +482,7 @@ footer{color:var(--muted);font-size:12.5px;margin-top:24px}
     <tr><td>Root DLET cascading to children</td><td>Explicit delete of children (or <code>ON DELETE CASCADE</code>) with the cascaded count reported (NFR-02)</td><td>Refactor</td><td>Proposed</td></tr>
     <tr><td>SYSIN PRM-INFO</td><td>Job parameters: retention days, commit interval, log level, and an optional business date for testing</td><td>Replace</td><td>Proposed</td></tr>
     <tr><td>IMS CHKP</td><td>Database commit every N accounts</td><td>Replace</td><td>Proposed</td></tr>
-    <tr><td>DFSRRC00 BMP region, PSBPAUTB</td><td>Application runtime with database credentials scoped to delete on the two tables</td><td>Replace</td><td>Proposed</td></tr>
+    <tr><td>DFSRRC00 BMP region, PSBPAUTB</td><td>Application runtime with database credentials scoped to select and delete on both tables, plus update on <code>pending_auth_summary</code> if surviving summaries are recomputed (OQ-03)</td><td>Replace</td><td>Proposed</td></tr>
     <tr><td>CA-7 trigger chain CLOSEFIL → CBPAUP0J → POSTTRAN</td><td>Target scheduler; the job has no data dependency on its neighbours and can run independently</td><td>Replace</td><td>Proposed</td></tr>
     <tr><td>SYSOUT DISPLAY totals; RC=0 / RC=16</td><td>Structured log and metrics; job status succeeded / failed with alert</td><td>Refactor</td><td>Proposed</td></tr>
     <tr><td>Deleted data</td><td>Optional archive table before delete, if the business requires it (OQ-08)</td><td>TBD</td><td>Open</td></tr>
