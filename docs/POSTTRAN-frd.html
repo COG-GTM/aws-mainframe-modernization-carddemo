@@ -559,7 +559,7 @@ footer{color:var(--muted);font-size:12.5px;margin-top:24px}
     <tr><td>OQ-06</td><td>Is TRANBKP (backup, delete, redefine TRANSACT) required before every POSTTRAN run, since POSTTRAN opens TRANSACT for OUTPUT? Should the target keep the full history instead?</td><td>Application SME</td><td></td></tr>
     <tr><td>OQ-07</td><td>What is the operational recovery procedure after a U0999, and where are the ACCTDATA and TCATBALF backups taken?</td><td>Operations</td><td></td></tr>
     <tr><td>OQ-08</td><td>How should the target handle a duplicate TRAN-ID: reject it, skip it, or fail the run?</td><td>Business SME</td><td></td></tr>
-    <tr><td>OQ-09</td><td>Should the target enforce transaction type and category references? The mainframe posts codes that have no lookup row; enforcing them would add new rejects. Not enforcing them keeps a downstream failure: the transaction report (CBTRN03C) abends when a posted record has no type or category row. Add a parity case for that report run.</td><td>Business SME, target architect</td><td></td></tr>
+    <tr><td>OQ-09</td><td>Should the target enforce transaction type and category references? The mainframe posts codes that have no lookup row; enforcing them would add new rejects. Not enforcing them keeps a downstream failure: the transaction report (CBTRN03C) abends when a posted record has no type or category row. Add a parity case for that report run, with TRANREPT&#39;s PARM-START-DATE/PARM-END-DATE (default 2022-01-01 to 2022-07-06) set to include the POSTTRAN run date, because POSTTRAN stamps TRAN-PROC-TS with the run date and the report filters on it.</td><td>Business SME, target architect</td><td></td></tr>
   </table>
 </section>
 
