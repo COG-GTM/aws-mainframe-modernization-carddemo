@@ -516,7 +516,7 @@ footer{color:var(--muted);font-size:12.5px;margin-top:24px}
     <tr><td>TC-09</td><td>Two transactions on one account where only the second exceeds the limit</td><td>BR-08</td><td>First posted, second rejected 0102</td></tr>
     <tr><td>TC-10</td><td>Empty DALYTRAN</td><td>FR-01, FR-10</td><td>0 processed, 0 rejected, RC=0, empty DALYREJS generation</td></tr>
     <tr><td>TC-11</td><td>Duplicate TRAN-ID in DALYTRAN, where both records pass validation</td><td>FR-11, KD-09</td><td>Current: U0999 after the category balance and account are already updated. Target behavior: decide (OQ-08)</td></tr>
-    <tr><td>TC-12</td><td>ACCTFILE missing at open</td><td>FR-11</td><td>Abend U0999 with the open error message</td></tr>
+    <tr><td>TC-12</td><td>ACCTFILE cluster defined but not loaded, so the OPEN fails</td><td>FR-11</td><td>Abend U0999 with the open error message. Deleting the dataset does not test this: the DISP=SHR DD fails allocation and the program never runs</td></tr>
   </table>
 </section>
 
