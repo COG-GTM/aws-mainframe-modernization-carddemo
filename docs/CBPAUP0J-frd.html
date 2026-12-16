@@ -174,14 +174,14 @@ footer{color:var(--muted);font-size:12.5px;margin-top:24px}
         <line x1="555" y1="68" x2="598" y2="68" stroke="#5b6476" stroke-width="1.5" marker-end="url(#m1)"/>
         <line x1="750" y1="68" x2="793" y2="68" stroke="#5b6476" stroke-width="1.5" marker-end="url(#m1)"/>
         <text x="480" y="24" font-size="11" fill="#5b6476">All triggers SCHID 030 (CardDemo.ca7 lines 43, 70, 97, 124)</text>
-        <rect x="150" y="150" width="270" height="56" rx="6" fill="#fff" stroke="#9aa3b5" stroke-dasharray="5,4"/><text x="285" y="173">CICS online: CP00, CPVS, CPVD</text><text x="285" y="191" font-size="11" fill="#5b6476">read and update the same IMS database</text>
+        <rect x="150" y="150" width="270" height="56" rx="6" fill="#fff" stroke="#9aa3b5" stroke-dasharray="5,4"/><text x="285" y="173">CICS online: CP00, CPVS, CPVD</text><text x="285" y="191" font-size="11" fill="#5b6476">IMS open; their VSAM lookups closed</text>
         <line x1="285" y1="98" x2="285" y2="148" stroke="#a15c00" stroke-width="1.5" stroke-dasharray="5,4"/>
-        <text x="295" y="128" font-size="11" fill="#a15c00" text-anchor="start">concurrent access (not closed by CLOSEFIL)</text>
+        <text x="295" y="128" font-size="11" fill="#a15c00" text-anchor="start">IMS database not closed by CLOSEFIL</text>
         <rect x="560" y="150" width="385" height="56" rx="6" fill="#fff4e0" stroke="#d8b84a"/><text x="752" y="173" font-size="12">Not defined in CardDemo.controlm</text><text x="752" y="191" font-size="12">or scripts/run_full_batch.sh</text>
       </g>
     </svg>
   </div>
-  <p class="legend">CLOSEFIL closes only the CICS VSAM files (TRANSACT, CCXREF, ACCTDAT, CXACAIX, USRSEC). It does not stop IMS access, so online authorization can run while the purge runs (NFR-01).</p>
+  <p class="legend">CLOSEFIL closes only the CICS VSAM files (TRANSACT, CCXREF, ACCTDAT, CXACAIX, USRSEC). It does not stop IMS access, so CICS transactions can still reach the pending-authorization database while the purge runs. They cannot complete normally, though: CP00 (COPAUA0C) reads CCXREF and ACCTDAT (5100/5200-READ paragraphs) and CPVS (COPAUS0C) reads CXACAIX and ACCTDAT, and while those files are closed the reads fail and take the programs' error paths. How much online traffic overlaps the purge is therefore TBD (OQ-06, NFR-01).</p>
 
   <h3>3.2 Step and dataset flow</h3>
   <div class="diagram">
@@ -450,7 +450,7 @@ footer{color:var(--muted);font-size:12.5px;margin-top:24px}
     <tr><th>Scheduler and definition</th><td>CA-7, <code>app/scheduler/CardDemo.ca7</code> (job CBPAUP0J, lines 45–70). Not in Control-M (<code>CardDemo.controlm</code> defines CLOSEFIL, COMBTRAN, DISCGRP, INTCALC, MNTTRDB2, OPENFIL, TRANBKP, TRANEXTR, WAITSTEP) and not in <code>scripts/run_full_batch.sh</code> (OQ-06).</td></tr>
     <tr><th>Predecessors</th><td>CA-7: CLOSEFIL (trigger, SCHID 030). No data dependency.</td></tr>
     <tr><th>Successors</th><td>CA-7: POSTTRAN (trigger, SCHID 030). No data dependency.</td></tr>
-    <tr><th>Batch window / online hours</th><td>TBD. The job runs as a BMP against the online IMS system, so it can overlap CP00 authorization traffic (NFR-01).</td></tr>
+    <tr><th>Batch window / online hours</th><td>TBD. The job runs as a BMP against the online IMS system, but CLOSEFIL has closed the VSAM files CP00 and CPVS read, so online authorization is degraded rather than concurrent for the duration (section 3.1, NFR-01).</td></tr>
     <tr><th>SLA</th><td>TBD (OQ-07)</td></tr>
     <tr><th>Typical / peak volume</th><td>TBD (OQ-07). Sample data: 22 summary roots and 202 detail segments. The index DBD declares FREQ=100000 for roots, a sizing estimate, not a measured volume.</td></tr>
     <tr><th>Typical elapsed / response time</th><td>TBD. The CA-7 listing shows identical statistics for every job (1058 runs, last run 06198/0700, ELAPTM=2359), so they are sample values and are not used here.</td></tr>
@@ -461,7 +461,7 @@ footer{color:var(--muted);font-size:12.5px;margin-top:24px}
   <h2>11. Non-functional requirements</h2>
   <table>
     <tr><th>ID</th><th>Category</th><th>Requirement</th><th>Current-state evidence</th></tr>
-    <tr><td>NFR-01</td><td>Concurrency</td><td>The purge shall commit at a configurable interval so that online authorization (insert/replace on the same accounts) is not blocked for long.</td><td>Runs as a BMP with PROCOPT=AP alongside CICS CP00/CPVS/CPVD. With the default parameter no intermediate checkpoint is taken (BR-09), so locks and backout scope cover the whole run.</td></tr>
+    <tr><td>NFR-01</td><td>Concurrency</td><td>The purge shall commit at a configurable interval so that online authorization (insert/replace on the same accounts) is not blocked for long.</td><td>Runs as a BMP with PROCOPT=AP while the IMS database stays open to CICS; today CLOSEFIL closes the VSAM files CP00 and CPVS need, so contention is mostly with transactions that do not reach those reads. The target may not have that window. With the default parameter no intermediate checkpoint is taken (BR-09), so locks and backout scope cover the whole run.</td></tr>
     <tr><td>NFR-02</td><td>Audit</td><td>The run shall report counts that reconcile: details read = details deleted explicitly + deleted with their summary + remaining.</td><td>Children deleted by a root delete are not counted (KD-01); only four totals go to SYSOUT.</td></tr>
     <tr><td>NFR-03</td><td>Data retention</td><td>The retention period shall be a governed configuration value with a documented business owner.</td><td>Hard-coded in JCL SYSIN as <code>00</code>; program default 5 (BR-01); purged data is not archived.</td></tr>
     <tr><td>NFR-04</td><td>Observability</td><td>The run shall emit structured totals and per-checkpoint progress, without per-record debug output in production.</td><td>Shipped JCL sets debug <code>Y</code> (one line per segment).</td></tr>
