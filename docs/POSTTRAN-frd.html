@@ -356,8 +356,8 @@ footer{color:var(--muted);font-size:12.5px;margin-top:24px}
   <table>
     <tr><th>Field</th><th class="num">Offset</th><th class="num">Length</th><th>PIC</th><th>Target type (proposed)</th><th>Conversion note</th></tr>
     <tr><td>TRAN-ID</td><td class="num">0</td><td class="num">16</td><td>X(16)</td><td>CHAR(16), primary key</td><td>Numeric-looking, keep as text</td></tr>
-    <tr><td>TRAN-TYPE-CD</td><td class="num">16</td><td class="num">2</td><td>X(02)</td><td>CHAR(2)</td><td>FK to transaction type</td></tr>
-    <tr><td>TRAN-CAT-CD</td><td class="num">18</td><td class="num">4</td><td>9(04)</td><td>SMALLINT</td><td>Composite FK (TRAN-TYPE-CD, TRAN-CAT-CD) to category; the code alone is not unique</td></tr>
+    <tr><td>TRAN-TYPE-CD</td><td class="num">16</td><td class="num">2</td><td>X(02)</td><td>CHAR(2)</td><td>Reference to transaction type. CBTRN02C posts without checking it exists, so an enforced FK would reject records the mainframe posts (OQ-09)</td></tr>
+    <tr><td>TRAN-CAT-CD</td><td class="num">18</td><td class="num">4</td><td>9(04)</td><td>SMALLINT</td><td>Reference to category by (TRAN-TYPE-CD, TRAN-CAT-CD); the code alone is not unique. Not validated by CBTRN02C (OQ-09)</td></tr>
     <tr><td>TRAN-SOURCE</td><td class="num">22</td><td class="num">10</td><td>X(10)</td><td>VARCHAR(10)</td><td>Trim trailing spaces</td></tr>
     <tr><td>TRAN-DESC</td><td class="num">32</td><td class="num">100</td><td>X(100)</td><td>VARCHAR(100)</td><td>Trim; check code page</td></tr>
     <tr><td>TRAN-AMT</td><td class="num">132</td><td class="num">11</td><td>S9(09)V99</td><td>DECIMAL(11,2)</td><td>Signed overpunch, implied 2 decimals</td></tr>
@@ -407,7 +407,7 @@ footer{color:var(--muted);font-size:12.5px;margin-top:24px}
   <h3>8.5 REJECT-RECORD (inline in CBTRN02C, 430 bytes)</h3>
   <table>
     <tr><th>Field</th><th class="num">Offset</th><th class="num">Length</th><th>PIC</th><th>Target type (proposed)</th><th>Conversion note</th></tr>
-    <tr><td>REJECT-TRAN-DATA</td><td class="num">0</td><td class="num">350</td><td>X(350)</td><td>DALYTRAN columns</td><td>Copy of input record</td></tr>
+    <tr><td>REJECT-TRAN-DATA</td><td class="num">0</td><td class="num">350</td><td>X(350)</td><td>Raw CHAR(350) / BYTEA, plus parsed DALYTRAN columns if wanted</td><td>Keep all 350 bytes, including FILLER, so the reject is an exact copy of the input (FR-06)</td></tr>
     <tr><td>WS-VALIDATION-FAIL-REASON</td><td class="num">350</td><td class="num">4</td><td>9(04)</td><td>SMALLINT</td><td>0100–0103</td></tr>
     <tr><td>WS-VALIDATION-FAIL-REASON-DESC</td><td class="num">354</td><td class="num">76</td><td>X(76)</td><td>VARCHAR(76)</td><td></td></tr>
   </table>
@@ -419,7 +419,7 @@ footer{color:var(--muted);font-size:12.5px;margin-top:24px}
   <table>
     <tr><th>Code</th><th>Meaning</th><th>Operator action</th></tr>
     <tr><td>RC=0</td><td>All records posted</td><td>None</td></tr>
-    <tr><td>RC=4</td><td>One or more records rejected; all others posted</td><td>Review DALYREJS(+1). Process for correcting and resubmitting rejects: TBD (OQ-05)</td></tr>
+    <tr><td>RC=4</td><td>One or more records rejected; all others posted</td><td>Review DALYREJS(0), the generation this run just created. Process for correcting and resubmitting rejects: TBD (OQ-05)</td></tr>
     <tr><td>U0999</td><td>Unexpected file status on the operations listed in FR-11; SYSOUT shows the operation and "FILE STATUS IS: NNNN…"</td><td>See 9.3</td></tr>
   </table>
   <h3>9.2 File status handling</h3>
@@ -441,7 +441,7 @@ footer{color:var(--muted);font-size:12.5px;margin-top:24px}
   <h2>10. Scheduling, SLAs and volumes</h2>
   <table class="kv">
     <tr><th>Scheduler and definition</th><td>CA-7, <code>app/scheduler/CardDemo.ca7</code> (JCLLIB <code>&amp;CARDDEMOPRODJCL</code>)</td></tr>
-    <tr><th>Predecessors</th><td>CBPAUP0J (trigger); CLOSEFIL before it. Data predecessor: DALYTRAN must exist; TRANSACT must be empty (TRANBKP).</td></tr>
+    <tr><th>Predecessors</th><td>CBPAUP0J (trigger); CLOSEFIL before it. One-time setup: the DALYREJS GDG base must exist (<code>app/jcl/DALYREJS.jcl</code>), because the reject file is opened before any input is read. Data predecessor: DALYTRAN must exist; TRANSACT must be empty (TRANBKP).</td></tr>
     <tr><th>Successors</th><td>WAITSTEP → OPENFIL</td></tr>
     <tr><th>Batch window</th><td>TBD. CICS files TRANSACT, CCXREF, ACCTDAT, CXACAIX and USRSEC are closed from CLOSEFIL to OPENFIL.</td></tr>
     <tr><th>SLA</th><td>TBD</td></tr>
@@ -559,6 +559,7 @@ footer{color:var(--muted);font-size:12.5px;margin-top:24px}
     <tr><td>OQ-06</td><td>Is TRANBKP (backup, delete, redefine TRANSACT) required before every POSTTRAN run, since POSTTRAN opens TRANSACT for OUTPUT? Should the target keep the full history instead?</td><td>Application SME</td><td></td></tr>
     <tr><td>OQ-07</td><td>What is the operational recovery procedure after a U0999, and where are the ACCTDATA and TCATBALF backups taken?</td><td>Operations</td><td></td></tr>
     <tr><td>OQ-08</td><td>How should the target handle a duplicate TRAN-ID: reject it, skip it, or fail the run?</td><td>Business SME</td><td></td></tr>
+    <tr><td>OQ-09</td><td>Should the target enforce transaction type and category references? The mainframe posts codes that have no lookup row; enforcing them would add new rejects.</td><td>Business SME, target architect</td><td></td></tr>
   </table>
 </section>
 
