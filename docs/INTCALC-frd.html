@@ -552,7 +552,7 @@ footer{color:var(--muted);font-size:12.5px;margin-top:24px}
   <h3>13.3 Test cases</h3>
   <table>
     <tr><th>ID</th><th>Scenario</th><th>Covers</th><th>Expected result</th></tr>
-    <tr><td>TC-01</td><td>Scenario B full run</td><td>FR-01–FR-07</td><td>All totals in 13.2 match, and a record-level compare of ACCTDATA (all fields) and SYSTRAN (all fields except timestamps, which are compared for format only) shows no differences</td></tr>
+    <tr><td>TC-01</td><td>Scenario B full run</td><td>FR-01–FR-07</td><td>All totals in 13.2 match, and a record-level compare of ACCTDATA (all fields) and SYSTRAN (all fields; for the two timestamps, the format and the date part, which must equal the run date because TRANREPT selects transactions by <code>TRAN-PROC-DT</code>, bytes 305–314) shows no differences</td></tr>
     <tr><td>TC-02</td><td>Account group with its own rate row (e.g. <code>A000000000</code>)</td><td>FR-03, BR-02</td><td>Group rate used; no fallback message</td></tr>
     <tr><td>TC-03</td><td>Group <code>ZEROAPR</code></td><td>BR-05</td><td>No interest transaction; account still rewritten and cycle totals reset (BR-07), unless it is the last account in TCATBALF (KD-01)</td></tr>
     <tr><td>TC-04</td><td>Missing DEFAULT row for a (type, category) with a balance</td><td>BR-04, FR-08</td><td>U0999, "ERROR READING DEFAULT DISCLOSURE GROUP"</td></tr>
