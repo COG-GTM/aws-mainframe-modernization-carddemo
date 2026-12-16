@@ -434,7 +434,7 @@ footer{color:var(--muted);font-size:12.5px;margin-top:24px}
   </table>
   <h3>9.3 Restart and recovery</h3>
   <p>CBTRN02C has no checkpoint or commit logic. For each record it updates TCATBALF, then ACCTFILE, then writes TRANFILE. An abend part-way through leaves earlier records fully posted and can leave the failing record partly posted. DALYREJS(+1) is deleted on abend (<code>DISP=(NEW,CATLG,DELETE)</code>).</p>
-  <p class="note">The repository has no recovery procedure. The minimum implied by the code (inference, to be confirmed by operations): restore ACCTDATA and TCATBALF to their pre-run state, delete and redefine an empty TRANSACT, then rerun POSTTRAN from the start. No job in the chain backs up ACCTDATA or TCATBALF before POSTTRAN (OQ-07).</p>
+  <p class="note">The repository has no recovery procedure. The minimum implied by the code (inference, to be confirmed by operations): restore ACCTDATA and TCATBALF to their pre-run state, delete and redefine an empty TRANSACT, then rerun POSTTRAN from the start and rebuild the TRANSACT alternate index with TRANIDX before OPENFIL (the redefine drops it; <code>scripts/run_posting.sh</code> runs TRANIDX after POSTTRAN). No job in the chain backs up ACCTDATA or TCATBALF before POSTTRAN (OQ-07).</p>
 </section>
 
 <section id="s10" class="mig">
