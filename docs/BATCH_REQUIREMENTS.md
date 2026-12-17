@@ -48,7 +48,7 @@ The Control-M export is XML. Jobs inside a folder are chained by `OUTCOND`/`INCO
 | MONTHLY-InterestCalculation | CLOSEFIL, INTCALC, COMBTRAN, WAITSTEP, OPENFIL | No days stated | app/scheduler/CardDemo.controlm:64-90 |
 
 Requirements and facts:
-- Every Control-M job allows up to 5 automatic reruns (`MAXRERUN="5"`), for example app/scheduler/CardDemo.controlm:4 and app/scheduler/CardDemo.controlm:69. This proves the scheduler will resubmit. It does not prove the job is safe to rerun (see Section 7).
+- Every Control-M job sets a rerun limit of 5 (`MAXRERUN="5"`), for example app/scheduler/CardDemo.controlm:4 and app/scheduler/CardDemo.controlm:69. The export states no rerun action, so this does not prove the scheduler resubmits a failed job, and it does not prove the job is safe to rerun (see Section 7).
 - The disclosure-group refresh only starts after condition `WEEKLY-TransactionTypesDBRefresh-MNTTRDB2`, which comes from the optional Db2 job (app/scheduler/CardDemo.controlm:26-33). **Unproven:** what triggers it in a base-only install (Q18).
 - The monthly folder states no run days, so "monthly" comes only from the folder name (app/scheduler/CardDemo.controlm:64-69). **Unproven:** the real frequency and calendar (Q17).
 - Export quality: WAITSTEP and OPENFIL both carry `JOBISN="4"` in the monthly folder (app/scheduler/CardDemo.controlm:81, app/scheduler/CardDemo.controlm:87). TRANEXTR names `WEEKLY-DisclosureGroupsRefresh` as its parent folder although it sits in the TransactionTypesDBRefresh table (app/scheduler/CardDemo.controlm:57-58). Run order still follows the conditions.
@@ -214,7 +214,7 @@ Batch programs that no base job runs: CBTRN01C, which reads daily transactions a
 | Job | What happens on failure | Safe to rerun? |
 | :-- | :-- | :-- |
 | POSTTRAN | Abends on file errors (app/cbl/CBTRN02C.cbl:707-711). RC 4 when records were rejected (app/cbl/CBTRN02C.cbl:229-231) | **No, unproven.** Balances already posted would be posted again. No checkpoint (Q13) |
-| INTCALC | Abends on file errors (app/cbl/CBACT04C.cbl:628-632) | **No, unproven.** Interest is added in place; a rerun double-charges (app/cbl/CBACT04C.cbl:350-356) (Q13). Control-M still allows 5 reruns (app/scheduler/CardDemo.controlm:69) |
+| INTCALC | Abends on file errors (app/cbl/CBACT04C.cbl:628-632) | **No, unproven.** Interest is added in place; a rerun double-charges (app/cbl/CBACT04C.cbl:350-356) (Q13). Control-M still sets a rerun limit of 5 (app/scheduler/CardDemo.controlm:69) |
 | TRANBKP | STEP05 has no COND, so it deletes the master even when the backup step STEP05R ended with a non-zero return code without abending. STEP10 is then skipped only if a step returned more than 4. The job can end with no good backup and no master (app/jcl/TRANBKP.jcl:23-51) | **Unproven.** A rerun after STEP05 backs up an empty or missing file into a new generation (app/jcl/TRANBKP.jcl:23-45) (Q13) |
 | COMBTRAN | IDCAMS return code | **Unproven.** Depends on the master being empty (Q7) |
 | CREASTMT | Later steps skipped on any non-zero return code (app/jcl/CREASTMT.JCL:56-79) | Likely yes: it deletes and recreates its own outputs (app/jcl/CREASTMT.JCL:22-40, app/jcl/CREASTMT.JCL:66-75) |
