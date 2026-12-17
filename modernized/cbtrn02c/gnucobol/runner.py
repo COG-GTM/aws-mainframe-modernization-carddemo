@@ -50,6 +50,7 @@ def compile_cobol(build_dir: Path | None = None) -> CompiledBinaries:
     if build_dir is None:
         build_dir = Path(tempfile.mkdtemp(prefix="cbtrn02c_build_"))
     else:
+        build_dir = build_dir.resolve()
         build_dir.mkdir(parents=True, exist_ok=True)
 
     cbtrn02c_bin = build_dir / "CBTRN02C"
