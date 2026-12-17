@@ -62,6 +62,8 @@ def _load_xref(path: Path) -> dict[bytes, CardXrefRecord]:
     xrefs: dict[bytes, CardXrefRecord] = {}
     for chunk in _iter_fixed_records(path, XREF_RECLEN):
         rec = CardXrefRecord.from_bytes(chunk)
+        if rec.card_num in xrefs:
+            raise ValueError(f"Duplicate XREFFILE key {rec.card_num!r}")
         xrefs[rec.card_num] = rec
     return xrefs
 
@@ -70,6 +72,8 @@ def _load_accounts(path: Path) -> dict[bytes, AccountRecord]:
     accts: dict[bytes, AccountRecord] = {}
     for chunk in _iter_fixed_records(path, ACCT_RECLEN):
         rec = AccountRecord.from_bytes(chunk)
+        if rec.acct_id in accts:
+            raise ValueError(f"Duplicate ACCTFILE key {rec.acct_id!r}")
         accts[rec.acct_id] = rec
     return accts
 
@@ -78,6 +82,8 @@ def _load_tcatbal(path: Path) -> dict[bytes, TranCatBalRecord]:
     bals: dict[bytes, TranCatBalRecord] = {}
     for chunk in _iter_fixed_records(path, TCATBAL_RECLEN):
         rec = TranCatBalRecord.from_bytes(chunk)
+        if rec.key in bals:
+            raise ValueError(f"Duplicate TCATBALF key {rec.key!r}")
         bals[rec.key] = rec
     return bals
 
