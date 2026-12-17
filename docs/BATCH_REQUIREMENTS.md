@@ -205,7 +205,7 @@ Batch programs that no base job runs: CBTRN01C, which reads daily transactions a
 | TCATBALF.VSAM.KSDS | POSTTRAN (update), TCATBALF reload | INTCALC, PRTCATBL (app/jcl/INTCALC.jcl:27-28, app/jcl/PRTCATBL.jcl:32-33) |
 | DISCGRP.VSAM.KSDS | DISCGRP reload (app/jcl/DISCGRP.jcl:20-54) | INTCALC (app/jcl/INTCALC.jcl:35-36) |
 | SYSTRAN GDG | INTCALC (+1) (app/jcl/INTCALC.jcl:37-41) | COMBTRAN (0) (app/jcl/COMBTRAN.jcl:25-26) |
-| TRANSACT.BKUP GDG | TRANBKP (+1), TRANREPT (+1) (app/jcl/TRANBKP.jcl:29-33, app/jcl/TRANREPT.jcl:33) | COMBTRAN (0) (app/jcl/COMBTRAN.jcl:23-24) |
+| TRANSACT.BKUP GDG (5 generations kept, oldest scratched, app/jcl/DEFGDGB.jcl:24-28; every report run uses one) | TRANBKP (+1), TRANREPT (+1) (app/jcl/TRANBKP.jcl:29-33, app/jcl/TRANREPT.jcl:33, app/proc/TRANREPT.prc:31) | COMBTRAN (0) (app/jcl/COMBTRAN.jcl:23-24) |
 | DALYREJS GDG | POSTTRAN (+1) | No job (Q12) |
 | STATEMNT.PS / .HTML | CREASTMT (app/jcl/CREASTMT.JCL:87-96) | TXT2PDF1 reads the text file (app/jcl/TXT2PDF1.JCL:33); HTML has no reader (Q19) |
 
