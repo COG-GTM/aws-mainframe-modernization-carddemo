@@ -236,7 +236,7 @@ Batch programs that no base job runs: CBTRN01C, which reads daily transactions a
 Each question lists who can answer it and the evidence behind it.
 
 1. **INTCALC run date.** The PARM is fixed at `2022071800` and becomes the prefix of every interest transaction ID. How is the cycle date set in production? (Scheduler owner. app/jcl/INTCALC.jcl:22, app/cbl/CBACT04C.cbl:476-480)
-2. **TRANREPT dates.** Submitted from CICS, the job gets one user-entered range in both the SORT filter and DATEPARM. Run as standalone JCL, both are fixed. Is the standalone JCL used in production, and how are its dates set? (Application owner. app/jcl/TRANREPT.jcl:43-47, app/jcl/TRANREPT.jcl:73-74, app/cbl/CORPT00C.cbl:94-120)
+2. **TRANREPT dates.** Submitted from CICS, the job gets one range in both the SORT filter and DATEPARM. Run as standalone JCL, the SORT filter dates are fixed in the JCL, while CBTRN03C reads its range from dataset AWS.M2.CARDDEMO.DATEPARM, so the two can disagree. Is the standalone JCL used in production, and who maintains DATEPARM? (Application owner. app/jcl/TRANREPT.jcl:43-47, app/jcl/TRANREPT.jcl:73-74, app/cbl/CORPT00C.cbl:94-120)
 3. **System of record.** Control-M and CA 7 schedule different jobs. Which export reflects production, or do both run? (Scheduler owner. Section 3.3)
 4. **POSTTRAN trigger.** POSTTRAN is only scheduled after the optional IMS job CBPAUP0J. What triggers it in a base-only install? (Scheduler owner. app/scheduler/CardDemo.ca7:43-70)
 5. **Empty master before posting.** CBTRN02C opens the transaction master OUTPUT. Must it be empty when POSTTRAN starts, and which job guarantees that? (Application owner. app/cbl/CBTRN02C.cbl:256, README.md:218-225)
