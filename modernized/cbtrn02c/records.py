@@ -26,7 +26,7 @@ class DailyTranRecord:
     cat_cd: bytes           # 18:22  PIC 9(04)
     source: bytes           # 22:32  PIC X(10)
     desc: bytes             # 32:132 PIC X(100)
-    amt_cents: int          # 132:143 PIC S9(09)V99
+    amt_raw: bytes          # 132:143 PIC S9(09)V99 (decoded lazily after card/account lookup)
     merchant_id: bytes      # 143:152 PIC 9(09)
     merchant_name: bytes    # 152:202 PIC X(50)
     merchant_city: bytes    # 202:252 PIC X(50)
@@ -36,6 +36,13 @@ class DailyTranRecord:
     proc_ts: bytes          # 304:330 PIC X(26)
     filler: bytes           # 330:350 PIC X(20)
     raw: bytes              # exact 350-byte source record for DALYREJS parity
+    _amt_cents: int | None = None
+
+    @property
+    def amt_cents(self) -> int:
+        if self._amt_cents is None:
+            self._amt_cents = decode_signed_zoned_cents(self.amt_raw)
+        return self._amt_cents
 
     @classmethod
     def from_bytes(cls, data: bytes) -> DailyTranRecord:
@@ -47,7 +54,7 @@ class DailyTranRecord:
             cat_cd=data[18:22],
             source=data[22:32],
             desc=data[32:132],
-            amt_cents=decode_signed_zoned_cents(data[132:143]),
+            amt_raw=data[132:143],
             merchant_id=data[143:152],
             merchant_name=data[152:202],
             merchant_city=data[202:252],
