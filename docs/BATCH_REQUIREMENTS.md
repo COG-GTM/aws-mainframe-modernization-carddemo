@@ -255,6 +255,7 @@ Each question lists who can answer it and the evidence behind it.
 18. **Disclosure refresh trigger.** It waits on the optional Db2 job MNTTRDB2. What triggers it without Db2? (Scheduler owner. app/scheduler/CardDemo.controlm:26-33)
 19. **Output consumers.** Who uses STATEMNT.HTML, TCATBALF.REPT and the READACCT unload files? (Business owner. app/jcl/CREASTMT.JCL:92-96, app/jcl/PRTCATBL.jcl:59-61, app/jcl/READACCT.jcl:37-45)
 20. **CBIMPORT.** The program opens DD CARDOUT, which its JCL does not allocate. Is the job unfinished? (Application owner. app/cbl/CBIMPORT.cbl:63, app/jcl/CBIMPORT.jcl:22)
+21. **Numeric size limits.** The over-limit check and the interest amounts use 9-digit dollar fields with no size check, while account limits and balances hold 10 digits. Amounts of $1 billion or more would lose their top digit, so an over-limit transaction could pass and interest could post as a wrong amount. Are such values possible, and should the new system reject them? (Business analyst. app/cbl/CBTRN02C.cbl:187, app/cbl/CBTRN02C.cbl:403-412, app/cbl/CBACT04C.cbl:167-168, app/cbl/CBACT04C.cbl:462-466, app/cpy/CVACT01Y.cpy:8-14)
 
 ## 10. Scanner results and limits
 
