@@ -167,7 +167,7 @@ Every schedule string starts with CLOSEFIL and ends with OPENFIL. These jobs use
 2. Sort the transaction master by card number and transaction ID, and reshape the record so the card number leads (app/jcl/CREASTMT.JCL:44-55). Load it into TRXFL (app/jcl/CREASTMT.JCL:56-61).
 3. Delete the previous run's statement files (app/jcl/CREASTMT.JCL:66-75).
 4. Run CBSTM03A to write `STATEMNT.PS` (text) and `STATEMNT.HTML` (app/jcl/CREASTMT.JCL:79-96).
-5. Steps 2 to 4 only run if every earlier step ended with return code 0 (`COND=(0,NE)`, app/jcl/CREASTMT.JCL:56, app/jcl/CREASTMT.JCL:66, app/jcl/CREASTMT.JCL:79).
+5. The load, delete and statement steps (STEP020, STEP030, STEP040) only run if every earlier step ended with return code 0 (`COND=(0,NE)`, app/jcl/CREASTMT.JCL:56, app/jcl/CREASTMT.JCL:66, app/jcl/CREASTMT.JCL:79). The sort step STEP010 has no such check (app/jcl/CREASTMT.JCL:44).
 
 CBSTM03A writes one statement per card in the cross-reference file. For each card it reads the customer and account, writes the header, lists the card's transactions and prints the total (app/cbl/CBSTM03A.CBL:316-339, app/cbl/CBSTM03A.CBL:416-435). CBSTM03B does the file opens, reads and closes for it (app/cbl/CBSTM03B.CBL:114-228). TXT2PDF1 then converts the text statement to PDF (app/jcl/TXT2PDF1.JCL:21-33).
 
@@ -217,7 +217,7 @@ Batch programs that no base job runs: CBTRN01C, which reads daily transactions a
 | INTCALC | Abends on file errors (app/cbl/CBACT04C.cbl:628-632) | **No, unproven.** Interest is added in place; a rerun double-charges (app/cbl/CBACT04C.cbl:350-356) (Q13). Control-M still sets a rerun limit of 5 (app/scheduler/CardDemo.controlm:69) |
 | TRANBKP | STEP05 has no COND, so it deletes the master even when the backup step STEP05R ended with a non-zero return code without abending. STEP10 is then skipped only if a step returned more than 4. The job can end with no good backup and no master (app/jcl/TRANBKP.jcl:23-51) | **Unproven.** A rerun after STEP05 backs up an empty or missing file into a new generation (app/jcl/TRANBKP.jcl:23-45) (Q13) |
 | COMBTRAN | IDCAMS return code | **Unproven.** Depends on the master being empty (Q7) |
-| CREASTMT | Later steps skipped on any non-zero return code (app/jcl/CREASTMT.JCL:56-79) | Likely yes: it deletes and recreates its own outputs (app/jcl/CREASTMT.JCL:22-40, app/jcl/CREASTMT.JCL:66-75) |
+| CREASTMT | Load, delete and statement steps skipped on any earlier non-zero return code (app/jcl/CREASTMT.JCL:56-79) | Likely yes: it deletes and recreates its own outputs (app/jcl/CREASTMT.JCL:22-40, app/jcl/CREASTMT.JCL:66-75) |
 | Reference reloads | Delete with RC up to 8 reset to 0 (app/jcl/ACCTFILE.jcl:22-27) | Yes by design: delete, define, reload |
 
 ## 8. Requirements summary for modernization
