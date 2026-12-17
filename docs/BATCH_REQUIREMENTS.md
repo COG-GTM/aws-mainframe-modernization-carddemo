@@ -225,7 +225,7 @@ Batch programs that no base job runs: CBTRN01C, which reads daily transactions a
 - R1. Post daily transactions with the four validation rules and reject codes in Section 4.1, and report the count of records read (posted plus rejected) and the count rejected (app/cbl/CBTRN02C.cbl:205-215, app/cbl/CBTRN02C.cbl:227-228).
 - R2. Keep account balances, cycle credit and debit, and per-category balances in step with every posted transaction (app/cbl/CBTRN02C.cbl:467-552).
 - R3. Charge monthly interest per category balance as balance x rate / 1200, truncated to cents per category, with a DEFAULT rate group fallback, and record each charge as a System transaction (app/cbl/CBACT04C.cbl:415-500).
-- R4. Reset cycle credit and debit when interest is applied (app/cbl/CBACT04C.cbl:353-354).
+- R4. Reset cycle credit and debit for every account INTCALC saves, whether or not it charged interest (app/cbl/CBACT04C.cbl:350-356).
 - R5. Back up the transaction master before rebuilding it, and keep backups as generations (app/jcl/TRANBKP.jcl:23-33).
 - R6. Produce one statement per card in text and HTML (app/jcl/CREASTMT.JCL:79-96).
 - R7. Produce the transaction report for a user-supplied date range (app/cbl/CORPT00C.cbl:220-236).
