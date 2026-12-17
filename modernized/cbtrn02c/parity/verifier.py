@@ -7,6 +7,7 @@ import sys
 import tempfile
 from collections import Counter
 from dataclasses import asdict, dataclass
+from datetime import datetime, timedelta
 from pathlib import Path
 
 from ..gnucobol.runner import CompiledBinaries, compile_cobol, run_cobol
@@ -65,23 +66,66 @@ def _diff_exact_file(name: str, cobol_path: Path, python_path: Path, reclen: int
     return True, c_count, None
 
 
-def _diff_tranfile(cobol_path: Path, python_path: Path) -> tuple[bool, int, str | None]:
-    """Compare TRANFILE byte-for-byte on all 324 non-timestamp bytes and validate DB2 timestamp format."""
+def _validate_db2_timestamp(
+    ts_bytes: bytes,
+    *,
+    window_start: datetime | None,
+    window_end: datetime | None,
+) -> bool:
+    if not DB2_TS_PATTERN.match(ts_bytes):
+        return False
+    try:
+        parsed = datetime(
+            int(ts_bytes[0:4]),
+            int(ts_bytes[5:7]),
+            int(ts_bytes[8:10]),
+            int(ts_bytes[11:13]),
+            int(ts_bytes[14:16]),
+            int(ts_bytes[17:19]),
+            int(ts_bytes[20:26]),
+        )
+    except ValueError:
+        return False
+    if window_start is not None and parsed < window_start:
+        return False
+    if window_end is not None and parsed > window_end:
+        return False
+    return True
+
+
+def _diff_tranfile(
+    cobol_path: Path,
+    python_path: Path,
+    *,
+    cobol_window: tuple[datetime, datetime] | None = None,
+    python_window: tuple[datetime, datetime] | None = None,
+) -> tuple[bool, int, str | None]:
+    """Compare TRANFILE byte-for-byte on all 324 non-timestamp bytes and validate DB2 timestamp format and run window."""
     c_bytes = cobol_path.read_bytes()
     p_bytes = python_path.read_bytes()
     c_count = len(c_bytes) // TRAN_RECLEN
     if len(c_bytes) != len(p_bytes):
         return False, c_count, f"TRANFILE: byte length mismatch (COBOL={len(c_bytes)}, Python={len(p_bytes)})"
+    c_start, c_end = cobol_window if cobol_window is not None else (None, None)
+    p_start, p_end = python_window if python_window is not None else (None, None)
+    valid_c_ts: set[bytes] = set()
+    valid_p_ts: set[bytes] = set()
     for off in range(0, len(c_bytes), TRAN_RECLEN):
         cr = c_bytes[off : off + TRAN_RECLEN]
         pr = p_bytes[off : off + TRAN_RECLEN]
         if cr[:304] != pr[:304] or cr[330:] != pr[330:]:
             rec_idx = off // TRAN_RECLEN
             return False, c_count, f"TRANFILE: non-timestamp diff at record {rec_idx} (TRAN-ID={cr[:16]!r})"
-        if not DB2_TS_PATTERN.match(cr[304:330]):
-            return False, c_count, f"TRANFILE: invalid COBOL timestamp {cr[304:330]!r}"
-        if not DB2_TS_PATTERN.match(pr[304:330]):
-            return False, c_count, f"TRANFILE: invalid Python timestamp {pr[304:330]!r}"
+        c_ts = cr[304:330]
+        if c_ts not in valid_c_ts:
+            if not _validate_db2_timestamp(c_ts, window_start=c_start, window_end=c_end):
+                return False, c_count, f"TRANFILE: invalid or out-of-window COBOL timestamp {c_ts!r}"
+            valid_c_ts.add(c_ts)
+        p_ts = pr[304:330]
+        if p_ts not in valid_p_ts:
+            if not _validate_db2_timestamp(p_ts, window_start=p_start, window_end=p_end):
+                return False, c_count, f"TRANFILE: invalid or out-of-window Python timestamp {p_ts!r}"
+            valid_p_ts.add(p_ts)
     return True, c_count, None
 
 
@@ -102,6 +146,8 @@ def verify_parity(
     binaries: CompiledBinaries | None = None,
 ) -> ParityResult:
     """Run untouched GnuCOBOL CBTRN02C and Python CBTRN02C on identical inputs and verify 1-to-1 parity."""
+    window_pad = timedelta(seconds=2)
+    cobol_start = datetime.now() - window_pad
     cobol_res = run_cobol(
         dalytran_flat=dataset.dalytran,
         xref_flat=dataset.xref,
@@ -110,6 +156,9 @@ def verify_parity(
         work_dir=work_dir / "cobol",
         binaries=binaries,
     )
+    cobol_end = datetime.now() + window_pad
+
+    python_start = datetime.now() - window_pad
     python_res = run_cbtrn02c(
         dalytran_path=dataset.dalytran,
         xref_path=dataset.xref,
@@ -117,6 +166,7 @@ def verify_parity(
         tcatbal_path=dataset.tcatbal,
         output_dir=work_dir / "python",
     )
+    python_end = datetime.now() + window_pad
 
     mismatches: list[str] = []
     rc_match = cobol_res.return_code == python_res.return_code
@@ -133,7 +183,12 @@ def verify_parity(
             f"Rejected count mismatch: COBOL={cobol_res.rejected_count}, Python={python_res.rejected_count}"
         )
 
-    tran_ok, tran_n, tran_err = _diff_tranfile(cobol_res.tranfile_path, python_res.tranfile_path)
+    tran_ok, tran_n, tran_err = _diff_tranfile(
+        cobol_res.tranfile_path,
+        python_res.tranfile_path,
+        cobol_window=(cobol_start, cobol_end),
+        python_window=(python_start, python_end),
+    )
     rej_ok, rej_n, rej_err = _diff_exact_file("DALYREJS", cobol_res.dalyrejs_path, python_res.dalyrejs_path, REJECT_RECLEN)
     acct_ok, acct_n, acct_err = _diff_exact_file("ACCTFILE", cobol_res.acctfile_path, python_res.acctfile_path, ACCT_RECLEN)
     tcat_ok, tcat_n, tcat_err = _diff_exact_file("TCATBALF", cobol_res.tcatbalf_path, python_res.tcatbalf_path, TCATBAL_RECLEN)
