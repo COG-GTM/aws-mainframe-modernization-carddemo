@@ -31,7 +31,7 @@ The batch jobs that change business data:
 | CREASTMT | SORT, IDCAMS, CBSTM03A | Prints account statements in text and HTML (app/jcl/CREASTMT.JCL:19-96) | CA 7 only (app/scheduler/CardDemo.ca7:468) |
 | TRANREPT | SORT, CBTRN03C | Prints the transaction detail report for a date range (app/jcl/TRANREPT.jcl:21-80) | Not scheduled. Submitted from the CICS report screen (app/cbl/CORPT00C.cbl:94, app/cbl/CORPT00C.cbl:515-518) |
 
-The README gives the full intended run order: close CICS files, load reference files, `POSTTRAN`, `INTCALC`, `TRANBKP`, `COMBTRAN`, `CREASTMT`, `TRANIDX`, open CICS files (README.md:211-232). Neither scheduler export runs that whole sequence (see Section 3).
+The README gives the full intended run order: close CICS files, load reference files, recreate an empty transaction master with `TRANBKP` (README.md:218), `POSTTRAN`, `INTCALC`, `TRANBKP` again as a backup, `COMBTRAN`, `CREASTMT`, `TRANIDX`, open CICS files (README.md:211-232). Neither scheduler export runs that whole sequence (see Section 3).
 
 ## 3. Schedules and triggers
 
