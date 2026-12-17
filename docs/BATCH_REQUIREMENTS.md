@@ -44,7 +44,7 @@ The Control-M export is XML. Jobs inside a folder are chained by `OUTCOND`/`INCO
 | DAILY-TransactionBackup | CLOSEFIL, TRANBKP, WAITSTEP, OPENFIL | `DAYS="ALL"`, `TIMETO="23:00"` | app/scheduler/CardDemo.controlm:3-24 |
 | WEEKLY-TransactionTypesDBRefresh | MNTTRDB2 (optional Db2 job), then two Saturday tables | MNTTRDB2 has no stated days | app/scheduler/CardDemo.controlm:26-27 |
 | DisclosureGroupsRefresh (inside the weekly folder) | CLOSEFIL, DISCGRP, WAITSTEP, OPENFIL | `DAYS="SA"` (Saturday), after the MNTTRDB2 condition | app/scheduler/CardDemo.controlm:32-50 |
-| TransactionTypesDBRefresh (inside the weekly folder) | TRANEXTR (optional Db2 job) | `DAYS="SA"` | app/scheduler/CardDemo.controlm:57-58 |
+| TransactionTypesDBRefresh (inside the weekly folder) | TRANEXTR (optional Db2 job) | `DAYS="SA"`, after the MNTTRDB2 condition | app/scheduler/CardDemo.controlm:57-59 |
 | MONTHLY-InterestCalculation | CLOSEFIL, INTCALC, COMBTRAN, WAITSTEP, OPENFIL | No days stated | app/scheduler/CardDemo.controlm:64-90 |
 
 Requirements and facts:
