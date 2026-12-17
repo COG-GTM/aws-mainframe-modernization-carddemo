@@ -58,7 +58,7 @@ Requirements and facts:
 The CA 7 file is a set of `LJOB,JOB=...,LIST=ALL` report listings, not a native export. Each listing names the jobs it triggers. There are three trigger strings, each bracketed by CLOSEFIL and OPENFIL:
 
 1. **Daily posting:** CLOSEFIL, CBPAUP0J, POSTTRAN, WAITSTEP, OPENFIL (app/scheduler/CardDemo.ca7:18-124).
-2. **Reference reloads and prints:** CLOSEFIL, TRANTYPE, WAITSTEP, then TRANCATG and TCATBALF in parallel, WAITSTEP, CLOSEFIL, READACCT, READCARD, READCUST, READXREF, WAITSTEP, OPENFIL (app/scheduler/CardDemo.ca7:159-453).
+2. **Reference reloads and prints:** CLOSEFIL, TRANTYPE, WAITSTEP, then two branches (CLOSEFIL1 then TRANCATG, and CLOSEFIL2 then TCATBALF). Each branch triggers its own WAITSTEP, and each of those triggers CLOSEFIL (app/scheduler/CardDemo.ca7:216-217, app/scheduler/CardDemo.ca7:297-303, app/scheduler/CardDemo.ca7:329-340). CLOSEFIL then runs READACCT, READCARD, READCUST, READXREF, WAITSTEP, OPENFIL (app/scheduler/CardDemo.ca7:159-453).
 3. **Statements and reports:** CLOSEFIL, CREASTMT, TXT2PDF1, WAITSTEP, OPENFIL, CLOSEFIL, PRTCATBL, WAITSTEP, OPENFIL (app/scheduler/CardDemo.ca7:465-569).
 
 Requirements and facts:
