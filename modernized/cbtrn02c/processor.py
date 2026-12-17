@@ -78,10 +78,10 @@ def _iter_fixed_records(path: Path, reclen: int):
 
 def _load_xref(path: Path) -> dict[bytes, CardXrefRecord]:
     xrefs: dict[bytes, CardXrefRecord] = {}
-    for chunk in _iter_fixed_records(path, XREF_RECLEN):
+    for rec_idx, chunk in enumerate(_iter_fixed_records(path, XREF_RECLEN)):
         rec = CardXrefRecord.from_bytes(chunk)
         if rec.card_num in xrefs:
-            raise ValueError(f"Duplicate XREFFILE key {rec.card_num!r}")
+            raise ValueError(f"Duplicate XREFFILE key at record {rec_idx}")
         xrefs[rec.card_num] = rec
     return xrefs
 
