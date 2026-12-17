@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import tempfile
 import time
 from dataclasses import dataclass
 from datetime import datetime
@@ -50,16 +51,19 @@ def format_db2_timestamp(now: datetime) -> bytes:
 
 
 def _write_private_bytes(path: Path, data: bytes) -> None:
-    """Write output file with 0600 permissions to avoid world-readable cardholder data."""
-    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    """Atomically write output file with 0600 permissions without following symlinks."""
+    fd, tmp_name = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.tmp.")
+    tmp_path = Path(tmp_name)
     try:
-        os.fchmod(fd, 0o600)
         with os.fdopen(fd, "wb") as f:
             fd = -1
             f.write(data)
-    finally:
+        os.replace(tmp_path, path)
+    except BaseException:
         if fd >= 0:
             os.close(fd)
+        tmp_path.unlink(missing_ok=True)
+        raise
 
 
 def _iter_fixed_records(path: Path, reclen: int):
