@@ -129,7 +129,7 @@ Every schedule string starts with CLOSEFIL and ends with OPENFIL. These jobs use
 
 | DD | Dataset | Use |
 | :-- | :-- | :-- |
-| PARM | `'2022071800'` | Run date, hard-coded (app/jcl/INTCALC.jcl:22) |
+| PARM | `'2022071800'` | Hard-coded prefix for interest transaction IDs (app/jcl/INTCALC.jcl:22). The transaction timestamps come from the clock at run time (app/cbl/CBACT04C.cbl:476-480, app/cbl/CBACT04C.cbl:497-498) |
 | TCATBALF | TCATBALF.VSAM.KSDS | Read in key order (app/cbl/CBACT04C.cbl:236) |
 | XREFFILE / XREFFIL1 | CARDXREF KSDS and account-ID AIX path | Read by account ID (app/cbl/CBACT04C.cbl:34-39) |
 | DISCGRP | DISCGRP.VSAM.KSDS | Read: interest rates |
