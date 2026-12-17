@@ -137,9 +137,10 @@ def run_cbtrn02c(
     accounts = _load_accounts(acct_path)
     tcatbals = _load_tcatbal(tcatbal_path)
 
-    # Track mutated accounts so untouched accounts keep their original raw bytes,
-    # matching COBOL OPEN I-O (only REWRITE updates a record on disk).
+    # Track mutated records so untouched records keep their original raw bytes,
+    # matching COBOL OPEN I-O (only WRITE/REWRITE updates a record on disk).
     mutated_accts: set[bytes] = set()
+    mutated_tcatbals: set[bytes] = set()
 
     # In COBOL 2700-A-CREATE-TCATBAL-REC, INITIALIZE TRAN-CAT-BAL-RECORD does not
     # touch FILLER, so a newly created record inherits whatever FILLER was left in
@@ -182,6 +183,7 @@ def run_cbtrn02c(
             tcat_rec.bal_cents = truncate_signed_cents(
                 tcat_rec.bal_cents + tran.amt_cents, 11
             )
+        mutated_tcatbals.add(tcat_key)
 
         # 2800-UPDATE-ACCOUNT-REC
         acct.curr_bal_cents = truncate_signed_cents(
@@ -221,7 +223,12 @@ def run_cbtrn02c(
         )
     )
     tcatbalf_out.write_bytes(
-        b"".join(tcatbals[k].to_bytes() for k in sorted(tcatbals))
+        b"".join(
+            tcatbals[k].to_bytes()
+            if (k in mutated_tcatbals or tcatbals[k].raw is None)
+            else tcatbals[k].raw
+            for k in sorted(tcatbals)
+        )
     )
 
     elapsed = time.perf_counter() - start

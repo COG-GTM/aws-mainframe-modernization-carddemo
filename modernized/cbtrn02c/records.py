@@ -178,6 +178,7 @@ class TranCatBalRecord:
     cat_cd: bytes           # 13:17 PIC 9(04)
     bal_cents: int          # 17:28 PIC S9(09)V99
     filler: bytes           # 28:50 PIC X(22)
+    raw: bytes | None = None  # original bytes preserved if record is never rewritten
 
     @property
     def key(self) -> bytes:
@@ -193,6 +194,7 @@ class TranCatBalRecord:
             cat_cd=data[13:17],
             bal_cents=decode_signed_zoned_cents(data[17:28]),
             filler=data[28:50],
+            raw=data,
         )
 
     def to_bytes(self) -> bytes:
