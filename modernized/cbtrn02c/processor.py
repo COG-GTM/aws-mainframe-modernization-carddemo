@@ -86,39 +86,44 @@ def _load_xref(path: Path) -> dict[bytes, CardXrefRecord]:
     return xrefs
 
 
-def _load_accounts(path: Path) -> dict[bytes, AccountRecord]:
-    accts: dict[bytes, AccountRecord] = {}
+def _load_accounts(path: Path) -> dict[bytes, AccountRecord | bytes]:
+    accts: dict[bytes, AccountRecord | bytes] = {}
     for chunk in _iter_fixed_records(path, ACCT_RECLEN):
-        rec = AccountRecord.from_bytes(chunk)
-        if rec.acct_id in accts:
-            raise ValueError(f"Duplicate ACCTFILE key {rec.acct_id!r}")
-        accts[rec.acct_id] = rec
+        acct_id = chunk[0:11]
+        if acct_id in accts:
+            raise ValueError(f"Duplicate ACCTFILE key {acct_id!r}")
+        accts[acct_id] = chunk
     return accts
 
 
-def _load_tcatbal(path: Path) -> dict[bytes, TranCatBalRecord]:
-    bals: dict[bytes, TranCatBalRecord] = {}
+def _load_tcatbal(path: Path) -> dict[bytes, TranCatBalRecord | bytes]:
+    bals: dict[bytes, TranCatBalRecord | bytes] = {}
     for chunk in _iter_fixed_records(path, TCATBAL_RECLEN):
-        rec = TranCatBalRecord.from_bytes(chunk)
-        if rec.key in bals:
-            raise ValueError(f"Duplicate TCATBALF key {rec.key!r}")
-        bals[rec.key] = rec
+        key = chunk[0:17]
+        if key in bals:
+            raise ValueError(f"Duplicate TCATBALF key {key!r}")
+        bals[key] = chunk
     return bals
 
 
 def validate_transaction(
     tran: DailyTranRecord,
     xrefs: dict[bytes, CardXrefRecord],
-    accounts: dict[bytes, AccountRecord],
+    accounts: dict[bytes, AccountRecord | bytes],
 ) -> tuple[int, str, CardXrefRecord | None, AccountRecord | None]:
     """Validate one daily transaction using the exact rules and precedence of CBTRN02C 1500-VALIDATE-TRAN."""
     xref = xrefs.get(tran.card_num)
     if xref is None:
         return REASON_INVALID_CARD[0], REASON_INVALID_CARD[1], None, None
 
-    acct = accounts.get(xref.acct_id)
-    if acct is None:
+    acct_entry = accounts.get(xref.acct_id)
+    if acct_entry is None:
         return REASON_ACCOUNT_NOT_FOUND[0], REASON_ACCOUNT_NOT_FOUND[1], xref, None
+    if isinstance(acct_entry, bytes):
+        acct = AccountRecord.from_bytes(acct_entry)
+        accounts[xref.acct_id] = acct
+    else:
+        acct = acct_entry
 
     fail_code = 0
     fail_desc = ""
@@ -186,8 +191,8 @@ def run_cbtrn02c(
 
         # 2700-UPDATE-TCATBAL
         tcat_key = xref.acct_id + tran.type_cd + tran.cat_cd
-        tcat_rec = tcatbals.get(tcat_key)
-        if tcat_rec is None:
+        tcat_entry = tcatbals.get(tcat_key)
+        if tcat_entry is None:
             tcat_rec = TranCatBalRecord(
                 acct_id=xref.acct_id,
                 type_cd=tran.type_cd,
@@ -197,6 +202,11 @@ def run_cbtrn02c(
             )
             tcatbals[tcat_key] = tcat_rec
         else:
+            if isinstance(tcat_entry, bytes):
+                tcat_rec = TranCatBalRecord.from_bytes(tcat_entry)
+                tcatbals[tcat_key] = tcat_rec
+            else:
+                tcat_rec = tcat_entry
             last_tcatbal_filler = tcat_rec.filler
             tcat_rec.bal_cents = truncate_signed_cents(
                 tcat_rec.bal_cents + tran.amt_cents, 11
@@ -240,7 +250,9 @@ def run_cbtrn02c(
     _write_private_bytes(
         acctfile_out,
         b"".join(
-            accounts[k].to_bytes() if k in mutated_accts else accounts[k].raw
+            accounts[k].to_bytes()
+            if k in mutated_accts
+            else (accounts[k] if isinstance(accounts[k], bytes) else accounts[k].raw)
             for k in sorted(accounts)
         ),
     )
@@ -248,8 +260,8 @@ def run_cbtrn02c(
         tcatbalf_out,
         b"".join(
             tcatbals[k].to_bytes()
-            if (k in mutated_tcatbals or tcatbals[k].raw is None)
-            else tcatbals[k].raw
+            if k in mutated_tcatbals
+            else (tcatbals[k] if isinstance(tcatbals[k], bytes) else tcatbals[k].raw)
             for k in sorted(tcatbals)
         ),
     )
