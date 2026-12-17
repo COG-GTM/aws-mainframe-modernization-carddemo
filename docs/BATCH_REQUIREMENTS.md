@@ -139,7 +139,7 @@ Every schedule string starts with CLOSEFIL and ends with OPENFIL. These jobs use
 1. Read category balance records in account order (app/cbl/CBACT04C.cbl:188-193).
 2. When the account changes, save the previous account, then read the new account and its card cross-reference (app/cbl/CBACT04C.cbl:194-205).
 3. Look up the interest rate by account group, transaction type and category. If not found, use group `DEFAULT` (app/cbl/CBACT04C.cbl:210-213, app/cbl/CBACT04C.cbl:415-438).
-4. If the rate is not zero, monthly interest = category balance x annual rate / 1200 (app/cbl/CBACT04C.cbl:214-216, app/cbl/CBACT04C.cbl:462-468).
+4. If the rate is not zero, monthly interest = category balance x annual rate / 1200 (app/cbl/CBACT04C.cbl:214-216, app/cbl/CBACT04C.cbl:462-468). Each category's result is truncated to cents, not rounded, before it is added to the account total: the field has 2 decimals and the COMPUTE has no ROUNDED (app/cbl/CBACT04C.cbl:167, app/cbl/CBACT04C.cbl:464-467).
 5. For each interest amount, write a transaction with type `01`, category `05`, source `System` and description "Int. for a/c". The ID is the PARM date plus a counter (app/cbl/CBACT04C.cbl:470-500).
 6. Saving an account means: add total interest to the current balance and set cycle credit and cycle debit to zero (app/cbl/CBACT04C.cbl:350-356).
 7. Fees are not implemented: the paragraph says "To be implemented" (app/cbl/CBACT04C.cbl:518-520).
@@ -224,7 +224,7 @@ Batch programs that no base job runs: CBTRN01C, which reads daily transactions a
 
 - R1. Post daily transactions with the four validation rules and reject codes in Section 4.1, and report the count of records read (posted plus rejected) and the count rejected (app/cbl/CBTRN02C.cbl:205-215, app/cbl/CBTRN02C.cbl:227-228).
 - R2. Keep account balances, cycle credit and debit, and per-category balances in step with every posted transaction (app/cbl/CBTRN02C.cbl:467-552).
-- R3. Charge monthly interest per category balance as balance x rate / 1200, with a DEFAULT rate group fallback, and record each charge as a System transaction (app/cbl/CBACT04C.cbl:415-500).
+- R3. Charge monthly interest per category balance as balance x rate / 1200, truncated to cents per category, with a DEFAULT rate group fallback, and record each charge as a System transaction (app/cbl/CBACT04C.cbl:415-500).
 - R4. Reset cycle credit and debit when interest is applied (app/cbl/CBACT04C.cbl:353-354).
 - R5. Back up the transaction master before rebuilding it, and keep backups as generations (app/jcl/TRANBKP.jcl:23-33).
 - R6. Produce one statement per card in text and HTML (app/jcl/CREASTMT.JCL:79-96).
