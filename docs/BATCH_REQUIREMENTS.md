@@ -200,8 +200,8 @@ Batch programs that no base job runs: CBTRN01C, which reads daily transactions a
 | Dataset | Written by | Read by |
 | :-- | :-- | :-- |
 | DALYTRAN.PS | Outside the batch (README.md:139) | POSTTRAN (app/jcl/POSTTRAN.jcl:30) |
-| TRANSACT.VSAM.KSDS | POSTTRAN (app/jcl/POSTTRAN.jcl:28); recreated empty by TRANBKP (app/jcl/TRANBKP.jcl:51-53); reloaded by COMBTRAN (app/jcl/COMBTRAN.jcl:45-48); online add (app/cbl/COTRN02C.cbl:1-5) | TRANBKP, CREASTMT, TRANREPT (app/jcl/TRANBKP.jcl:26, app/jcl/CREASTMT.JCL:45) |
-| ACCTDATA.VSAM.KSDS | POSTTRAN, INTCALC (update in place) | CREASTMT, READACCT (app/jcl/CREASTMT.JCL:85, app/jcl/READACCT.jcl:35-36) |
+| TRANSACT.VSAM.KSDS | POSTTRAN (app/jcl/POSTTRAN.jcl:28); recreated empty by TRANBKP (app/jcl/TRANBKP.jcl:51-53); reloaded by COMBTRAN (app/jcl/COMBTRAN.jcl:45-48); online add and bill payment (app/cbl/COTRN02C.cbl:1-5, app/cbl/COBIL00C.cbl:510-519) | TRANBKP, CREASTMT, TRANREPT (app/jcl/TRANBKP.jcl:26, app/jcl/CREASTMT.JCL:45) |
+| ACCTDATA.VSAM.KSDS | POSTTRAN, INTCALC (update in place); online bill payment (app/cbl/COBIL00C.cbl:377-385) | CREASTMT, READACCT (app/jcl/CREASTMT.JCL:85, app/jcl/READACCT.jcl:35-36) |
 | TCATBALF.VSAM.KSDS | POSTTRAN (update), TCATBALF reload | INTCALC, PRTCATBL (app/jcl/INTCALC.jcl:27-28, app/jcl/PRTCATBL.jcl:32-33) |
 | DISCGRP.VSAM.KSDS | DISCGRP reload (app/jcl/DISCGRP.jcl:20-54) | INTCALC (app/jcl/INTCALC.jcl:35-36) |
 | SYSTRAN GDG | INTCALC (+1) (app/jcl/INTCALC.jcl:37-41) | COMBTRAN (0) (app/jcl/COMBTRAN.jcl:25-26) |
