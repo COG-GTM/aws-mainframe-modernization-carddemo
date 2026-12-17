@@ -52,12 +52,15 @@ def _diff_exact_file(name: str, cobol_path: Path, python_path: Path, reclen: int
     if c_bytes == p_bytes:
         return True, c_count, None
     for off in range(0, len(c_bytes), reclen):
-        if c_bytes[off : off + reclen] != p_bytes[off : off + reclen]:
+        c_rec = c_bytes[off : off + reclen]
+        p_rec = p_bytes[off : off + reclen]
+        if c_rec != p_rec:
             rec_idx = off // reclen
+            first_diff = next(i for i in range(reclen) if c_rec[i] != p_rec[i])
             return (
                 False,
                 c_count,
-                f"{name}: first diff at record {rec_idx} (COBOL={c_bytes[off:off+reclen]!r} vs Python={p_bytes[off:off+reclen]!r})",
+                f"{name}: first diff at record {rec_idx}, byte offset {first_diff}",
             )
     return True, c_count, None
 
