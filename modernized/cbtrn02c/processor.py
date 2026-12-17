@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 import time
 from dataclasses import dataclass
 from datetime import datetime
@@ -46,6 +47,19 @@ def format_db2_timestamp(now: datetime) -> bytes:
         f"{now.hour:02d}.{now.minute:02d}.{now.second:02d}.{centiseconds:02d}0000"
     )
     return ts.encode("ascii")
+
+
+def _write_private_bytes(path: Path, data: bytes) -> None:
+    """Write output file with 0600 permissions to avoid world-readable cardholder data."""
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    try:
+        os.fchmod(fd, 0o600)
+        with os.fdopen(fd, "wb") as f:
+            fd = -1
+            f.write(data)
+    finally:
+        if fd >= 0:
+            os.close(fd)
 
 
 def _iter_fixed_records(path: Path, reclen: int):
@@ -214,21 +228,26 @@ def run_cbtrn02c(
     tcatbalf_out = output_dir / "tcatbalf.dat"
 
     # Indexed outputs are written in ascending primary-key order to match KSDS dumps.
-    tranfile_out.write_bytes(b"".join(posted_by_id[k] for k in sorted(posted_by_id)))
-    dalyrejs_out.write_bytes(b"".join(reject_chunks))
-    acctfile_out.write_bytes(
+    _write_private_bytes(
+        tranfile_out,
+        b"".join(posted_by_id[k] for k in sorted(posted_by_id)),
+    )
+    _write_private_bytes(dalyrejs_out, b"".join(reject_chunks))
+    _write_private_bytes(
+        acctfile_out,
         b"".join(
             accounts[k].to_bytes() if k in mutated_accts else accounts[k].raw
             for k in sorted(accounts)
-        )
+        ),
     )
-    tcatbalf_out.write_bytes(
+    _write_private_bytes(
+        tcatbalf_out,
         b"".join(
             tcatbals[k].to_bytes()
             if (k in mutated_tcatbals or tcatbals[k].raw is None)
             else tcatbals[k].raw
             for k in sorted(tcatbals)
-        )
+        ),
     )
 
     elapsed = time.perf_counter() - start
