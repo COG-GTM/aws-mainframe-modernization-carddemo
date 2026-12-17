@@ -179,7 +179,7 @@ CBSTM03A writes one statement per card in the cross-reference file. For each car
 2. Keep transactions whose processing date falls in a fixed range, 2022-01-01 to 2022-07-06, and sort by card (app/jcl/TRANREPT.jcl:37-55).
 3. CBTRN03C reads a start and end date from DATEPARM (app/cbl/CBTRN03C.cbl:166-168, app/jcl/TRANREPT.jcl:73-74). It prints each transaction with type and category descriptions, plus page, account and grand totals, to `TRANREPT(+1)` (app/cbl/CBTRN03C.cbl:170-206, app/jcl/TRANREPT.jcl:80).
 4. An unknown card, type or category abends the program (app/cbl/CBTRN03C.cbl:484-512).
-5. When the CICS screen CORPT00C submits the PROC version through TD queue `JOBS`, it overrides both the SORT date symbols and DATEPARM with the same user-entered range (app/cbl/CORPT00C.cbl:94-120). It submits (app/cbl/CORPT00C.cbl:94, app/cbl/CORPT00C.cbl:220-236, app/cbl/CORPT00C.cbl:515-518, app/proc/TRANREPT.prc:19-78).
+5. When the CICS screen CORPT00C submits the PROC version through TD queue `JOBS`, it overrides both the SORT date symbols and DATEPARM with the same user-entered range (app/cbl/CORPT00C.cbl:94-120, app/cbl/CORPT00C.cbl:220-236, app/cbl/CORPT00C.cbl:515-518, app/proc/TRANREPT.prc:19-78).
 
 **Unproven:** the date check uses `NEXT SENTENCE`, which may leave the loop at the first out-of-range record. The end-of-file branch adds the last amount again (app/cbl/CBTRN03C.cbl:173-178, app/cbl/CBTRN03C.cbl:197-203) (Q15).
 
