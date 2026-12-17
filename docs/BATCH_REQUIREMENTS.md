@@ -25,8 +25,8 @@ The batch jobs that change business data:
 | Job | Program | What it does | Schedule |
 | :-- | :-- | :-- | :-- |
 | POSTTRAN | CBTRN02C | Posts the daily transaction file to accounts, category balances and the transaction master (app/jcl/POSTTRAN.jcl:20-23) | CA 7 only (app/scheduler/CardDemo.ca7:70) |
-| INTCALC | CBACT04C | Computes monthly interest and writes interest transactions (app/jcl/INTCALC.jcl:20-22) | Control-M monthly (app/scheduler/CardDemo.controlm:69) |
-| COMBTRAN | SORT, IDCAMS | Merges the latest transaction backup with interest transactions and reloads the transaction master (app/jcl/COMBTRAN.jcl:20-48) | Control-M monthly (app/scheduler/CardDemo.controlm:75) |
+| INTCALC | CBACT04C | Computes monthly interest and writes interest transactions (app/jcl/INTCALC.jcl:20-22) | Control-M `MONTHLY` folder, no run days stated (app/scheduler/CardDemo.controlm:64-69) |
+| COMBTRAN | SORT, IDCAMS | Merges the latest transaction backup with interest transactions and reloads the transaction master (app/jcl/COMBTRAN.jcl:20-48) | Control-M `MONTHLY` folder, no run days stated (app/scheduler/CardDemo.controlm:64, app/scheduler/CardDemo.controlm:75) |
 | TRANBKP | IDCAMS | Backs up the transaction master, then recreates it empty (app/jcl/TRANBKP.jcl:21-53) | Control-M daily (app/scheduler/CardDemo.controlm:8) |
 | CREASTMT | SORT, IDCAMS, CBSTM03A | Prints account statements in text and HTML (app/jcl/CREASTMT.JCL:19-96) | CA 7 only (app/scheduler/CardDemo.ca7:468) |
 | TRANREPT | SORT, CBTRN03C | Prints the transaction detail report for a date range (app/jcl/TRANREPT.jcl:21-80) | Not scheduled. Submitted from the CICS report screen (app/cbl/CORPT00C.cbl:94, app/cbl/CORPT00C.cbl:515-518) |
