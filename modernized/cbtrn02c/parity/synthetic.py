@@ -116,6 +116,8 @@ def generate_synthetic_dataset(
     - Combined 102 + 103 failure on the same record (verifying 103 overwrites 102)
     - Both existing and newly created TCATBALF records
     """
+    if num_accounts < 1:
+        raise ValueError("num_accounts must be >= 1")
     rng = random.Random(seed)
     target_dir.mkdir(parents=True, exist_ok=True)
 
@@ -209,6 +211,16 @@ def generate_synthetic_dataset(
         missing_acct_id = 90_000_000_000 + j
         xref_records.append(_make_xref_record(orphan_card, 900_000 + j, missing_acct_id))
         orphan_cards.append(orphan_card)
+
+    # Fall back to boundary_acct_card if num_accounts is too small to populate every pool
+    if not valid_cards:
+        valid_cards.append(boundary_acct_card)
+    if not expired_cards:
+        expired_cards.append(boundary_acct_card)
+    if not expired_and_low_cards:
+        expired_and_low_cards.append(boundary_acct_card)
+    if not low_limit_cards:
+        low_limit_cards.append(boundary_acct_card)
 
     # Sort XREF and TCATBAL by key for clean deterministic loading
     xref_records.sort(key=lambda r: r[:16])
