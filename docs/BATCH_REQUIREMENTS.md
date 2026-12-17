@@ -181,7 +181,7 @@ CBSTM03A writes one statement per card in the cross-reference file. For each car
 4. An unknown card, type or category abends the program (app/cbl/CBTRN03C.cbl:484-512).
 5. When the CICS screen CORPT00C submits the PROC version through TD queue `JOBS`, it overrides both the SORT date symbols and DATEPARM with the same range: the current month, the current year, or custom dates entered on the screen (app/cbl/CORPT00C.cbl:94-120, app/cbl/CORPT00C.cbl:212-255, app/cbl/CORPT00C.cbl:220-236, app/cbl/CORPT00C.cbl:515-518, app/proc/TRANREPT.prc:19-78).
 
-**Unproven:** the date check uses `NEXT SENTENCE`, which may leave the loop at the first out-of-range record. The end-of-file branch adds the last amount again (app/cbl/CBTRN03C.cbl:173-178, app/cbl/CBTRN03C.cbl:197-203) (Q15).
+**Unproven:** the date check uses `NEXT SENTENCE`, which may leave the loop at the first out-of-range record. The end-of-file branch adds the last amount again and writes no subtotal for the last card (app/cbl/CBTRN03C.cbl:173-178, app/cbl/CBTRN03C.cbl:197-206) (Q15).
 
 ## 5. Supporting jobs
 
@@ -249,7 +249,7 @@ Each question lists who can answer it and the evidence behind it.
 12. **Rejects.** Nothing reads DALYREJS, and POSTTRAN ends with RC 4 when there are rejects. Who works the rejects, and how does the scheduler treat RC 4? (Operations. app/jcl/POSTTRAN.jcl:34-38, app/cbl/CBTRN02C.cbl:229-231)
 13. **Rerun procedures.** What is the documented rerun or restore procedure for POSTTRAN, INTCALC and TRANBKP? (Operations. Section 7)
 14. **Statement volumes.** CBSTM03A holds at most 51 cards x 10 transactions in memory. What are real volumes, and what should happen above them? (Application owner. app/cbl/CBSTM03A.CBL:224-233)
-15. **Report logic.** Does `NEXT SENTENCE` end the report early, and is the last amount counted twice? (Test team. app/cbl/CBTRN03C.cbl:173-178, app/cbl/CBTRN03C.cbl:197-203)
+15. **Report logic.** Does `NEXT SENTENCE` end the report early, is the last amount counted twice, and should the last card get a subtotal? (Test team. app/cbl/CBTRN03C.cbl:173-178, app/cbl/CBTRN03C.cbl:197-203)
 16. **Input feeds.** DALYTRAN.PS and the reference flat files (TCATBALF.PS, TRANCATG.PS, TRANTYPE.PS, DISCGRP.PS) are written by no base job. When the optional Db2 module runs, its TRANEXTR job writes `&HLQ..TRANTYPE.PS` and `&HLQ..TRANCATG.PS` from Db2 (app/app-transaction-type-db2/jcl/TRANEXTR.jcl:72-73, app/app-transaction-type-db2/jcl/TRANEXTR.jcl:102-103). Where do the files come from in a base-only install, and when do they arrive? (Interface owner. app/jcl/POSTTRAN.jcl:30, app/jcl/TCATBALF.jcl:56, app/jcl/DISCGRP.jcl:56, app/jcl/TRANTYPE.jcl:56-57)
 17. **Monthly calendar.** The monthly folder states no days. Which calendar day does it run? (Scheduler owner. app/scheduler/CardDemo.controlm:64-69)
 18. **Disclosure refresh trigger.** It waits on the optional Db2 job MNTTRDB2. What triggers it without Db2? (Scheduler owner. app/scheduler/CardDemo.controlm:26-33)
