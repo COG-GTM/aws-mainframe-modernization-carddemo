@@ -83,7 +83,7 @@ The two exports schedule different jobs. Together they cover most of the README 
 
 ### 3.4 CICS file bracketing
 
-Every schedule string starts with CLOSEFIL and ends with OPENFIL. These jobs use SDSF to issue `CEMT SET FIL(...) CLO` and `OPE` for TRANSACT, CCXREF, ACCTDAT, CXACAIX and USRSEC in region CICSAWSA (app/jcl/CLOSEFIL.jcl:22-30, app/jcl/OPENFIL.jcl:22-30). Requirement: while batch runs, online users cannot use those files. WAITSTEP runs COBSWAIT, which pauses for a number of centiseconds read from SYSIN (app/jcl/WAITSTEP.jcl:20-22, app/cbl/COBSWAIT.cbl:34-38).
+Every schedule string starts with CLOSEFIL and ends with OPENFIL. These jobs use SDSF to issue `CEMT SET FIL(...) CLO` and `OPE` for TRANSACT, CCXREF, ACCTDAT, CXACAIX and USRSEC in region CICSAWSA (app/jcl/CLOSEFIL.jcl:22-30, app/jcl/OPENFIL.jcl:22-30). Requirement: while batch runs, online users cannot use those files. Some reload jobs also close their own files first: CARDFILE closes CARDDAT and CARDAIX, CUSTFILE closes CUSTDAT, and TRANFILE closes TRANSACT and CXACAIX (app/jcl/CARDFILE.jcl:22-28, app/jcl/CUSTFILE.jcl:21-27, app/jcl/TRANFILE.jcl:22-28). WAITSTEP runs COBSWAIT, which pauses for a number of centiseconds read from SYSIN (app/jcl/WAITSTEP.jcl:20-22, app/cbl/COBSWAIT.cbl:34-38).
 
 ## 4. Business job requirements
 
