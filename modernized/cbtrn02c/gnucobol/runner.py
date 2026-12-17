@@ -38,6 +38,13 @@ class CompiledBinaries:
     build_dir: Path
 
 
+def _needs_rebuild(binary: Path, sources: list[Path]) -> bool:
+    if not binary.exists():
+        return True
+    bin_mtime = binary.stat().st_mtime
+    return any(src.stat().st_mtime > bin_mtime for src in sources)
+
+
 def compile_cobol(build_dir: Path | None = None) -> CompiledBinaries:
     """Compile untouched app/cbl/CBTRN02C.cbl and the indexed-file helper with GnuCOBOL."""
     if build_dir is None:
@@ -48,7 +55,8 @@ def compile_cobol(build_dir: Path | None = None) -> CompiledBinaries:
     cbtrn02c_bin = build_dir / "CBTRN02C"
     idx_io_bin = build_dir / "IDXIO"
 
-    if not cbtrn02c_bin.exists():
+    cbtrn02c_deps = [COBOL_SRC, CEE3ABD_STUB, *COPYBOOK_DIR.glob("*.cpy")]
+    if _needs_rebuild(cbtrn02c_bin, cbtrn02c_deps):
         cmd = [
             "cobc",
             "-x",
@@ -68,7 +76,7 @@ def compile_cobol(build_dir: Path | None = None) -> CompiledBinaries:
                 f"Failed to compile CBTRN02C.cbl:\nstdout:\n{res.stdout}\nstderr:\n{res.stderr}"
             )
 
-    if not idx_io_bin.exists():
+    if _needs_rebuild(idx_io_bin, [IDX_IO_SRC]):
         cmd = [
             "cobc",
             "-x",
