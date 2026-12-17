@@ -120,7 +120,7 @@ Every schedule string starts with CLOSEFIL and ends with OPENFIL. These jobs use
 5. At the end, display processed and rejected counts. Return code 4 if anything was rejected (app/cbl/CBTRN02C.cbl:227-232).
 6. Any file error other than not-found abends the program through CEE3ABD (app/cbl/CBTRN02C.cbl:707-711).
 
-**Unproven or open:** the transaction master is opened OUTPUT, which expects an empty cluster (Q5). A failed account rewrite gets code 109 but is still posted (app/cbl/CBTRN02C.cbl:554-559) (Q11). There is no checkpoint (Q13).
+**Unproven or open:** the transaction master is opened OUTPUT, which expects an empty cluster (Q5). A failed account rewrite gets code 109 but is still posted, and any other rewrite error is not checked at all (app/cbl/CBTRN02C.cbl:554-559) (Q11). There is no checkpoint (Q13).
 
 ### 4.2 INTCALC: monthly interest (CBACT04C)
 
