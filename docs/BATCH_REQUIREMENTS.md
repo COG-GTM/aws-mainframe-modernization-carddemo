@@ -50,6 +50,7 @@ The Control-M export is XML. Jobs inside a folder are chained by `OUTCOND`/`INCO
 Requirements and facts:
 - Every Control-M job sets a rerun limit of 5 (`MAXRERUN="5"`), for example app/scheduler/CardDemo.controlm:4 and app/scheduler/CardDemo.controlm:69. The export states no rerun action, so this does not prove the scheduler resubmits a failed job, and it does not prove the job is safe to rerun (see Section 7).
 - The disclosure-group refresh only starts after condition `WEEKLY-TransactionTypesDBRefresh-MNTTRDB2`, which comes from the optional Db2 job (app/scheduler/CardDemo.controlm:26-33). **Unproven:** what triggers it in a base-only install (Q18).
+- Both Saturday SMART folders delete that same condition when they end (app/scheduler/CardDemo.controlm:55, app/scheduler/CardDemo.controlm:62). **Unproven:** if one folder finishes before the other starts, the second may never start (Q18).
 - The monthly folder states no run days, so "monthly" comes only from the folder name (app/scheduler/CardDemo.controlm:64-69). **Unproven:** the real frequency and calendar (Q17).
 - Export quality: WAITSTEP and OPENFIL both carry `JOBISN="4"` in the monthly folder (app/scheduler/CardDemo.controlm:81, app/scheduler/CardDemo.controlm:87). TRANEXTR names `WEEKLY-DisclosureGroupsRefresh` as its parent folder although it sits in the TransactionTypesDBRefresh table (app/scheduler/CardDemo.controlm:57-58). Run order still follows the conditions.
 
