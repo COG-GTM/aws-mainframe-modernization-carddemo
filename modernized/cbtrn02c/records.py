@@ -117,6 +117,7 @@ class AccountRecord:
     active_status: bytes        # 11:12   PIC X(01)
     curr_bal_cents: int         # 12:24   PIC S9(10)V99
     credit_limit_cents: int     # 24:36   PIC S9(10)V99
+    credit_limit_raw: bytes     # 24:36   original bytes preserved on rewrite
     cash_credit_limit_raw: bytes  # 36:48 PIC S9(10)V99 (untouched by CBTRN02C)
     open_date: bytes            # 48:58   PIC X(10)
     expiration_date: bytes      # 58:68   PIC X(10)
@@ -137,6 +138,7 @@ class AccountRecord:
             active_status=data[11:12],
             curr_bal_cents=decode_signed_zoned_cents(data[12:24]),
             credit_limit_cents=decode_signed_zoned_cents(data[24:36]),
+            credit_limit_raw=data[24:36],
             cash_credit_limit_raw=data[36:48],
             open_date=data[48:58],
             expiration_date=data[58:68],
@@ -155,7 +157,7 @@ class AccountRecord:
                 self.acct_id,
                 self.active_status,
                 encode_signed_zoned_cents(self.curr_bal_cents, 12),
-                encode_signed_zoned_cents(self.credit_limit_cents, 12),
+                self.credit_limit_raw,
                 self.cash_credit_limit_raw,
                 self.open_date,
                 self.expiration_date,
