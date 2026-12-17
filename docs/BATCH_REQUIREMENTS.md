@@ -138,7 +138,7 @@ Every schedule string starts with CLOSEFIL and ends with OPENFIL. These jobs use
 **Processing rules**
 1. Read category balance records in account order (app/cbl/CBACT04C.cbl:188-193).
 2. When the account changes, save the previous account, then read the new account and its card cross-reference (app/cbl/CBACT04C.cbl:194-205).
-3. Look up the interest rate by account group, transaction type and category. If not found, use group `DEFAULT` (app/cbl/CBACT04C.cbl:210-213, app/cbl/CBACT04C.cbl:415-438).
+3. Look up the interest rate by account group, transaction type and category. If not found, use group `DEFAULT` for the same type and category. If that record is also missing, the program abends (app/cbl/CBACT04C.cbl:210-213, app/cbl/CBACT04C.cbl:415-458).
 4. If the rate is not zero, monthly interest = category balance x annual rate / 1200 (app/cbl/CBACT04C.cbl:214-216, app/cbl/CBACT04C.cbl:462-468). Each category's result is truncated to cents, not rounded, before it is added to the account total: the field has 2 decimals and the COMPUTE has no ROUNDED (app/cbl/CBACT04C.cbl:167, app/cbl/CBACT04C.cbl:464-467).
 5. For each interest amount, write a transaction with type `01`, category `05`, source `System` and description "Int. for a/c". The ID is the PARM date plus a counter (app/cbl/CBACT04C.cbl:470-500).
 6. Saving an account means: add total interest to the current balance and set cycle credit and cycle debit to zero (app/cbl/CBACT04C.cbl:350-356).
